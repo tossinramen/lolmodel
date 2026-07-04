@@ -1,13 +1,9 @@
+import asyncio
 import os
-import time
+import random
 import pandas as pd
 from bs4 import BeautifulSoup
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-
+from playwright.async_api import async_playwright
 
 champions = [
     "aatrox", "ahri", "akali", "akshan", "alistar", "ambessa", "amumu", "anivia", "annie", "aphelios",
@@ -30,45 +26,26 @@ champions = [
     "zoe", "zyra"
 ]
 
-
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT_DIR = os.path.join(BASE_DIR, "data")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
+OUTPUT_PATH = os.path.join(OUTPUT_DIR, "lol_counters_master_plus.csv")
 
-def setup_driver():
-    chrome_options = Options()
+async def scrape_champ(page, champ):
+    url = f"https://u.gg/lol/champions/{champ}/matchups?rank=master_plus"
+    print(f"Scraping {champ}...")
     
-    chrome_options.add_argument("--window-size=1920,1080")
-    chrome_options.add_argument("--disable-gpu")
-    chrome_options.add_argument("--no-sandbox")
-    chrome_options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36")
-    
-    driver = webdriver.Chrome(options=chrome_options)
-    return driver
-
-def scrape_matchups():
-    print(f"Initializing scraper. Data will be saved to: {OUTPUT_DIR}")
-    driver = setup_driver()
-    all_matchups_data = []
-    
-    
-    for champ in champions:
-        print(f"Scraping matchups for {champ}...")
-        url = f"https://u.gg/lol/champions/{champ}/matchups?rank=master_plus"
-        driver.get(url)
+    matchups = []
+    try:
         
-        try:
-            
-            WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.CLASS_NAME, "rt-tbody"))
-            )
-            time.sleep(1.5)  
-        except Exception as e:
-            print(f"  -> Timeout or no table found for {champ}. Skipping.")
-            continue
-            
-        soup = BeautifulSoup(driver.page_source, "html.parser")
+        await page.goto(url, wait_until="domcontentloaded", timeout=30000)
         
+      
+        await page.wait_for_selector(".rt-tbody", timeout=15000)
+        
+       
+        html = await page.content()
+        soup = BeautifulSoup(html, "html.parser")
         
         rows = soup.find_all("div", class_="rt-tr-group")
         
@@ -76,35 +53,54 @@ def scrape_matchups():
             cols = row.find_all("div", class_="rt-td")
             if len(cols) >= 5: 
                 try:
-                    
                     enemy_champ = cols[0].text.strip()
                     win_rate = cols[1].text.strip()
                     matches = cols[2].text.strip()
                     win_rate_diff = cols[3].text.strip() if len(cols) > 3 else ""
                     
-                    all_matchups_data.append({
+                    matchups.append({
                         "Champion": champ.capitalize(),
                         "Matchup": enemy_champ,
                         "Winrate": win_rate,
                         "WinRateDiff": win_rate_diff,
                         "Matches": matches
                     })
-                except Exception as e:
+                except Exception:
                     pass
+    except Exception as e:
+        print(f" -> Failed to scrape {champ}. Reason: {e}")
         
-        
-        time.sleep(3) 
+    return matchups
 
-    driver.quit()
+async def main():
+    all_data = []
+    print(f"Initializing Playwright scraper. Saving to: {OUTPUT_PATH}")
     
-    
-    if all_matchups_data:
-        df = pd.DataFrame(all_matchups_data)
-        output_path = os.path.join(OUTPUT_DIR, "lol_counters_master_plus.csv")
-        df.to_csv(output_path, index=False)
-        print(f"Successfully finished scraping! Data saved to {output_path}")
+    async with async_playwright() as p:
+        
+        browser = await p.chromium.launch(headless=True)
+        context = await browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36"
+        )
+        page = await context.new_page()
+        
+        
+        await page.route("**/*", lambda route: route.continue_() if route.request.resource_type in ["document", "script", "xhr", "fetch"] else route.abort())
+
+        for champ in champions:
+            data = await scrape_champ(page, champ)
+            all_data.extend(data)
+            
+            await asyncio.sleep(random.uniform(2, 4))
+            
+        await browser.close()
+        
+    if all_data:
+        df = pd.DataFrame(all_data)
+        df.to_csv(OUTPUT_PATH, index=False)
+        print(f"SUCCESS: Matchup data saved to {OUTPUT_PATH}")
     else:
-        print("No data was collected. Please check the page structure or your internet connection.")
+        print("Failed to collect any matchup data.")
 
 if __name__ == "__main__":
-    scrape_matchups()
+    asyncio.run(main())
