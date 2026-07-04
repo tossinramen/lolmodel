@@ -59,7 +59,7 @@ def main():
                 else:
                     print(f"  -> Could not find a 'Champion' column in {year}. Skipping name clean.")
 
-                V
+                
                 df.to_csv(output_file, index=False)
                 print(f"  -> Successfully saved cleaned data to {output_file}")
                 
