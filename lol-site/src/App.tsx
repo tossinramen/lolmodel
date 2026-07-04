@@ -9,6 +9,27 @@ interface Champion {
 
 type SlotType = 'bluePick' | 'redPick' | 'blueBan' | 'redBan';
 
+const DDRAGON = 'https://ddragon.leagueoflegends.com/cdn/14.5.1';
+const PLACEHOLDER = '/assets/roles/ChampionSquare.png';
+
+// League-inspired palette
+const C = {
+  bgDeep: '#010a13',
+  bgPanel: '#0a0e13',
+  bgSlot: '#0d1117',
+  border: '#1e2328',
+  gold: '#c8aa6e',
+  goldBright: '#f0e6d2',
+  textDim: '#5b5a56',
+  textMid: '#a09b8c',
+  blue: '#0a96aa',
+  blueBright: '#0ac8b9',
+  blueDeep: '#0a3242',
+  red: '#c6403b',
+  redBright: '#e84057',
+  redDeep: '#3c1214',
+};
+
 export default function App() {
   const [champions, setChampions] = useState<Champion[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -22,7 +43,7 @@ export default function App() {
   const [redBans, setRedBans] = useState<(Champion | null)[]>([null, null, null, null, null]);
 
   useEffect(() => {
-    fetch('https://ddragon.leagueoflegends.com/cdn/14.5.1/data/en_US/champion.json')
+    fetch(`${DDRAGON}/data/en_US/champion.json`)
       .then((res) => res.json())
       .then((data) => {
         const champList = Object.values(data.data) as Champion[];
@@ -33,6 +54,15 @@ export default function App() {
       .catch((err) => console.error('Error loading champions:', err));
   }, []);
 
+  // Every champion currently locked into a pick or ban slot
+  const usedChampIds = useMemo(() => {
+    const ids = new Set<string>();
+    [...bluePicks, ...redPicks, ...blueBans, ...redBans].forEach((c) => {
+      if (c) ids.add(c.id);
+    });
+    return ids;
+  }, [bluePicks, redPicks, blueBans, redBans]);
+
   const winProbability = useMemo(() => {
     const activeBluePicks = bluePicks.filter(Boolean).length;
     const activeRedPicks = redPicks.filter(Boolean).length;
@@ -41,19 +71,40 @@ export default function App() {
     return Math.max(15, Math.min(85, 50 + baseOffset));
   }, [bluePicks, redPicks]);
 
+  const setters: Record<SlotType, [(Champion | null)[], (v: (Champion | null)[]) => void]> = {
+    bluePick: [bluePicks, setBluePicks],
+    redPick: [redPicks, setRedPicks],
+    blueBan: [blueBans, setBlueBans],
+    redBan: [redBans, setRedBans],
+  };
+
+  const placeChamp = (type: SlotType, index: number) => {
+    if (!selectedChamp || usedChampIds.has(selectedChamp.id)) return;
+    const [arr, set] = setters[type];
+    const n = [...arr];
+    n[index] = selectedChamp;
+    set(n);
+    setSelectedChamp(null);
+  };
+
+  const removeChamp = (type: SlotType, index: number) => {
+    const [arr, set] = setters[type];
+    if (!arr[index]) return;
+    const n = [...arr];
+    n[index] = null;
+    set(n);
+  };
+
+  // Left click: place if a champ is selected, otherwise remove.
   const handleSlotClick = (type: SlotType, index: number) => {
-    if (selectedChamp) {
-      if (type === 'bluePick') { const n = [...bluePicks]; n[index] = selectedChamp; setBluePicks(n); }
-      else if (type === 'redPick') { const n = [...redPicks]; n[index] = selectedChamp; setRedPicks(n); }
-      else if (type === 'blueBan') { const n = [...blueBans]; n[index] = selectedChamp; setBlueBans(n); }
-      else if (type === 'redBan') { const n = [...redBans]; n[index] = selectedChamp; setRedBans(n); }
-      setSelectedChamp(null);
-    } else {
-      if (type === 'bluePick') { const n = [...bluePicks]; n[index] = null; setBluePicks(n); }
-      else if (type === 'redPick') { const n = [...redPicks]; n[index] = null; setRedPicks(n); }
-      else if (type === 'blueBan') { const n = [...blueBans]; n[index] = null; setBlueBans(n); }
-      else if (type === 'redBan') { const n = [...redBans]; n[index] = null; setRedBans(n); }
-    }
+    if (selectedChamp) placeChamp(type, index);
+    else removeChamp(type, index);
+  };
+
+  // Right click: always remove.
+  const handleSlotRightClick = (e: React.MouseEvent, type: SlotType, index: number) => {
+    e.preventDefault();
+    removeChamp(type, index);
   };
 
   const filteredChampions = useMemo(() => {
@@ -61,93 +112,197 @@ export default function App() {
       const matchesSearch = champ.name.toLowerCase().includes(searchQuery.toLowerCase());
       if (selectedRole === 'All') return matchesSearch;
       const tagMap: Record<string, string> = {
-        'TOP': 'Fighter', 'JNG': 'Assassin', 'MID': 'Mage', 'ADC': 'Marksman', 'SUP': 'Support'
+        TOP: 'Fighter', JNG: 'Assassin', MID: 'Mage', ADC: 'Marksman', SUP: 'Support',
       };
       return matchesSearch && champ.tags.includes(tagMap[selectedRole]);
     });
   }, [champions, searchQuery, selectedRole]);
 
-  if (loading) return <div style={{ height: '100vh', backgroundColor: '#020617', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Loading Assets...</div>;
+  if (loading) {
+    return (
+      <div style={{ height: '100vh', backgroundColor: C.bgDeep, color: C.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Georgia, serif', letterSpacing: '3px', fontSize: '14px' }}>
+        LOADING ASSETS...
+      </div>
+    );
+  }
+
+  const banBox = (type: 'blueBan' | 'redBan', champ: Champion | null, idx: number, side: 'blue' | 'red') => (
+    <div
+      key={`${type}-${idx}`}
+      onClick={() => handleSlotClick(type, idx)}
+      onContextMenu={(e) => handleSlotRightClick(e, type, idx)}
+      style={{
+        width: '56px',
+        height: '56px',
+        backgroundColor: C.bgSlot,
+        border: `1px solid ${champ ? (side === 'blue' ? C.blueDeep : C.redDeep) : C.border}`,
+        borderRadius: '2px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: 'pointer',
+        overflow: 'hidden',
+        position: 'relative',
+      }}
+      title={champ ? `${champ.name} (click or right-click to remove)` : 'Ban slot'}
+    >
+      {champ ? (
+        <>
+          <img src={`${DDRAGON}/img/champion/${champ.image.full}`} style={{ width: '100%', height: '100%', filter: 'grayscale(100%) brightness(0.7)' }} />
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, transparent 46%, #e84057 46%, #e84057 54%, transparent 54%)', opacity: 0.75 }} />
+        </>
+      ) : (
+        <img src={PLACEHOLDER} style={{ width: '60%', height: '60%', opacity: 0.25 }} />
+      )}
+    </div>
+  );
+
+  const pickSlot = (type: 'bluePick' | 'redPick', champ: Champion | null, idx: number) => {
+    const isBlue = type === 'bluePick';
+    const label = isBlue ? `B${idx + 1}` : `R${idx + 1}`;
+    const accent = isBlue ? C.blueBright : C.redBright;
+    const deep = isBlue ? C.blueDeep : C.redDeep;
+    const gradient = isBlue
+      ? 'linear-gradient(90deg, rgba(10,150,170,0.10), rgba(1,10,19,0) 60%)'
+      : 'linear-gradient(270deg, rgba(200,64,59,0.12), rgba(1,10,19,0) 60%)';
+
+    const portrait = (
+      <div style={{ width: '64px', height: '64px', backgroundColor: C.bgDeep, borderRadius: '2px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${champ ? deep : C.border}`, flexShrink: 0 }}>
+        <img
+          src={champ ? `${DDRAGON}/img/champion/${champ.image.full}` : PLACEHOLDER}
+          style={{ width: champ ? '100%' : '70%', height: champ ? '100%' : '70%', opacity: champ ? 1 : 0.25 }}
+        />
+      </div>
+    );
+
+    const text = (
+      <div style={{ textAlign: isBlue ? 'left' : 'right', flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 600, fontSize: '15px', color: champ ? C.goldBright : C.textDim, letterSpacing: '0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {champ ? champ.name : 'Empty'}
+        </div>
+        <div style={{ fontSize: '11px', color: accent, marginTop: '6px', letterSpacing: '2px', fontWeight: 700 }}>{label}</div>
+      </div>
+    );
+
+    return (
+      <div
+        key={`${type}-${idx}`}
+        onClick={() => handleSlotClick(type, idx)}
+        onContextMenu={(e) => handleSlotRightClick(e, type, idx)}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          border: `1px solid ${C.border}`,
+          borderLeft: isBlue ? `3px solid ${champ ? accent : deep}` : `1px solid ${C.border}`,
+          borderRight: !isBlue ? `3px solid ${champ ? accent : deep}` : `1px solid ${C.border}`,
+          background: `${gradient}, ${C.bgPanel}`,
+          borderRadius: '3px',
+          display: 'flex',
+          alignItems: 'center',
+          padding: '10px 14px',
+          gap: '16px',
+          cursor: 'pointer',
+          transition: 'border-color 0.2s',
+        }}
+        title={champ ? `${champ.name} (click or right-click to remove)` : 'Empty slot'}
+      >
+        {isBlue ? <>{portrait}{text}</> : <>{text}{portrait}</>}
+      </div>
+    );
+  };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', backgroundColor: '#0f172a', color: 'white', fontFamily: 'sans-serif', userSelect: 'none', overflow: 'hidden' }}>
-      
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', backgroundColor: C.bgDeep, color: C.goldBright, fontFamily: "'Segoe UI', 'Helvetica Neue', sans-serif", userSelect: 'none', overflow: 'hidden' }}>
+
+      {/* Hide scrollbars everywhere but keep scrolling */}
+      <style>{`
+        .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+        .no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+        .champ-card:hover .champ-img { transform: scale(1.08); }
+      `}</style>
+
       {/* 1. Win Probability Bar */}
-      <div style={{ width: '100%', height: '40px', backgroundColor: '#0f172a', display: 'flex', position: 'relative', fontSize: '13px', fontWeight: 'bold' }}>
-        <div style={{ width: `${winProbability}%`, backgroundColor: '#2563eb', display: 'flex', alignItems: 'center', paddingLeft: '16px', transition: 'width 0.5s ease-out' }}>
-          BLUE SIDE {winProbability.toFixed(1)}%
+      <div style={{ width: '100%', height: '42px', display: 'flex', position: 'relative', fontSize: '13px', fontWeight: 700, letterSpacing: '1.5px', borderBottom: `1px solid ${C.border}` }}>
+        <div style={{ width: `${winProbability}%`, background: `linear-gradient(90deg, #0a3242, ${C.blue})`, display: 'flex', alignItems: 'center', paddingLeft: '20px', transition: 'width 0.5s ease-out', color: '#cdfafa' }}>
+          BLUE SIDE&nbsp;<span style={{ color: '#fff' }}>{winProbability.toFixed(1)}%</span>
         </div>
-        <div style={{ width: `${100 - winProbability}%`, backgroundColor: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '16px', transition: 'width 0.5s ease-out' }}>
-          {(100 - winProbability).toFixed(1)}% RED SIDE
+        <div style={{ width: `${100 - winProbability}%`, background: `linear-gradient(270deg, #3c1214, ${C.red})`, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '20px', transition: 'width 0.5s ease-out', color: '#ffd9dc' }}>
+          <span style={{ color: '#fff' }}>{(100 - winProbability).toFixed(1)}%</span>&nbsp;RED SIDE
         </div>
+        <div style={{ position: 'absolute', left: `${winProbability}%`, top: 0, bottom: 0, width: '2px', backgroundColor: C.gold, transition: 'left 0.5s ease-out' }} />
       </div>
 
       {/* 2. Bans Area */}
-      <div style={{ backgroundColor: '#020617', padding: '12px 48px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {blueBans.map((champ, idx) => (
-            <div key={`b-ban-${idx}`} onClick={() => handleSlotClick('blueBan', idx)} style={{ width: '42px', height: '42px', backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden', filter: champ ? 'grayscale(100%)' : 'none' }}>
-              {champ ? <img src={`https://ddragon.leagueoflegends.com/cdn/14.5.1/img/champion/${champ.image.full}`} style={{ width: '100%', height: '100%' }} /> : <span style={{ fontSize: '10px', color: '#475569' }}>BAN</span>}
-            </div>
-          ))}
+      <div style={{ backgroundColor: C.bgPanel, padding: '14px 48px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          {blueBans.map((champ, idx) => banBox('blueBan', champ, idx, 'blue'))}
         </div>
-        <div style={{ fontSize: '12px', letterSpacing: '2px', color: '#475569', fontWeight: 'bold' }}>BAN HISTORY</div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {redBans.map((champ, idx) => (
-            <div key={`r-ban-${idx}`} onClick={() => handleSlotClick('redBan', idx)} style={{ width: '42px', height: '42px', backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden', filter: champ ? 'grayscale(100%)' : 'none' }}>
-              {champ ? <img src={`https://ddragon.leagueoflegends.com/cdn/14.5.1/img/champion/${champ.image.full}`} style={{ width: '100%', height: '100%' }} /> : <span style={{ fontSize: '10px', color: '#475569' }}>BAN</span>}
-            </div>
-          ))}
+        <div style={{ fontSize: '12px', letterSpacing: '4px', color: C.gold, fontWeight: 600, fontFamily: 'Georgia, serif' }}>BANS</div>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          {redBans.map((champ, idx) => banBox('redBan', champ, idx, 'red'))}
         </div>
       </div>
 
       {/* 3. Main Draft Area */}
-      <div style={{ display: 'flex', flex: 1, padding: '24px 48px', gap: '48px', overflow: 'hidden' }}>
-        
+      <div style={{ display: 'flex', flex: 1, padding: '20px 32px', gap: '28px', overflow: 'hidden', minHeight: 0 }}>
+
         {/* Blue Picks */}
-        <div style={{ width: '260px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h2 style={{ fontSize: '13px', color: '#60a5fa', margin: '0 0 8px 0', textAlign: 'center' }}>BLUE PICKS</h2>
-          {bluePicks.map((champ, idx) => (
-            <div key={`b-pick-${idx}`} onClick={() => handleSlotClick('bluePick', idx)} style={{ height: '70px', border: '1px solid #1e293b', backgroundColor: '#020617', borderRadius: '6px', display: 'flex', alignItems: 'center', padding: '8px', gap: '16px', cursor: 'pointer' }}>
-              <div style={{ width: '52px', height: '52px', backgroundColor: '#0f172a', borderRadius: '4px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {champ ? <img src={`https://ddragon.leagueoflegends.com/cdn/14.5.1/img/champion/${champ.image.full}`} style={{ width: '100%', height: '100%' }} /> : <div style={{ width: '20px', height: '20px', border: '2px dashed #334155', borderRadius: '50%' }} />}
-              </div>
-              <div>
-                <div style={{ fontWeight: 'bold', fontSize: '14px' }}>{champ ? champ.name : 'Empty Slot'}</div>
-                <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>POSITION {idx + 1}</div>
-              </div>
-            </div>
-          ))}
+        <div style={{ width: '320px', display: 'flex', flexDirection: 'column', gap: '18px', minHeight: 0 }}>
+          <h2 style={{ fontSize: '13px', color: C.blueBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>BLUE SIDE</h2>
+          {bluePicks.map((champ, idx) => pickSlot('bluePick', champ, idx))}
         </div>
 
         {/* Champion Select Grid */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#020617', borderRadius: '8px', border: '1px solid #1e293b', overflow: 'hidden' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '16px', borderBottom: '1px solid #1e293b' }}>
-            <input 
-              type="text" 
-              placeholder="Search..." 
+        <div style={{ flex: 1, maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', backgroundColor: C.bgPanel, borderRadius: '4px', border: `1px solid ${C.border}`, overflow: 'hidden', minHeight: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 20px', borderBottom: `1px solid ${C.border}` }}>
+            <input
+              type="text"
+              placeholder="Search champions..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ backgroundColor: 'transparent', border: 'none', color: 'white', fontSize: '16px', outline: 'none' }}
+              style={{ backgroundColor: C.bgSlot, border: `1px solid ${C.border}`, borderRadius: '2px', color: C.goldBright, fontSize: '14px', outline: 'none', padding: '8px 14px', width: '220px' }}
             />
-            <div style={{ display: 'flex', gap: '16px' }}>
+            <div style={{ display: 'flex', gap: '18px' }}>
               {['All', 'TOP', 'JNG', 'MID', 'ADC', 'SUP'].map((role) => (
-                <span key={role} onClick={() => setSelectedRole(role)} style={{ fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', color: selectedRole === role ? 'white' : '#64748b' }}>
+                <span
+                  key={role}
+                  onClick={() => setSelectedRole(role)}
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    letterSpacing: '1.5px',
+                    color: selectedRole === role ? C.gold : C.textDim,
+                    borderBottom: selectedRole === role ? `2px solid ${C.gold}` : '2px solid transparent',
+                    paddingBottom: '3px',
+                    transition: 'color 0.15s',
+                  }}
+                >
                   {role}
                 </span>
               ))}
             </div>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto', padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(75px, 1fr))', gap: '24px 16px', alignContent: 'start' }}>
+          <div className="no-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '22px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(70px, 1fr))', gap: '20px 14px', alignContent: 'start' }}>
             {filteredChampions.map((champ) => {
               const isSelected = selectedChamp?.id === champ.id;
+              const isUsed = usedChampIds.has(champ.id);
               return (
-                <div key={champ.id} onClick={() => setSelectedChamp(isSelected ? null : champ)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'pointer', gap: '8px' }}>
-                  <div style={{ width: '100%', aspectRatio: '1/1', borderRadius: '8px', overflow: 'hidden', border: isSelected ? '2px solid #eab308' : '2px solid transparent' }}>
-                    <img src={`https://ddragon.leagueoflegends.com/cdn/14.5.1/img/champion/${champ.image.full}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <div
+                  key={champ.id}
+                  className="champ-card"
+                  onClick={() => { if (!isUsed) setSelectedChamp(isSelected ? null : champ); }}
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: isUsed ? 'not-allowed' : 'pointer', gap: '7px', opacity: isUsed ? 0.35 : 1, transition: 'opacity 0.2s' }}
+                >
+                  <div style={{ width: '100%', aspectRatio: '1 / 1', borderRadius: '2px', overflow: 'hidden', border: isSelected ? `2px solid ${C.gold}` : `2px solid ${isUsed ? 'transparent' : C.border}`, boxShadow: isSelected ? `0 0 10px ${C.gold}66` : 'none' }}>
+                    <img
+                      className="champ-img"
+                      src={`${DDRAGON}/img/champion/${champ.image.full}`}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', filter: isUsed ? 'grayscale(100%)' : 'none', transition: 'transform 0.2s' }}
+                    />
                   </div>
-                  <div style={{ fontSize: '12px', color: isSelected ? '#eab308' : '#cbd5e1', textAlign: 'center' }}>
+                  <div style={{ fontSize: '11px', color: isSelected ? C.gold : isUsed ? C.textDim : C.textMid, textAlign: 'center', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
                     {champ.name}
                   </div>
                 </div>
@@ -157,19 +312,9 @@ export default function App() {
         </div>
 
         {/* Red Picks */}
-        <div style={{ width: '260px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h2 style={{ fontSize: '13px', color: '#f87171', margin: '0 0 8px 0', textAlign: 'center' }}>RED PICKS</h2>
-          {redPicks.map((champ, idx) => (
-            <div key={`r-pick-${idx}`} onClick={() => handleSlotClick('redPick', idx)} style={{ height: '70px', border: '1px solid #1e293b', backgroundColor: '#020617', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px', gap: '16px', cursor: 'pointer' }}>
-              <div style={{ textAlign: 'right', width: '100%' }}>
-                <div style={{ fontWeight: 'bold', fontSize: '14px' }}>{champ ? champ.name : 'Empty Slot'}</div>
-                <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>POSITION {idx + 1}</div>
-              </div>
-              <div style={{ width: '52px', height: '52px', backgroundColor: '#0f172a', borderRadius: '4px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {champ ? <img src={`https://ddragon.leagueoflegends.com/cdn/14.5.1/img/champion/${champ.image.full}`} style={{ width: '100%', height: '100%' }} /> : <div style={{ width: '20px', height: '20px', border: '2px dashed #334155', borderRadius: '50%' }} />}
-              </div>
-            </div>
-          ))}
+        <div style={{ width: '320px', display: 'flex', flexDirection: 'column', gap: '18px', minHeight: 0 }}>
+          <h2 style={{ fontSize: '13px', color: C.redBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>RED SIDE</h2>
+          {redPicks.map((champ, idx) => pickSlot('redPick', champ, idx))}
         </div>
 
       </div>
