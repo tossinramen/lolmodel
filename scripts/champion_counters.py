@@ -7,7 +7,7 @@ from pydoll.browser.chromium import Chrome
 from pydoll.browser.options import ChromiumOptions
 from pydoll.extractor import ExtractionModel, Field
 
-
+# Fully cleaned list of all champions formatted for U.GG URLs
 champions = [
     "aatrox", "ahri", "akali", "akshan", "alistar", "ambessa", "amumu", "anivia", "annie", "aphelios",
     "ashe", "aurelionsol", "aurora", "azir", "bard", "belveth", "blitzcrank", "brand", "braum", "briar",
@@ -45,6 +45,26 @@ class UggMatchup(ExtractionModel):
         description='Win Rate Percentage',
         default=None
     )
+    gold_diff: Optional[str] = Field(
+        selector='.rt-td:nth-child(4)', 
+        description='Gold Difference at 15',
+        default=None
+    )
+    xp_diff: Optional[str] = Field(
+        selector='.rt-td:nth-child(5)', 
+        description='XP Difference at 15',
+        default=None
+    )
+    kills_diff: Optional[str] = Field(
+        selector='.rt-td:nth-child(6)', 
+        description='Kills Difference at 15',
+        default=None
+    )
+    cs_diff: Optional[str] = Field(
+        selector='.rt-td:nth-child(7)', 
+        description='CS Difference at 15',
+        default=None
+    )
     matches: Optional[str] = Field(
         selector='.rt-td:nth-child(9)', 
         description='Total Matches Played',
@@ -52,7 +72,6 @@ class UggMatchup(ExtractionModel):
     )
 
 async def scrape_champ(tab, champ: str):
-    # Updated to master_plus endpoint
     url = f"https://u.gg/lol/champions/{champ}/matchups?rank=master_plus"
     print(f"Scraping {champ} from U.GG (Master+)...")
     
@@ -73,6 +92,10 @@ async def scrape_champ(tab, champ: str):
                     "Champion": champ.capitalize(),
                     "Matchup": row.matchup_name.strip(),
                     "WinRate": row.win_rate.strip(),
+                    "Gold Diff @15": row.gold_diff.strip() if row.gold_diff else "",
+                    "XP Diff @15": row.xp_diff.strip() if row.xp_diff else "",
+                    "Kills Diff @15": row.kills_diff.strip() if row.kills_diff else "",
+                    "CS Diff @15": row.cs_diff.strip() if row.cs_diff else "",
                     "Matches": row.matches.strip() if row.matches else ""
                 })
                 
@@ -97,7 +120,6 @@ async def main():
             data = await scrape_champ(tab, champ)
             if data:
                 all_matchups.extend(data)
-            
             
             await asyncio.sleep(3)
             
