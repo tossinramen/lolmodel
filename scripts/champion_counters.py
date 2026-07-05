@@ -9,15 +9,30 @@ from pydoll.extractor import ExtractionModel, Field
 
 
 champions = [
-    "aatrox", "ahri", "akali" 
+    "aatrox", "ahri", "akali", "akshan", "alistar", "ambessa", "amumu", "anivia", "annie", "aphelios",
+    "ashe", "aurelionsol", "aurora", "azir", "bard", "belveth", "blitzcrank", "brand", "braum", "briar",
+    "caitlyn", "camille", "cassiopeia", "chogath", "corki", "darius", "diana", "drmundo", "draven",
+    "ekko", "elise", "evelynn", "ezreal", "fiddlesticks", "fiora", "fizz", "galio", "gangplank", "garen",
+    "gnar", "gragas", "graves", "gwen", "hecarim", "heimerdinger", "hwei", "illaoi", "irelia", "ivern",
+    "janna", "jarvaniv", "jax", "jayce", "jhin", "jinx", "kaisa", "kalista", "karma", "karthus", "kassadin",
+    "katarina", "kayle", "kayn", "kennen", "khazix", "kindred", "kled", "kogmaw", "ksante", "leblanc",
+    "leesin", "leona", "lillia", "lissandra", "locke", "lucian", "lulu", "lux", "malphite", "malzahar",
+    "maokai", "masteryi", "mel", "milio", "missfortune", "mordekaiser", "morgana", "naafiri", "nami",
+    "nasus", "nautilus", "neeko", "nidalee", "nilah", "nocturne", "nunu", "olaf", "orianna", "ornn",
+    "pantheon", "poppy", "pyke", "qiyana", "quinn", "rakan", "rammus", "reksai", "rell", "renata",
+    "renekton", "rengar", "riven", "rumble", "ryze", "samira", "sejuani", "senna", "seraphine", "sett",
+    "shaco", "shen", "shyvana", "singed", "sion", "sivir", "skarner", "smolder", "sona", "soraka",
+    "swain", "sylas", "syndra", "tahmkench", "taliyah", "talon", "taric", "teemo", "thresh", "tristana",
+    "trundle", "tryndamere", "twistedfate", "twitch", "udyr", "urgot", "varus", "vayne", "veigar",
+    "velkoz", "vex", "vi", "viego", "viktor", "vladimir", "volibear", "warwick", "wukong", "xayah",
+    "xerath", "xinzhao", "yasuo", "yone", "yorick", "yunara", "yuumi", "zaahen", "zac", "zed", "zeri",
+    "ziggs", "zilean", "zoe", "zyra"
 ]
-
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT_DIR = os.path.join(BASE_DIR, "data")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 OUTPUT_PATH = os.path.join(OUTPUT_DIR, "ugg_counters.csv")
-
 
 class UggMatchup(ExtractionModel):
     matchup_name: Optional[str] = Field(
@@ -37,16 +52,13 @@ class UggMatchup(ExtractionModel):
     )
 
 async def scrape_champ(tab, champ: str):
-    url = f"https://u.gg/lol/champions/{champ}/matchups?rank=master"
-    print(f"Scraping {champ} from U.GG...")
+    # Updated to master_plus endpoint
+    url = f"https://u.gg/lol/champions/{champ}/matchups?rank=master_plus"
+    print(f"Scraping {champ} from U.GG (Master+)...")
     
     try:
-        
         await tab.go_to(url)
-        
-        
         await asyncio.sleep(2)
-        
         
         rows = await tab.extract_all(
             UggMatchup, 
@@ -56,7 +68,6 @@ async def scrape_champ(tab, champ: str):
         
         matchups = []
         for row in rows:
-            
             if row.matchup_name and row.win_rate:
                 matchups.append({
                     "Champion": champ.capitalize(),
@@ -72,7 +83,6 @@ async def scrape_champ(tab, champ: str):
         return []
 
 async def main():
-    
     options = ChromiumOptions()
     options.add_argument('--headless=new')
     options.add_argument('--disable-blink-features=AutomationControlled')
@@ -91,7 +101,6 @@ async def main():
             
             await asyncio.sleep(3)
             
-    
     if all_matchups:
         df = pd.DataFrame(all_matchups)
         df.to_csv(OUTPUT_PATH, index=False)
