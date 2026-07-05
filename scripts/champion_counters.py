@@ -1,82 +1,97 @@
+import asyncio
 import os
 import pandas as pd
-from botasaurus.browser import browser, Driver
-from botasaurus.soup import Soup
+from typing import Optional
 
-# Truncated list for testing, replace with your full list
+from pydoll.browser.chromium import Chrome
+from pydoll.browser.options import ChromiumOptions
+from pydoll.extractor import ExtractionModel, Field
+
+
 champions = [
     "aatrox", "ahri", "akali" 
 ]
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT_DIR = os.path.join(BASE_DIR, "data")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 OUTPUT_PATH = os.path.join(OUTPUT_DIR, "ugg_counters.csv")
 
-# The @browser decorator handles the anti-detect Chromium instance automatically
-@browser(
-    headless=True,
-    block_images=True, # Speeds up loading by skipping images
-    output=None # We will handle saving with Pandas
-)
-def scrape_champ(driver: Driver, data: dict):
-    champ = data["champion"]
+
+class UggMatchup(ExtractionModel):
+    matchup_name: Optional[str] = Field(
+        selector='.rt-td:nth-child(2)', 
+        description='Opponent Champion Name',
+        default=None
+    )
+    win_rate: Optional[str] = Field(
+        selector='.rt-td:nth-child(3)', 
+        description='Win Rate Percentage',
+        default=None
+    )
+    matches: Optional[str] = Field(
+        selector='.rt-td:nth-child(9)', 
+        description='Total Matches Played',
+        default=None
+    )
+
+async def scrape_champ(tab, champ: str):
     url = f"https://u.gg/lol/champions/{champ}/matchups?rank=master"
     print(f"Scraping {champ} from U.GG...")
     
     try:
-        driver.get(url)
         
-        # U.GG's data tables use the .rt-tr-group class for rows
-        # Wait for the table to render in the DOM
-        driver.wait_for_element(".rt-tr-group", wait=15)
+        await tab.go_to(url)
         
-        # Grab the page source into a BeautifulSoup object for easy parsing
-        soup = driver.soup
+        
+        await asyncio.sleep(2)
+        
+        
+        rows = await tab.extract_all(
+            UggMatchup, 
+            scope='.rt-tr-group', 
+            timeout=10
+        )
         
         matchups = []
-        rows = soup.select(".rt-tr-group")
-        
         for row in rows:
-            cols = row.select(".rt-td")
             
-            # Based on the screenshot, there are multiple columns. 
-            # Col 1: Champion Name, Col 2: Win Rate, Col 8: Matches
-            if len(cols) >= 9:
-                # Extract text and strip whitespace
-                matchup_champ = cols[1].text.strip()
-                win_rate = cols[2].text.strip()
-                matches = cols[8].text.strip()
+            if row.matchup_name and row.win_rate:
+                matchups.append({
+                    "Champion": champ.capitalize(),
+                    "Matchup": row.matchup_name.strip(),
+                    "WinRate": row.win_rate.strip(),
+                    "Matches": row.matches.strip() if row.matches else ""
+                })
                 
-                if matchup_champ:
-                    matchups.append({
-                        "Champion": champ.capitalize(),
-                        "Matchup": matchup_champ,
-                        "WinRate": win_rate,
-                        "Matches": matches
-                    })
-                    
         return matchups
 
     except Exception as e:
         print(f" -> Failed {champ}: {e}")
         return []
 
-def main():
+async def main():
+    
+    options = ChromiumOptions()
+    options.add_argument('--headless=new')
+    options.add_argument('--disable-blink-features=AutomationControlled')
+    options.add_argument('--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36')
+    
     all_matchups = []
     
-    # Prepare data dictionaries for Botasaurus
-    tasks = [{"champion": champ} for champ in champions]
-    
-    # Run the scraper. Botasaurus will process the list automatically.
-    results = scrape_champ(tasks)
-    
-    # Flatten the list of lists returned by the scraper
-    for result in results:
-        if result:
-            all_matchups.extend(result)
+    async with Chrome(options=options) as browser:
+        tab = await browser.start()
+        
+        for champ in champions:
+            data = await scrape_champ(tab, champ)
+            if data:
+                all_matchups.extend(data)
             
-    # Save the data model to CSV
+            
+            await asyncio.sleep(3)
+            
+    
     if all_matchups:
         df = pd.DataFrame(all_matchups)
         df.to_csv(OUTPUT_PATH, index=False)
@@ -85,4 +100,4 @@ def main():
         print("No data was scraped.")
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
