@@ -33,3 +33,50 @@ DATA YOU COULD ADD TO IMPROVE THE MODEL
     frontline count) - derivable from Data Dragon tags.
  5. Solo-queue winrates per patch as a prior for rarely-picked
     pro champions (your counters file already helps here).
+
+
+
+do 
+uvicorn model.serve:app --reload --port 8000 
+to send model data into frontend
+
+
+
+======================================================================
+DRAFT WIN-PROBABILITY - MODEL COMPARISON & FEATURE REPORT
+Train: years < 2026 (31088 games)   Test: 2026 (6184 games)
+Blue-side base winrate in train: 0.532
+======================================================================
+
+MODEL COMPARISON (higher AUC/acc better, lower logloss better)
+----------------------------------------------------------------------
+  LogReg (old)   AUC=0.835  acc=0.750  logloss=0.502
+  HistGBM        AUC=0.846  acc=0.765  logloss=0.487
+  LightGBM       AUC=0.848  acc=0.766  logloss=0.484
+  -> Best on 2026 holdout: LightGBM
+
+FEATURE IMPORTANCE - sorted highest to lowest
+(perm = AUC lost when the feature is shuffled on the 2026
+ test set; NEGATIVE perm means the feature actively HURTS)
+----------------------------------------------------------------------
+  feature           perm_imp     +/-  lgbm_gain%   lr_coef
+  comfort_diff        0.3335  0.0079       62.3%     1.291
+  synergy_diff        0.0522  0.0030       20.7%     1.475
+  champ_wr_diff       0.0396  0.0020        8.7%    -0.987
+  team_wr_diff        0.0025  0.0010        5.7%     0.217
+  prio_diff           0.0004  0.0002        0.8%    -0.073
+  gd15_diff           0.0003  0.0001        0.6%     0.032
+  counter_score       0.0002  0.0001        0.4%     0.013
+  presence_diff      -0.0001  0.0002        0.8%     0.089
+
+KEEP (clearly useful):        comfort_diff, synergy_diff, champ_wr_diff, team_wr_diff, prio_diff, gd15_diff, counter_score
+WEAK (noise, low impact):     none
+REMOVE (negative impact):     presence_diff
+
+DATA WORTH ADDING
+----------------------------------------------------------------------
+ 1. Patch-level champion stats (season averages hide meta shifts)
+ 2. Elo/Glicko team ratings instead of raw rolling winrate
+ 3. Champion class composition (AD/AP split, engage, frontline)
+ 4. Per-patch solo-queue winrates as priors for rare pro picks
+ 5. Best-of series context (game number, side selection)

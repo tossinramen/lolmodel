@@ -2,27 +2,21 @@
 Draft win-probability model for League of Legends pro play.
 Run from the LOLMODEL root:  python model/train_model.py
 
-Reads:
-  data/lol_data_{2023..2026}*.csv         (match history)
-  data/lol_champions_{year}_cleaned.csv   (per-year champion meta stats)
-  data/ugg_counters.csv                   (lane matchup / counter data)
-  data/player_champions.csv               (player comfort picks)
+Trains THREE models and compares them on a 2026 holdout:
+  1. Logistic Regression   (the "old" interpretable model)
+  2. HistGradientBoosting  (sklearn's built-in GBM)
+  3. LightGBM              (pip install lightgbm)
 
-Produces:
-  model/artifacts/champ_stats.json   champion-level features per year
-  model/artifacts/synergy.json       same-team pair winrates
-  model/artifacts/counters.json      lane matchup winrates
-  model/artifacts/teams.json         team rolling winrates
-  model/artifacts/roles.json         champion -> primary role
-  model/artifacts/lr_model.json      logistic regression (coeffs + scaler)
-  model/artifacts/gbm.joblib         gradient boosting model
-  model/artifacts/feature_report.txt the best/worst predictor report
+Produces model/artifacts/:
+  champ_stats.json, synergy.json, counters.json, teams.json (2026 only),
+  rosters.json (2026 lineups per role), roles.json, year_stats.json,
+  lr_model.json, gbm.joblib, lgbm.joblib, feature_report.txt
 
-IMPORTANT DESIGN RULES
-- Only draft-time information is used as features. Nothing from inside the
-  game (gold diffs, kills, etc. of that game) — that would be leakage.
-- Champion winrates / synergies / team strength are computed from TRAIN
-  years only, then evaluated on the most recent year as a held-out test set.
+DESIGN RULES
+- Only draft-time information is used. Nothing from inside the predicted
+  game (gold/kills/etc.) - that would be leakage.
+- Champion winrates / synergies / team strength come from TRAIN years only;
+  the most recent year is a genuine time-based test set.
 """
 
 import glob
@@ -42,29 +36,31 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, log_loss, roc_auc_score
 from sklearn.preprocessing import StandardScaler
 
+try:
+    import lightgbm as lgb
+    HAS_LGBM = True
+except ImportError:
+    HAS_LGBM = False
+    print("WARNING: lightgbm not installed - run `pip install lightgbm` "
+          "to include it in the comparison.")
+
 DATA_DIR = "data"
 OUT_DIR = os.path.join("model", "artifacts")
-TEST_YEAR = 2026        
-SMOOTH_GAMES = 25        
-MIN_PAIR_GAMES = 8       
+TEST_YEAR = 2026
+SMOOTH_GAMES = 25
+MIN_PAIR_GAMES = 8
 ROLES = ["top", "jng", "mid", "bot", "sup"]
 
-
-
-ALIASES = {
-    "nunuwillump": "nunu", "wukong": "monkeyking", "renataglasc": "renata",
-    "drmundo": "drmundo", "belveth": "belveth",
-}
+ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
+           "renataglasc": "renata"}
 
 def norm(name):
-    """Normalize champion names so 'K'Sante', 'KSante', 'k sante' all match."""
     if not isinstance(name, str):
         return ""
     key = re.sub(r"[^a-z]", "", name.lower())
     return ALIASES.get(key, key)
 
 def pct(x):
-    """'57%' -> 0.57, '57.4' -> 0.574, handles NaN."""
     if pd.isna(x):
         return np.nan
     s = str(x).replace("%", "").strip()
@@ -77,7 +73,7 @@ def pct(x):
 def smooth(wins, games, prior=0.5, k=SMOOTH_GAMES):
     return (wins + prior * k) / (games + k)
 
-
+# ---------------------------------------------------------------- load matches
 
 def load_matches():
     files = sorted(glob.glob(os.path.join(DATA_DIR, "lol_data_*.csv")))
@@ -100,7 +96,7 @@ def load_matches():
                     ok = False
                     break
                 g[side][posn] = {"champ": champ,
-                                 "player": row.get(f"player{i}_playername")}
+                                 "player": str(row.get(f"player{i}_playername", ""))}
                 g[f"{side}_team"] = row.get(f"player{i}_teamname")
                 if side == "blue":
                     g["blue_win"] = int(row.get(f"player{i}_result", 0))
@@ -110,10 +106,9 @@ def load_matches():
     print(f"  loaded {len(games)} complete games")
     return games
 
-
+# ---------------------------------------------------------------- lookup tables
 
 def build_champ_tables(train_games):
-    """Champion winrate + presence, synergy pairs, roles — from train data only."""
     wins, cnt = defaultdict(float), defaultdict(int)
     pair_w, pair_n = defaultdict(float), defaultdict(int)
     role_cnt = defaultdict(lambda: defaultdict(int))
@@ -140,7 +135,7 @@ def build_champ_tables(train_games):
     return champ_wr, champ_presence, synergy, roles, cnt
 
 def build_team_wr(games):
-    """Expanding (time-ordered) winrate per team BEFORE each game — no leakage."""
+    """Expanding, time-ordered winrate per team BEFORE each game."""
     w, n = defaultdict(float), defaultdict(int)
     per_game = []
     for g in games:
@@ -151,8 +146,23 @@ def build_team_wr(games):
     final = {t: smooth(w[t], n[t], k=10) for t in n}
     return per_game, final
 
+def build_rosters(games, year=TEST_YEAR):
+    """Latest lineup per role for each team that played in `year`.
+    Games are chronologically sorted, so later games overwrite earlier ones."""
+    rosters = {}
+    for g in games:
+        if g["year"] != year:
+            continue
+        for side in ("blue", "red"):
+            team = g[f"{side}_team"]
+            if not isinstance(team, str):
+                continue
+            rosters.setdefault(team, {})
+            for r, info in g[side].items():
+                rosters[team][r] = info["player"]
+    return {t: [d.get(r, "") for r in ROLES] for t, d in rosters.items()}
+
 def load_counters():
-    """Lane matchup winrates: counters['a|b'] = winrate of a vs b in lane."""
     out = {}
     for fname in ("ugg_counters.csv", "champion_counters.csv"):
         path = os.path.join(DATA_DIR, fname)
@@ -170,7 +180,6 @@ def load_counters():
     return out
 
 def load_champ_year_stats():
-    """Per-year pro meta stats (prio, GD@15, winrate) from champions CSVs."""
     stats = defaultdict(dict)
     for f in glob.glob(os.path.join(DATA_DIR, "lol_champions_*_cleaned.csv")):
         year = int(re.search(r"(\d{4})", f).group(1))
@@ -198,21 +207,14 @@ def load_player_comfort():
             comfort[f"{p}|{c}"] = smooth(wr * g, g, k=15)
     return comfort
 
-
+# ---------------------------------------------------------------- features
 
 FEATURES = [
-    "champ_wr_diff",      
-    "presence_diff",    
-    "synergy_diff",       
-    "counter_score",     
-    "prio_diff",        
-    "gd15_diff",         
-    "team_wr_diff",       
-    "comfort_diff",       
+    "champ_wr_diff", "presence_diff", "synergy_diff", "counter_score",
+    "prio_diff", "gd15_diff", "team_wr_diff", "comfort_diff",
 ]
 
 def featurize(g, T, team_wr_pair=None):
-    """T = dict of lookup tables. Returns feature vector for one game/draft."""
     def side_vals(side):
         champs = {r: g[side][r]["champ"] for r in g[side]}
         wr = np.mean([T["champ_wr"].get(c, 0.5) for c in champs.values()])
@@ -224,7 +226,7 @@ def featurize(g, T, team_wr_pair=None):
         prio = np.nanmean([ys.get(c, {}).get("prio", np.nan) for c in champs.values()])
         gd15 = np.nanmean([ys.get(c, {}).get("gd15", np.nan) for c in champs.values()])
         comf = np.mean([T["comfort"].get(
-            f"{str(g[side][r]['player']).strip().lower()}|{champs[r]}", 0.5)
+            f"{g[side][r]['player'].strip().lower()}|{champs[r]}", 0.5)
             for r in champs])
         return wr, pres, syn, prio, gd15, comf
 
@@ -247,17 +249,11 @@ def featurize(g, T, team_wr_pair=None):
         team_diff = (T["teams"].get(g["blue_team"], 0.5)
                      - T["teams"].get(g["red_team"], 0.5))
 
-    return [
-        bwr - rwr,
-        bpres - rpres,
-        bsyn - rsyn,
-        counter_score,
-        np.nan_to_num(bprio - rprio),
-        np.nan_to_num(bgd - rgd) / 100.0,   
-        team_diff,
-        bcomf - rcomf,
-    ]
+    return [bwr - rwr, bpres - rpres, bsyn - rsyn, counter_score,
+            np.nan_to_num(bprio - rprio), np.nan_to_num(bgd - rgd) / 100.0,
+            team_diff, bcomf - rcomf]
 
+# ---------------------------------------------------------------- main
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -273,6 +269,7 @@ def main():
 
     champ_wr, presence, synergy, roles, champ_cnt = build_champ_tables(train)
     team_wr_seq, team_wr_final = build_team_wr(games)
+    rosters = build_rosters(games)
 
     T = {"champ_wr": champ_wr, "presence": presence, "synergy": synergy,
          "counters": counters, "year_stats": year_stats, "comfort": comfort,
@@ -287,77 +284,113 @@ def main():
             Xt.append(row); yt.append(g["blue_win"])
     X, y, Xt, yt = map(np.asarray, (X, y, Xt, yt))
 
-
+    # ---------------- train all three models
     scaler = StandardScaler().fit(X)
     lr = LogisticRegression(C=1.0, max_iter=2000).fit(scaler.transform(X), y)
     gbm = HistGradientBoostingClassifier(
         max_depth=3, learning_rate=0.05, max_iter=400,
         validation_fraction=0.15, random_state=42).fit(X, y)
 
-    def report(name, model, Xs, Xr):
-        p = model.predict_proba(Xs if name == "LogReg" else Xr)[:, 1]
-        return (roc_auc_score(yt, p), accuracy_score(yt, p > 0.5), log_loss(yt, p))
+    lgbm = None
+    if HAS_LGBM:
+        # time-aware early stopping: last 15% of train as validation
+        cut = int(len(X) * 0.85)
+        lgbm = lgb.LGBMClassifier(
+            n_estimators=1500, learning_rate=0.03, num_leaves=15,
+            max_depth=4, subsample=0.8, colsample_bytree=0.9,
+            reg_lambda=1.0, random_state=42, verbose=-1)
+        lgbm.fit(X[:cut], y[:cut], eval_set=[(X[cut:], y[cut:])],
+                 callbacks=[lgb.early_stopping(100, verbose=False)])
 
+    # ---------------- evaluation report
     lines = []
-    lines.append("=" * 66)
-    lines.append("DRAFT WIN-PROBABILITY MODEL - EVALUATION & FEATURE REPORT")
+    lines.append("=" * 70)
+    lines.append("DRAFT WIN-PROBABILITY - MODEL COMPARISON & FEATURE REPORT")
     lines.append(f"Train: years < {TEST_YEAR} ({len(y)} games)   "
                  f"Test: {TEST_YEAR} ({len(yt)} games)")
     lines.append(f"Blue-side base winrate in train: {y.mean():.3f}")
-    lines.append("=" * 66)
+    lines.append("=" * 70)
+    lines.append("")
+    lines.append("MODEL COMPARISON (higher AUC/acc better, lower logloss better)")
+    lines.append("-" * 70)
+
+    def scores(p):
+        return (roc_auc_score(yt, p), accuracy_score(yt, p > 0.5),
+                log_loss(yt, p))
+
+    model_probs = {}
     if len(yt) > 0:
-        for name, m in (("LogReg", lr), ("GradBoost", gbm)):
-            auc, acc, ll = report(name, m, scaler.transform(Xt), Xt)
-            lines.append(f"{name:>10}:  AUC={auc:.3f}  acc={acc:.3f}  logloss={ll:.3f}")
-        lines.append("(Draft-only models typically land at AUC 0.55-0.62; the")
-        lines.append(" team-strength feature is what pushes it meaningfully higher.)")
+        model_probs["LogReg (old)"] = lr.predict_proba(
+            scaler.transform(Xt))[:, 1]
+        model_probs["HistGBM"] = gbm.predict_proba(Xt)[:, 1]
+        if lgbm is not None:
+            model_probs["LightGBM"] = lgbm.predict_proba(Xt)[:, 1]
+        for name, p in model_probs.items():
+            auc, acc, ll = scores(p)
+            lines.append(f"  {name:<14} AUC={auc:.3f}  acc={acc:.3f}  "
+                         f"logloss={ll:.3f}")
+        best_name = max(model_probs, key=lambda k: scores(model_probs[k])[0])
+        lines.append(f"  -> Best on 2026 holdout: {best_name}")
     lines.append("")
 
-
+    # ---------------- feature importance (sorted high -> low)
+    imp_model = lgbm if lgbm is not None else gbm
+    if len(yt) > 50:
+        perm = permutation_importance(imp_model, Xt, yt, n_repeats=30,
+                                      scoring="roc_auc", random_state=42)
+    else:
+        perm = permutation_importance(imp_model, X, y, n_repeats=10,
+                                      scoring="roc_auc", random_state=42)
     coefs = lr.coef_[0]
-    perm = permutation_importance(gbm, Xt, yt, n_repeats=20, random_state=42) \
-        if len(yt) > 50 else permutation_importance(gbm, X, y, n_repeats=10,
-                                                    random_state=42)
-    order = np.argsort(-np.abs(coefs))
-    lines.append("FEATURE IMPORTANCE (LogReg standardized coefs | GBM permutation)")
-    lines.append("-" * 66)
+    gain = (lgbm.booster_.feature_importance("gain")
+            if lgbm is not None else np.zeros(len(FEATURES)))
+    gain = gain / (gain.sum() or 1)
+
+    order = np.argsort(-perm.importances_mean)
+    lines.append("FEATURE IMPORTANCE - sorted highest to lowest")
+    lines.append("(perm = AUC lost when the feature is shuffled on the 2026")
+    lines.append(" test set; NEGATIVE perm means the feature actively HURTS)")
+    lines.append("-" * 70)
+    lines.append(f"  {'feature':<16}{'perm_imp':>10}{'+/-':>8}"
+                 f"{'lgbm_gain%':>12}{'lr_coef':>10}")
     for i in order:
-        lines.append(f"  {FEATURES[i]:<16} coef={coefs[i]:+.3f}   "
-                     f"perm={perm.importances_mean[i]:+.4f}")
+        lines.append(f"  {FEATURES[i]:<16}{perm.importances_mean[i]:>10.4f}"
+                     f"{perm.importances_std[i]:>8.4f}"
+                     f"{100*gain[i]:>11.1f}%{coefs[i]:>10.3f}")
     lines.append("")
 
-    best = [FEATURES[i] for i in order[:3]]
-    worst = [FEATURES[i] for i in order if abs(coefs[i]) < 0.05
-             and perm.importances_mean[i] <= 0.001]
-    lines.append(f"BEST predictors:  {', '.join(best)}")
-    lines.append(f"WEAK predictors (candidates to drop): "
-                 f"{', '.join(worst) if worst else 'none clearly useless'}")
+    keep = [FEATURES[i] for i in order
+            if perm.importances_mean[i] - perm.importances_std[i] > 0]
+    drop = [FEATURES[i] for i in order if perm.importances_mean[i] < 0]
+    weak = [FEATURES[i] for i in order
+            if FEATURES[i] not in keep and FEATURES[i] not in drop]
+    lines.append(f"KEEP (clearly useful):        {', '.join(keep) or 'none'}")
+    lines.append(f"WEAK (noise, low impact):     {', '.join(weak) or 'none'}")
+    lines.append(f"REMOVE (negative impact):     {', '.join(drop) or 'none'}")
     lines.append("")
-    lines.append("DATA YOU COULD ADD TO IMPROVE THE MODEL")
-    lines.append("-" * 66)
-    lines.append(" 1. Patch-level champion stats (your yearly sheets average over")
-    lines.append("    a whole season; metas shift every patch).")
-    lines.append(" 2. Player names per draft slot in the UI, so comfort_diff can")
-    lines.append("    fire at prediction time (it only helps in backtests now).")
-    lines.append(" 3. Recent-form team ratings (Elo/Glicko instead of raw winrate).")
-    lines.append(" 4. Champion class/damage-type composition (AD/AP split, engage,")
-    lines.append("    frontline count) - derivable from Data Dragon tags.")
-    lines.append(" 5. Solo-queue winrates per patch as a prior for rarely-picked")
-    lines.append("    pro champions (your counters file already helps here).")
+    lines.append("DATA WORTH ADDING")
+    lines.append("-" * 70)
+    lines.append(" 1. Patch-level champion stats (season averages hide meta shifts)")
+    lines.append(" 2. Elo/Glicko team ratings instead of raw rolling winrate")
+    lines.append(" 3. Champion class composition (AD/AP split, engage, frontline)")
+    lines.append(" 4. Per-patch solo-queue winrates as priors for rare pro picks")
+    lines.append(" 5. Best-of series context (game number, side selection)")
+
     report_txt = "\n".join(lines)
     print("\n" + report_txt)
     with open(os.path.join(OUT_DIR, "feature_report.txt"), "w") as f:
         f.write(report_txt)
 
-   
+    # ---------------- export artifacts
+    teams_2026 = {t: team_wr_final.get(t, 0.5) for t in rosters}
     json.dump({"champ_wr": champ_wr, "presence": presence,
                "counts": champ_cnt},
               open(os.path.join(OUT_DIR, "champ_stats.json"), "w"))
     json.dump(synergy, open(os.path.join(OUT_DIR, "synergy.json"), "w"))
     json.dump(counters, open(os.path.join(OUT_DIR, "counters.json"), "w"))
-    json.dump(team_wr_final, open(os.path.join(OUT_DIR, "teams.json"), "w"))
+    json.dump(teams_2026, open(os.path.join(OUT_DIR, "teams.json"), "w"))
+    json.dump(rosters, open(os.path.join(OUT_DIR, "rosters.json"), "w"))
     json.dump(roles, open(os.path.join(OUT_DIR, "roles.json"), "w"))
-    # latest year's meta stats for serving
     latest = max(year_stats) if year_stats else None
     json.dump({"year": latest, "stats": {
         c: {k: (None if pd.isna(v) else v) for k, v in d.items()}
@@ -370,6 +403,8 @@ def main():
                "scaler_scale": scaler.scale_.tolist()},
               open(os.path.join(OUT_DIR, "lr_model.json"), "w"))
     joblib.dump(gbm, os.path.join(OUT_DIR, "gbm.joblib"))
+    if lgbm is not None:
+        joblib.dump(lgbm, os.path.join(OUT_DIR, "lgbm.joblib"))
     print(f"\nArtifacts written to {OUT_DIR}/")
 
 if __name__ == "__main__":

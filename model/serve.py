@@ -1,12 +1,12 @@
 """
 Prediction API for the draft site.
 Run from LOLMODEL root:  uvicorn model.serve:app --reload --port 8000
-(after running train_model.py once to create model/artifacts/)
+(after running train_model.py to create model/artifacts/)
 
-POST /predict
-  { "blue": ["Aatrox", ...], "red": ["K'Sante", ...],
-    "blueTeam": "T1", "redTeam": "Gen.G" }        # teams optional
-GET /teams   -> list of known team names for the UI dropdown
+POST /predict  -> both models' probabilities so you can compare:
+  { "blueWinProbLR": 0.54, "blueWinProbLGBM": 0.57, "features": {...} }
+GET /teams          -> 2026 teams only
+GET /roster?team=T1 -> ["Zeus","Oner","Faker","Gumayusi","Keria"]  (top,jng,mid,bot,sup)
 """
 
 import json
@@ -14,8 +14,9 @@ import os
 import re
 from itertools import combinations
 
+import joblib
 import numpy as np
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -28,10 +29,32 @@ def load(name):
 champ_stats = load("champ_stats.json")
 synergy = load("synergy.json")
 counters = load("counters.json")
-teams = load("teams.json")
+teams = load("teams.json")          # 2026 teams only
+rosters = load("rosters.json")      # team -> [top, jng, mid, bot, sup]
 roles_map = load("roles.json")
 year_stats = load("year_stats.json")["stats"]
 lr = load("lr_model.json")
+comfort = {}
+comfort_path = os.path.join(ART, "..", "..", "data", "player_champions.csv")
+
+lgbm = None
+lgbm_path = os.path.join(ART, "lgbm.joblib")
+if os.path.exists(lgbm_path):
+    lgbm = joblib.load(lgbm_path)
+
+# player comfort straight from the csv so serve doesn't need pandas artifacts
+import csv
+if os.path.exists(comfort_path):
+    with open(comfort_path, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            try:
+                wr = float(str(r["Win Rate"]).replace("%", "")) / 100
+                g = float(r.get("Games", 0) or 0)
+            except ValueError:
+                continue
+            key = f"{r['Player'].strip().lower()}|" \
+                  f"{re.sub(r'[^a-z]', '', r['Champion'].lower())}"
+            comfort[key] = (wr * g + 0.5 * 15) / (g + 15)
 
 ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
            "renataglasc": "renata"}
@@ -53,9 +76,8 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"],
                    allow_methods=["*"], allow_headers=["*"])
 
 def assign_roles(champs):
-    """Greedy role assignment by each champion's most common pro role."""
     out, taken = {}, set()
-    scored = sorted(champs, key=lambda c: roles_map.get(c, "") == "", )
+    scored = sorted(champs, key=lambda c: roles_map.get(c, "") == "")
     for c in scored:
         r = roles_map.get(c)
         if r and r not in taken:
@@ -69,7 +91,7 @@ def assign_roles(champs):
                     break
     return out
 
-def side_features(champs):
+def side_features(champs, team):
     wr = np.mean([champ_stats["champ_wr"].get(c, 0.5) for c in champs]) if champs else 0.5
     pres = np.mean([champ_stats["presence"].get(c, 0.0) for c in champs]) if champs else 0.0
     pairs = [synergy.get(f"{a}|{b}", 0.5)
@@ -79,21 +101,37 @@ def side_features(champs):
                        for c in champs]) if champs else np.nan
     gd15 = np.nanmean([year_stats.get(c, {}).get("gd15") or np.nan
                        for c in champs]) if champs else np.nan
-    return wr, pres, syn, np.nan_to_num(prio), np.nan_to_num(gd15)
+    # comfort: match assigned roles against the team's roster
+    comf = 0.5
+    if team in rosters and champs:
+        role_assign = assign_roles(champs)
+        vals = []
+        for i, r in enumerate(ROLE_ORDER):
+            if r in role_assign and rosters[team][i]:
+                key = f"{rosters[team][i].strip().lower()}|{role_assign[r]}"
+                vals.append(comfort.get(key, 0.5))
+        if vals:
+            comf = float(np.mean(vals))
+    return wr, pres, syn, np.nan_to_num(prio), np.nan_to_num(gd15), comf
 
 @app.get("/teams")
 def list_teams():
     return sorted(teams.keys())
 
+@app.get("/roster")
+def roster(team: str = Query(...)):
+    return rosters.get(team, ["", "", "", "", ""])
+
 @app.post("/predict")
 def predict(d: DraftIn):
     blue = [norm(c) for c in d.blue if c]
     red = [norm(c) for c in d.red if c]
-    if not blue and not red:
-        return {"blueWinProb": 0.5, "note": "empty draft"}
+    if not blue and not red and not d.blueTeam and not d.redTeam:
+        return {"blueWinProbLR": 0.5, "blueWinProbLGBM": 0.5,
+                "note": "empty draft"}
 
-    bwr, bpres, bsyn, bprio, bgd = side_features(blue)
-    rwr, rpres, rsyn, rprio, rgd = side_features(red)
+    bwr, bpres, bsyn, bprio, bgd, bcomf = side_features(blue, d.blueTeam)
+    rwr, rpres, rsyn, rprio, rgd, rcomf = side_features(red, d.redTeam)
 
     broles, rroles = assign_roles(blue), assign_roles(red)
     cs = []
@@ -110,17 +148,25 @@ def predict(d: DraftIn):
                  - teams.get(d.redTeam or "", 0.5))
 
     x = np.array([bwr - rwr, bpres - rpres, bsyn - rsyn, counter_score,
-                  bprio - rprio, (bgd - rgd) / 100.0, team_diff, 0.0])
+                  bprio - rprio, (bgd - rgd) / 100.0, team_diff,
+                  bcomf - rcomf])
+
+    # partial-draft confidence shrink toward 50%
+    completeness = (len(blue) + len(red)) / 10.0
+    shrink = 0.35 + 0.65 * completeness
 
     xs = (x - np.array(lr["scaler_mean"])) / np.array(lr["scaler_scale"])
     z = float(np.dot(xs, lr["coef"]) + lr["intercept"])
-    prob = 1.0 / (1.0 + np.exp(-z))
+    p_lr = 1.0 / (1.0 + np.exp(-z))
+    p_lr = 0.5 + (p_lr - 0.5) * shrink
 
-    # With a partial draft, shrink confidence toward 50%
-    completeness = (len(blue) + len(red)) / 10.0
-    prob = 0.5 + (prob - 0.5) * (0.35 + 0.65 * completeness)
+    p_lgbm = None
+    if lgbm is not None:
+        p_lgbm = float(lgbm.predict_proba(x.reshape(1, -1))[0, 1])
+        p_lgbm = 0.5 + (p_lgbm - 0.5) * shrink
 
-    return {"blueWinProb": round(prob, 4),
+    return {"blueWinProbLR": round(p_lr, 4),
+            "blueWinProbLGBM": round(p_lgbm, 4) if p_lgbm is not None else None,
             "features": dict(zip(
                 ["champ_wr_diff", "presence_diff", "synergy_diff",
                  "counter_score", "prio_diff", "gd15_diff",
