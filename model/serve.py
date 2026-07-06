@@ -1,12 +1,13 @@
 """
-Prediction API for the draft site.
+Prediction API for TahModel.
 Run from LOLMODEL root:  uvicorn model.serve:app --reload --port 8000
 (after running train_model.py to create model/artifacts/)
 
-POST /predict  -> both models' probabilities so you can compare:
-  { "blueWinProbLR": 0.54, "blueWinProbLGBM": 0.57, "features": {...} }
-GET /teams          -> 2026 teams only
-GET /roster?team=T1 -> ["Zeus","Oner","Faker","Gumayusi","Keria"]  (top,jng,mid,bot,sup)
+POST /predict   -> {"draftOnly": p, "withTeam": p}   (LightGBM, LR fallback)
+POST /slotstats -> per-slot player stats + lane matchup stats for the UI
+GET  /teams     -> 2026 teams
+GET  /roster?team=T1 -> [top, jng, mid, bot, sup] player names
+GET  /roles     -> champion -> primary pro role (normalized names)
 """
 
 import json
@@ -29,39 +30,31 @@ def load(name):
 champ_stats = load("champ_stats.json")
 synergy = load("synergy.json")
 counters = load("counters.json")
-teams = load("teams.json")          # 2026 teams only
-rosters = load("rosters.json")      # team -> [top, jng, mid, bot, sup]
+counters_full = load("counters_full.json")   # "a|b" -> [wr, gd15, matches]
+player_stats = load("player_stats.json")     # "player|champ" -> [wr, games]
+teams = load("teams.json")
+rosters = load("rosters.json")
 roles_map = load("roles.json")
 year_stats = load("year_stats.json")["stats"]
 lr = load("lr_model.json")
-comfort = {}
-comfort_path = os.path.join(ART, "..", "..", "data", "player_champions.csv")
+N_DRAFT = lr.get("n_draft", 6)
 
-lgbm = None
-lgbm_path = os.path.join(ART, "lgbm.joblib")
-if os.path.exists(lgbm_path):
-    lgbm = joblib.load(lgbm_path)
-
-# player comfort straight from the csv so serve doesn't need pandas artifacts
-import csv
-if os.path.exists(comfort_path):
-    with open(comfort_path, newline="", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            try:
-                wr = float(str(r["Win Rate"]).replace("%", "")) / 100
-                g = float(r.get("Games", 0) or 0)
-            except ValueError:
-                continue
-            key = f"{r['Player'].strip().lower()}|" \
-                  f"{re.sub(r'[^a-z]', '', r['Champion'].lower())}"
-            comfort[key] = (wr * g + 0.5 * 15) / (g + 15)
+lgbm = lgbm_draft = None
+if os.path.exists(os.path.join(ART, "lgbm.joblib")):
+    lgbm = joblib.load(os.path.join(ART, "lgbm.joblib"))
+if os.path.exists(os.path.join(ART, "lgbm_draft.joblib")):
+    lgbm_draft = joblib.load(os.path.join(ART, "lgbm_draft.joblib"))
 
 ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
            "renataglasc": "renata"}
 
 def norm(name: str) -> str:
-    key = re.sub(r"[^a-z]", "", name.lower())
+    key = re.sub(r"[^a-z]", "", (name or "").lower())
     return ALIASES.get(key, key)
+
+# comfort (smoothed) derived from raw player stats, same k as training
+comfort = {k: (v[0] * v[1] + 0.5 * 15) / (v[1] + 15)
+           for k, v in player_stats.items()}
 
 ROLE_ORDER = ["top", "jng", "mid", "bot", "sup"]
 
@@ -71,7 +64,13 @@ class DraftIn(BaseModel):
     blueTeam: str | None = None
     redTeam: str | None = None
 
-app = FastAPI(title="LoL Draft Predictor")
+class SlotsIn(BaseModel):
+    blue: list[str | None] = [None] * 5   # champion name per slot (B1..B5)
+    red: list[str | None] = [None] * 5
+    blueTeam: str | None = None
+    redTeam: str | None = None
+
+app = FastAPI(title="TahModel API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -81,13 +80,11 @@ def assign_roles(champs):
     for c in scored:
         r = roles_map.get(c)
         if r and r not in taken:
-            out[r] = c
-            taken.add(r)
+            out[r] = c; taken.add(r)
         else:
             for r2 in ROLE_ORDER:
                 if r2 not in taken:
-                    out[r2] = c
-                    taken.add(r2)
+                    out[r2] = c; taken.add(r2)
                     break
     return out
 
@@ -101,7 +98,6 @@ def side_features(champs, team):
                        for c in champs]) if champs else np.nan
     gd15 = np.nanmean([year_stats.get(c, {}).get("gd15") or np.nan
                        for c in champs]) if champs else np.nan
-    # comfort: match assigned roles against the team's roster
     comf = 0.5
     if team in rosters and champs:
         role_assign = assign_roles(champs)
@@ -114,6 +110,13 @@ def side_features(champs, team):
             comf = float(np.mean(vals))
     return wr, pres, syn, np.nan_to_num(prio), np.nan_to_num(gd15), comf
 
+def lr_prob(xs, draft_only=False):
+    coef = np.array(lr["coef"])
+    z = lr["intercept"] + xs[:N_DRAFT] @ coef[:N_DRAFT]
+    if not draft_only:
+        z += xs[N_DRAFT:] @ coef[N_DRAFT:]
+    return 1.0 / (1.0 + np.exp(-float(z)))
+
 @app.get("/teams")
 def list_teams():
     return sorted(teams.keys())
@@ -122,13 +125,16 @@ def list_teams():
 def roster(team: str = Query(...)):
     return rosters.get(team, ["", "", "", "", ""])
 
+@app.get("/roles")
+def roles():
+    return roles_map
+
 @app.post("/predict")
 def predict(d: DraftIn):
     blue = [norm(c) for c in d.blue if c]
     red = [norm(c) for c in d.red if c]
     if not blue and not red and not d.blueTeam and not d.redTeam:
-        return {"blueWinProbLR": 0.5, "blueWinProbLGBM": 0.5,
-                "note": "empty draft"}
+        return {"draftOnly": 0.5, "withTeam": 0.5, "note": "empty draft"}
 
     bwr, bpres, bsyn, bprio, bgd, bcomf = side_features(blue, d.blueTeam)
     rwr, rpres, rsyn, rprio, rgd, rcomf = side_features(red, d.redTeam)
@@ -150,24 +156,52 @@ def predict(d: DraftIn):
     x = np.array([bwr - rwr, bpres - rpres, bsyn - rsyn, counter_score,
                   bprio - rprio, (bgd - rgd) / 100.0, team_diff,
                   bcomf - rcomf])
+    xs = (x - np.array(lr["scaler_mean"])) / np.array(lr["scaler_scale"])
 
-    # partial-draft confidence shrink toward 50%
+    # shrink toward 50% while the draft is incomplete
     completeness = (len(blue) + len(red)) / 10.0
     shrink = 0.35 + 0.65 * completeness
+    def sq(p):
+        return round(0.5 + (p - 0.5) * shrink, 4)
 
-    xs = (x - np.array(lr["scaler_mean"])) / np.array(lr["scaler_scale"])
-    z = float(np.dot(xs, lr["coef"]) + lr["intercept"])
-    p_lr = 1.0 / (1.0 + np.exp(-z))
-    p_lr = 0.5 + (p_lr - 0.5) * shrink
+    if lgbm is not None and lgbm_draft is not None:
+        p_draft = float(lgbm_draft.predict_proba(
+            x[:N_DRAFT].reshape(1, -1))[0, 1])
+        p_full = float(lgbm.predict_proba(x.reshape(1, -1))[0, 1])
+    else:
+        p_draft = lr_prob(xs, draft_only=True)
+        p_full = lr_prob(xs, draft_only=False)
 
-    p_lgbm = None
-    if lgbm is not None:
-        p_lgbm = float(lgbm.predict_proba(x.reshape(1, -1))[0, 1])
-        p_lgbm = 0.5 + (p_lgbm - 0.5) * shrink
+    return {"draftOnly": sq(p_draft), "withTeam": sq(p_full),
+            "features": dict(zip(lr["features"], x.round(4).tolist()))}
 
-    return {"blueWinProbLR": round(p_lr, 4),
-            "blueWinProbLGBM": round(p_lgbm, 4) if p_lgbm is not None else None,
-            "features": dict(zip(
-                ["champ_wr_diff", "presence_diff", "synergy_diff",
-                 "counter_score", "prio_diff", "gd15_diff",
-                 "team_wr_diff", "comfort_diff"], x.round(4).tolist()))}
+@app.post("/slotstats")
+def slotstats(d: SlotsIn):
+    """Per-slot info: the roster player's stats on the picked champion, and
+    the lane matchup vs the opposing champion in the same slot index."""
+    def side(champs, opp_champs, team):
+        ros = rosters.get(team or "", ["", "", "", "", ""])
+        out = []
+        for i in range(5):
+            info = {"player": ros[i] or None}
+            c = norm(champs[i]) if champs[i] else None
+            o = norm(opp_champs[i]) if opp_champs[i] else None
+            if c and ros[i]:
+                ps = player_stats.get(f"{ros[i].strip().lower()}|{c}")
+                if ps:
+                    info["playerWr"], info["playerGames"] = ps[0], ps[1]
+            if c and o:
+                mu = counters_full.get(f"{c}|{o}")
+                if mu:
+                    info["muWr"], info["muGd15"], info["muGames"] = mu
+                else:
+                    mu = counters_full.get(f"{o}|{c}")
+                    if mu:
+                        info["muWr"] = round(1 - mu[0], 4)
+                        info["muGd15"] = -mu[1] if mu[1] is not None else None
+                        info["muGames"] = mu[2]
+            out.append(info)
+        return out
+
+    return {"blue": side(d.blue, d.red, d.blueTeam),
+            "red": side(d.red, d.blue, d.redTeam)}
