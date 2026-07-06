@@ -32,7 +32,7 @@ champions = [
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT_DIR = os.path.join(BASE_DIR, "data")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
-OUTPUT_PATH = os.path.join(OUTPUT_DIR, "ugg_counters.csv")
+OUTPUT_PATH = os.path.join(OUTPUT_DIR, "champion_counters.csv")
 
 class UggMatchup(ExtractionModel):
     matchup_name: Optional[str] = Field(
