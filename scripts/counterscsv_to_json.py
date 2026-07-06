@@ -19,7 +19,10 @@ for index, row in df.iterrows():
     
     
     gd15 = float(row['Gold Diff @15'])
-    matches = int(row['Matches'])
+    
+   
+    matches_str = str(row['Matches']).replace(',', '')
+    matches = int(matches_str)
     
     
     counters_dict[matchup] = [winrate, gd15, matches]
