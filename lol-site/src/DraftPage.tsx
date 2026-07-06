@@ -1,0 +1,609 @@
+// src/DraftPage.tsx — the draft simulator page of TahModel
+import { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  API, PLACEHOLDER, GOLD_ICON, ROLE_LABELS, ROLE_KEYS,
+  C, normChamp, Champion, SlotInfo,
+} from './shared';
+
+type SlotType = 'bluePick' | 'redPick' | 'blueBan' | 'redBan';
+
+// Pro draft pick order: B1 | R1 R2 | B2 B3 | R3 || R4 | B4 B5 | R5
+const PICK_ORDER: Array<['blue' | 'red', number]> = [
+  ['blue', 0], ['red', 0], ['red', 1], ['blue', 1], ['blue', 2],
+  ['red', 2], ['red', 3], ['blue', 3], ['blue', 4], ['red', 4],
+];
+
+const EMPTY_SLOTS: SlotInfo[] = [{}, {}, {}, {}, {}];
+
+/* ---------- League-styled team dropdown ---------- */
+function TeamSelect({
+  side, value, teams, onSelect, online,
+}: {
+  side: 'blue' | 'red';
+  value: string;
+  teams: string[];
+  onSelect: (team: string) => void;
+  online: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const isBlue = side === 'blue';
+  const accent = isBlue ? C.blueBright : C.redBright;
+  const deep = isBlue ? C.blueDeep : C.redDeep;
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery('');
+      }
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  const filtered = teams.filter((t) => t.toLowerCase().includes(query.toLowerCase()));
+
+  return (
+    <div ref={wrapRef} style={{ position: 'relative', width: '100%' }}>
+      <div
+        onClick={() => online && setOpen(!open)}
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '9px 14px', backgroundColor: C.bgSlot,
+          border: `1px solid ${value ? deep : C.border}`,
+          borderBottom: open ? `1px solid ${C.gold}` : `1px solid ${value ? deep : C.border}`,
+          borderRadius: '2px', cursor: online ? 'pointer' : 'default',
+          boxShadow: value ? `inset 0 0 12px ${isBlue ? 'rgba(10,150,170,0.12)' : 'rgba(200,64,59,0.12)'}` : 'none',
+          transition: 'border-color 0.2s',
+        }}
+      >
+        <span style={{
+          fontSize: '12px', fontWeight: value ? 700 : 400,
+          letterSpacing: value ? '1.5px' : '0.5px',
+          color: value ? C.goldBright : C.textDim,
+          fontFamily: value ? 'Georgia, serif' : 'inherit',
+          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+        }}>
+          {value || (online ? 'SELECT TEAM' : 'MODEL OFFLINE')}
+        </span>
+        <span style={{ color: value ? accent : C.gold, fontSize: '9px', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', marginLeft: '8px', flexShrink: 0 }}>▼</span>
+      </div>
+
+      {open && (
+        <div style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, zIndex: 50, backgroundColor: C.bgPanel, border: `1px solid ${C.gold}55`, borderRadius: '2px', boxShadow: '0 8px 24px rgba(0,0,0,0.7)', overflow: 'hidden' }}>
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search teams..."
+            style={{ width: '100%', boxSizing: 'border-box', padding: '8px 12px', backgroundColor: C.bgSlot, border: 'none', borderBottom: `1px solid ${C.border}`, color: C.goldBright, fontSize: '12px', outline: 'none' }}
+          />
+          <div className="no-scrollbar" style={{ maxHeight: '240px', overflowY: 'auto' }}>
+            {value && (
+              <div
+                onClick={() => { onSelect(''); setOpen(false); setQuery(''); }}
+                className="team-option"
+                style={{ padding: '8px 14px', fontSize: '11px', color: C.textDim, cursor: 'pointer', letterSpacing: '1px', borderBottom: `1px solid ${C.border}` }}
+              >
+                ✕ CLEAR SELECTION
+              </div>
+            )}
+            {filtered.length === 0 && (
+              <div style={{ padding: '12px 14px', fontSize: '11px', color: C.textDim, letterSpacing: '1px' }}>NO TEAMS FOUND</div>
+            )}
+            {filtered.map((t) => (
+              <div
+                key={t}
+                className="team-option"
+                onClick={() => { onSelect(t); setOpen(false); setQuery(''); }}
+                style={{ padding: '9px 14px', fontSize: '12px', letterSpacing: '0.5px', color: t === value ? C.gold : C.textMid, backgroundColor: t === value ? `${deep}66` : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }}
+              >
+                <span style={{ width: '3px', height: '14px', backgroundColor: t === value ? accent : 'transparent', flexShrink: 0 }} />
+                {t}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- One win-probability bar ---------- */
+function WinBar({
+  prob, leftLabel, rightLabel, dim,
+}: {
+  prob: number;
+  leftLabel: string;
+  rightLabel: string;
+  dim?: boolean;
+}) {
+  return (
+    <div style={{ width: '100%', height: '36px', display: 'flex', position: 'relative', fontSize: '12px', fontWeight: 700, letterSpacing: '1.5px', borderBottom: `1px solid ${C.border}`, opacity: dim ? 0.45 : 1, transition: 'opacity 0.3s' }}>
+      <div style={{ width: `${prob}%`, background: `linear-gradient(90deg, #0a3242, ${C.blue})`, display: 'flex', alignItems: 'center', paddingLeft: '20px', transition: 'width 0.5s ease-out', color: '#cdfafa', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+        {leftLabel}&nbsp;<span style={{ color: '#fff' }}>{prob.toFixed(1)}%</span>
+      </div>
+      <div style={{ width: `${100 - prob}%`, background: `linear-gradient(270deg, #3c1214, ${C.red})`, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '20px', transition: 'width 0.5s ease-out', color: '#ffd9dc', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+        <span style={{ color: '#fff' }}>{(100 - prob).toFixed(1)}%</span>&nbsp;{rightLabel}
+      </div>
+      <div style={{ position: 'absolute', left: `${prob}%`, top: 0, bottom: 0, width: '2px', backgroundColor: C.gold, transition: 'left 0.5s ease-out' }} />
+    </div>
+  );
+}
+
+export default function DraftPage() {
+  const [gameVersion, setGameVersion] = useState<string>('');
+  const [champions, setChampions] = useState<Champion[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedRole, setSelectedRole] = useState<string>('All');
+  // selectedChamp is only used for MANUAL placement (right-click a champion)
+  const [selectedChamp, setSelectedChamp] = useState<Champion | null>(null);
+
+  const [bluePicks, setBluePicks] = useState<(Champion | null)[]>([null, null, null, null, null]);
+  const [redPicks, setRedPicks] = useState<(Champion | null)[]>([null, null, null, null, null]);
+  const [blueBans, setBlueBans] = useState<(Champion | null)[]>([null, null, null, null, null]);
+  const [redBans, setRedBans] = useState<(Champion | null)[]>([null, null, null, null, null]);
+
+  const [teamList, setTeamList] = useState<string[]>([]);
+  const [blueTeam, setBlueTeam] = useState<string>('');
+  const [redTeam, setRedTeam] = useState<string>('');
+  const [bluePlayers, setBluePlayers] = useState<string[]>(['', '', '', '', '']);
+  const [redPlayers, setRedPlayers] = useState<string[]>(['', '', '', '', '']);
+
+  const [probDraft, setProbDraft] = useState<number | null>(null);   // LightGBM, draft only
+  const [probTeam, setProbTeam] = useState<number | null>(null);     // LightGBM, draft + team
+  const [slotStats, setSlotStats] = useState<{ blue: SlotInfo[]; red: SlotInfo[] }>({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
+  const [rolesMap, setRolesMap] = useState<Record<string, string>>({});
+  const [modelOnline, setModelOnline] = useState<boolean>(false);
+  const debounceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    fetch('https://ddragon.leagueoflegends.com/api/versions.json')
+      .then((res) => res.json())
+      .then((versions) => {
+        const latest = versions[0];
+        setGameVersion(latest);
+        return fetch(`https://ddragon.leagueoflegends.com/cdn/${latest}/data/en_US/champion.json`);
+      })
+      .then((res) => res.json())
+      .then((data) => {
+        const champList = Object.values(data.data) as Champion[];
+        champList.sort((a, b) => a.name.localeCompare(b.name));
+        setChampions(champList);
+        setLoading(false);
+      })
+      .catch((err) => console.error('Error loading champions:', err));
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API}/teams`)
+      .then((r) => r.json())
+      .then((t: string[]) => { setTeamList(t); setModelOnline(true); })
+      .catch(() => setModelOnline(false));
+    fetch(`${API}/roles`)
+      .then((r) => r.json())
+      .then((m: Record<string, string>) => setRolesMap(m))
+      .catch(() => {});
+  }, []);
+
+  const selectTeam = (side: 'blue' | 'red', team: string) => {
+    const setTeam = side === 'blue' ? setBlueTeam : setRedTeam;
+    const setPlayers = side === 'blue' ? setBluePlayers : setRedPlayers;
+    setTeam(team);
+    if (!team) {
+      setPlayers(['', '', '', '', '']);
+      return;
+    }
+    fetch(`${API}/roster?team=${encodeURIComponent(team)}`)
+      .then((r) => r.json())
+      .then((players: string[]) => setPlayers(players))
+      .catch(() => setPlayers(['', '', '', '', '']));
+  };
+
+  // Predict (both bars) + per-slot stats, debounced
+  useEffect(() => {
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      const blue = bluePicks.filter(Boolean).map((c) => c!.name);
+      const red = redPicks.filter(Boolean).map((c) => c!.name);
+      if (blue.length === 0 && red.length === 0 && !blueTeam && !redTeam) {
+        setProbDraft(null); setProbTeam(null);
+        setSlotStats({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
+        return;
+      }
+      fetch(`${API}/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ blue, red, blueTeam: blueTeam || null, redTeam: redTeam || null }),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          setProbDraft(d.draftOnly != null ? d.draftOnly * 100 : null);
+          setProbTeam(d.withTeam != null ? d.withTeam * 100 : null);
+          setModelOnline(true);
+        })
+        .catch(() => { setModelOnline(false); setProbDraft(null); setProbTeam(null); });
+
+      fetch(`${API}/slotstats`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          blue: bluePicks.map((c) => (c ? c.name : null)),
+          red: redPicks.map((c) => (c ? c.name : null)),
+          blueTeam: blueTeam || null,
+          redTeam: redTeam || null,
+        }),
+      })
+        .then((r) => r.json())
+        .then((d) => setSlotStats(d))
+        .catch(() => setSlotStats({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS }));
+    }, 350);
+  }, [bluePicks, redPicks, blueTeam, redTeam]);
+
+  const usedChampIds = useMemo(() => {
+    const ids = new Set<string>();
+    [...bluePicks, ...redPicks, ...blueBans, ...redBans].forEach((c) => {
+      if (c) ids.add(c.id);
+    });
+    return ids;
+  }, [bluePicks, redPicks, blueBans, redBans]);
+
+  // Next pick in the pro draft order = earliest empty slot in PICK_ORDER
+  const nextPick = useMemo(() => {
+    for (const [side, idx] of PICK_ORDER) {
+      const arr = side === 'blue' ? bluePicks : redPicks;
+      if (!arr[idx]) return { side, idx };
+    }
+    return null;
+  }, [bluePicks, redPicks]);
+
+  const fallbackProb = useMemo(() => {
+    const b = bluePicks.filter(Boolean).length;
+    const r = redPicks.filter(Boolean).length;
+    if (b === 0 && r === 0) return 50;
+    return Math.max(15, Math.min(85, 50 + (b - r) * 4));
+  }, [bluePicks, redPicks]);
+
+  const barDraft = probDraft ?? fallbackProb;
+  const barTeam = probTeam ?? barDraft;
+  const teamsChosen = Boolean(blueTeam || redTeam);
+
+  const ddragonBase = `https://ddragon.leagueoflegends.com/cdn/${gameVersion}`;
+
+  const setters: Record<SlotType, [(Champion | null)[], (v: (Champion | null)[]) => void]> = {
+    bluePick: [bluePicks, setBluePicks],
+    redPick: [redPicks, setRedPicks],
+    blueBan: [blueBans, setBlueBans],
+    redBan: [redBans, setRedBans],
+  };
+
+  const placeInSlot = (champ: Champion, type: SlotType, index: number) => {
+    if (usedChampIds.has(champ.id)) return;
+    const [arr, set] = setters[type];
+    const n = [...arr];
+    n[index] = champ;
+    set(n);
+  };
+
+  const removeChamp = (type: SlotType, index: number) => {
+    const [arr, set] = setters[type];
+    if (!arr[index]) return;
+    const n = [...arr];
+    n[index] = null;
+    set(n);
+  };
+
+  // Grid left-click: auto-place into the next slot in draft order.
+  const handleChampClick = (champ: Champion) => {
+    if (usedChampIds.has(champ.id)) return;
+    if (selectedChamp?.id === champ.id) {
+      setSelectedChamp(null); // deselect a manually-selected champ
+      return;
+    }
+    if (nextPick) {
+      placeInSlot(champ, nextPick.side === 'blue' ? 'bluePick' : 'redPick', nextPick.idx);
+      setSelectedChamp(null);
+    } else {
+      setSelectedChamp(champ); // draft complete -> fall back to manual mode
+    }
+  };
+
+  // Grid right-click: select for MANUAL placement (bans, or a specific slot)
+  const handleChampRightClick = (e: React.MouseEvent, champ: Champion) => {
+    e.preventDefault();
+    if (usedChampIds.has(champ.id)) return;
+    setSelectedChamp(selectedChamp?.id === champ.id ? null : champ);
+  };
+
+  const handleSlotClick = (type: SlotType, index: number) => {
+    if (selectedChamp) {
+      placeInSlot(selectedChamp, type, index);
+      setSelectedChamp(null);
+    } else {
+      removeChamp(type, index);
+    }
+  };
+
+  const handleSlotRightClick = (e: React.MouseEvent, type: SlotType, index: number) => {
+    e.preventDefault();
+    removeChamp(type, index);
+  };
+
+  // Rearrange both sides' picks into role order (top/jng/mid/bot/sup).
+  // Not locked: the user can remove + re-place manually for off-role picks.
+  const sortByRole = () => {
+    const sortSide = (picks: (Champion | null)[]) => {
+      const out: (Champion | null)[] = [null, null, null, null, null];
+      const leftovers: Champion[] = [];
+      for (const c of picks) {
+        if (!c) continue;
+        const role = rolesMap[normChamp(c.name)];
+        const idx = ROLE_KEYS.indexOf(role);
+        if (idx >= 0 && !out[idx]) out[idx] = c;
+        else leftovers.push(c);
+      }
+      for (const c of leftovers) {
+        const i = out.findIndex((x) => !x);
+        if (i >= 0) out[i] = c;
+      }
+      return out;
+    };
+    setBluePicks(sortSide(bluePicks));
+    setRedPicks(sortSide(redPicks));
+  };
+
+  const filteredChampions = useMemo(() => {
+    return champions.filter((champ) => {
+      const matchesSearch = champ.name.toLowerCase().includes(searchQuery.toLowerCase());
+      if (selectedRole === 'All') return matchesSearch;
+      const tagMap: Record<string, string> = {
+        TOP: 'Fighter', JNG: 'Assassin', MID: 'Mage', ADC: 'Marksman', SUP: 'Support',
+      };
+      return matchesSearch && champ.tags.includes(tagMap[selectedRole]);
+    });
+  }, [champions, searchQuery, selectedRole]);
+
+  if (loading) {
+    return (
+      <div style={{ flex: 1, backgroundColor: C.bgDeep, color: C.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Georgia, serif', letterSpacing: '3px', fontSize: '14px' }}>
+        LOADING ASSETS...
+      </div>
+    );
+  }
+
+  const fmtGd = (gd: number | null | undefined) => {
+    if (gd == null) return null;
+    const v = Math.round(gd);
+    return `${v >= 0 ? '+' : ''}${v}`;
+  };
+
+  const banBox = (type: 'blueBan' | 'redBan', champ: Champion | null, idx: number, side: 'blue' | 'red') => (
+    <div
+      key={`${type}-${idx}`}
+      onClick={() => handleSlotClick(type, idx)}
+      onContextMenu={(e) => handleSlotRightClick(e, type, idx)}
+      style={{
+        width: '56px', height: '56px', backgroundColor: C.bgSlot,
+        border: `1px solid ${champ ? (side === 'blue' ? C.blueDeep : C.redDeep) : selectedChamp ? `${C.gold}88` : C.border}`,
+        borderRadius: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        cursor: 'pointer', overflow: 'hidden', position: 'relative',
+      }}
+      title={champ ? `${champ.name} (click or right-click to remove)` : 'Ban slot (right-click a champion, then click here)'}
+    >
+      {champ ? (
+        <>
+          <img src={`${ddragonBase}/img/champion/${champ.image.full}`} style={{ width: '100%', height: '100%', filter: 'grayscale(100%) brightness(0.7)' }} />
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, transparent 46%, #e84057 46%, #e84057 54%, transparent 54%)', opacity: 0.75 }} />
+        </>
+      ) : (
+        <img src={PLACEHOLDER} style={{ width: '60%', height: '60%', opacity: 0.25 }} />
+      )}
+    </div>
+  );
+
+  const pickSlot = (type: 'bluePick' | 'redPick', champ: Champion | null, idx: number) => {
+    const isBlue = type === 'bluePick';
+    const label = isBlue ? `B${idx + 1}` : `R${idx + 1}`;
+    const player = isBlue ? bluePlayers[idx] : redPlayers[idx];
+    const stats: SlotInfo = (isBlue ? slotStats.blue : slotStats.red)[idx] || {};
+    const oppChamp = (isBlue ? redPicks : bluePicks)[idx];
+    const accent = isBlue ? C.blueBright : C.redBright;
+    const deep = isBlue ? C.blueDeep : C.redDeep;
+    const isNext = nextPick && nextPick.side === (isBlue ? 'blue' : 'red') && nextPick.idx === idx;
+    const gradient = isBlue
+      ? 'linear-gradient(90deg, rgba(10,150,170,0.10), rgba(1,10,19,0) 60%)'
+      : 'linear-gradient(270deg, rgba(200,64,59,0.12), rgba(1,10,19,0) 60%)';
+
+    const portrait = (
+      <div style={{ width: '64px', height: '64px', backgroundColor: C.bgDeep, borderRadius: '2px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${champ ? deep : C.border}`, flexShrink: 0 }}>
+        <img
+          src={champ ? `${ddragonBase}/img/champion/${champ.image.full}` : PLACEHOLDER}
+          style={{ width: champ ? '100%' : '70%', height: champ ? '100%' : '70%', opacity: champ ? 1 : 0.25 }}
+        />
+      </div>
+    );
+
+    const playerLine = champ && player && stats.playerWr != null && (
+      <div style={{ fontSize: '10px', color: C.textMid, marginTop: '5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <span style={{ color: C.gold }}>{player}</span>
+        {' on '}{champ.name}: <span style={{ color: (stats.playerWr ?? 0) >= 0.5 ? C.blueBright : C.redBright, fontWeight: 700 }}>{((stats.playerWr ?? 0) * 100).toFixed(0)}%</span>
+        {' '}({stats.playerGames}G)
+      </div>
+    );
+
+    const matchupLine = champ && oppChamp && stats.muWr != null && (
+      <div style={{ fontSize: '10px', color: C.textMid, marginTop: '3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '3px', justifyContent: isBlue ? 'flex-start' : 'flex-end' }}>
+        <span>vs {oppChamp.name}:</span>
+        <span style={{ color: (stats.muWr ?? 0) >= 0.5 ? C.blueBright : C.redBright, fontWeight: 700 }}>{((stats.muWr ?? 0) * 100).toFixed(0)}%</span>
+        {stats.muGd15 != null && (
+          <>
+            <span style={{ color: C.gold, fontWeight: 700 }}>{fmtGd(stats.muGd15)}</span>
+            <img
+              src={GOLD_ICON}
+              style={{ width: '10px', height: '10px', objectFit: 'contain' }}
+              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+            />
+          </>
+        )}
+        <span>({stats.muGames}G)</span>
+      </div>
+    );
+
+    const text = (
+      <div style={{ textAlign: isBlue ? 'left' : 'right', flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 600, fontSize: '14px', color: champ ? C.goldBright : C.textDim, letterSpacing: '0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {champ ? champ.name : isNext ? 'Picking...' : 'Empty'}
+        </div>
+        <div style={{ fontSize: '10px', color: accent, marginTop: '4px', letterSpacing: '2px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {label} · {ROLE_LABELS[idx]}
+          {player && <span style={{ color: C.gold, letterSpacing: '1px' }}> · {player.toUpperCase()}</span>}
+        </div>
+        {playerLine}
+        {matchupLine}
+      </div>
+    );
+
+    return (
+      <div
+        key={`${type}-${idx}`}
+        onClick={() => handleSlotClick(type, idx)}
+        onContextMenu={(e) => handleSlotRightClick(e, type, idx)}
+        style={{
+          flex: 1, minHeight: 0,
+          border: isNext ? `1px solid ${C.gold}` : `1px solid ${C.border}`,
+          borderLeft: isBlue ? `3px solid ${champ ? accent : isNext ? C.gold : deep}` : undefined,
+          borderRight: !isBlue ? `3px solid ${champ ? accent : isNext ? C.gold : deep}` : undefined,
+          background: `${gradient}, ${C.bgPanel}`,
+          borderRadius: '3px', display: 'flex', alignItems: 'center',
+          padding: '8px 14px', gap: '14px', cursor: 'pointer',
+          transition: 'border-color 0.2s',
+          animation: isNext ? 'nextpulse 1.6s ease-in-out infinite' : 'none',
+        }}
+        title={champ ? `${champ.name} (click or right-click to remove)` : isNext ? 'Next pick — click a champion to place it here' : 'Empty slot'}
+      >
+        {isBlue ? <>{portrait}{text}</> : <>{text}{portrait}</>}
+      </div>
+    );
+  };
+
+  return (
+    <>
+      {/* Bar 1: purely the drafts (LightGBM, no team info) */}
+      <WinBar prob={barDraft} leftLabel="BLUE SIDE" rightLabel="RED SIDE" />
+
+      {/* divider note */}
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', padding: '3px 0', backgroundColor: C.bgDeep, borderBottom: `1px solid ${C.border}`, fontSize: '9px', letterSpacing: '3px', color: C.textDim, fontWeight: 600 }}>
+        ▲ DRAFT ONLY&nbsp;&nbsp;·&nbsp;&nbsp;▼ WITH TEAM STRENGTH & PLAYER COMFORT
+      </div>
+
+      {/* Bar 2: draft + team strength (team names as labels) */}
+      <WinBar
+        prob={barTeam}
+        leftLabel={(blueTeam || 'SELECT TEAM').toUpperCase()}
+        rightLabel={(redTeam || 'SELECT TEAM').toUpperCase()}
+        dim={!teamsChosen}
+      />
+
+      {/* Bans + role-sort button */}
+      <div style={{ backgroundColor: C.bgPanel, padding: '12px 48px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          {blueBans.map((champ, idx) => banBox('blueBan', champ, idx, 'blue'))}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+          <div style={{ fontSize: '12px', letterSpacing: '4px', color: C.gold, fontWeight: 600, fontFamily: 'Georgia, serif' }}>BANS</div>
+          <div
+            onClick={sortByRole}
+            style={{ fontSize: '10px', letterSpacing: '2px', color: C.textMid, fontWeight: 700, cursor: 'pointer', border: `1px solid ${C.border}`, borderRadius: '2px', padding: '4px 12px', backgroundColor: C.bgSlot }}
+            title="Rearrange picks into their usual roles (top/jng/mid/bot/sup). Not locked — remove and re-place manually for off-role picks."
+          >
+            ⇅ SORT ROLES
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          {redBans.map((champ, idx) => banBox('redBan', champ, idx, 'red'))}
+        </div>
+      </div>
+
+      {/* Main draft area */}
+      <div style={{ display: 'flex', flex: 1, padding: '16px 32px', gap: '28px', overflow: 'hidden', minHeight: 0 }}>
+
+        {/* Blue */}
+        <div style={{ width: '330px', display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0 }}>
+          <h2 style={{ fontSize: '13px', color: C.blueBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>BLUE SIDE</h2>
+          <TeamSelect side="blue" value={blueTeam} teams={teamList} onSelect={(t) => selectTeam('blue', t)} online={modelOnline} />
+          {bluePicks.map((champ, idx) => pickSlot('bluePick', champ, idx))}
+        </div>
+
+        {/* Champion grid */}
+        <div style={{ flex: 1, maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', backgroundColor: C.bgPanel, borderRadius: '4px', border: `1px solid ${C.border}`, overflow: 'hidden', minHeight: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 20px', borderBottom: `1px solid ${C.border}`, gap: '14px' }}>
+            <input
+              type="text"
+              placeholder="Search champions..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ backgroundColor: C.bgSlot, border: `1px solid ${C.border}`, borderRadius: '2px', color: C.goldBright, fontSize: '14px', outline: 'none', padding: '8px 14px', width: '200px' }}
+            />
+            <div style={{ fontSize: '9px', letterSpacing: '1px', color: C.textDim, whiteSpace: 'nowrap' }}>
+              {selectedChamp
+                ? `${selectedChamp.name.toUpperCase()} SELECTED — CLICK ANY SLOT (OR CLICK IT AGAIN TO CANCEL)`
+                : nextPick
+                  ? `CLICK A CHAMPION → AUTO-PLACES INTO ${nextPick.side === 'blue' ? 'B' : 'R'}${nextPick.idx + 1} · RIGHT-CLICK FOR MANUAL / BANS`
+                  : 'DRAFT COMPLETE'}
+            </div>
+            <div style={{ display: 'flex', gap: '16px' }}>
+              {['All', 'TOP', 'JNG', 'MID', 'ADC', 'SUP'].map((role) => (
+                <span
+                  key={role}
+                  onClick={() => setSelectedRole(role)}
+                  style={{ fontSize: '12px', fontWeight: 700, cursor: 'pointer', letterSpacing: '1.5px', color: selectedRole === role ? C.gold : C.textDim, borderBottom: selectedRole === role ? `2px solid ${C.gold}` : '2px solid transparent', paddingBottom: '3px', transition: 'color 0.15s' }}
+                >
+                  {role}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="no-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '22px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(70px, 1fr))', gap: '20px 14px', alignContent: 'start' }}>
+            {filteredChampions.map((champ) => {
+              const isSelected = selectedChamp?.id === champ.id;
+              const isUsed = usedChampIds.has(champ.id);
+              return (
+                <div
+                  key={champ.id}
+                  className="champ-card"
+                  onClick={() => handleChampClick(champ)}
+                  onContextMenu={(e) => handleChampRightClick(e, champ)}
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: isUsed ? 'not-allowed' : 'pointer', gap: '7px', opacity: isUsed ? 0.35 : 1, transition: 'opacity 0.2s' }}
+                  title={isUsed ? champ.name : `${champ.name} — click to pick, right-click to select for manual placement/ban`}
+                >
+                  <div style={{ width: '100%', aspectRatio: '1 / 1', borderRadius: '2px', overflow: 'hidden', border: isSelected ? `2px solid ${C.gold}` : `2px solid ${isUsed ? 'transparent' : C.border}`, boxShadow: isSelected ? `0 0 10px ${C.gold}66` : 'none' }}>
+                    <img
+                      className="champ-img"
+                      src={`${ddragonBase}/img/champion/${champ.image.full}`}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', filter: isUsed ? 'grayscale(100%)' : 'none', transition: 'transform 0.2s' }}
+                    />
+                  </div>
+                  <div style={{ fontSize: '11px', color: isSelected ? C.gold : isUsed ? C.textDim : C.textMid, textAlign: 'center', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
+                    {champ.name}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Red */}
+        <div style={{ width: '330px', display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0 }}>
+          <h2 style={{ fontSize: '13px', color: C.redBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>RED SIDE</h2>
+          <TeamSelect side="red" value={redTeam} teams={teamList} onSelect={(t) => selectTeam('red', t)} online={modelOnline} />
+          {redPicks.map((champ, idx) => pickSlot('redPick', champ, idx))}
+        </div>
+
+      </div>
+    </>
+  );
+}
