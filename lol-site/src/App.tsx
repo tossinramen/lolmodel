@@ -30,7 +30,7 @@ const C = {
   redDeep: '#3c1214',
 };
 
-/* ---------- League-styled team dropdown ---------- */
+
 function TeamSelect({
   side, value, teams, onSelect, online,
 }: {
@@ -224,7 +224,7 @@ export default function App() {
       .catch(() => setModelOnline(false));
   }, []);
 
-  // Team selected -> pull its 2026 roster (top, jng, mid, bot, sup)
+
   const selectTeam = (side: 'blue' | 'red', team: string) => {
     const setTeam = side === 'blue' ? setBlueTeam : setRedTeam;
     const setPlayers = side === 'blue' ? setBluePlayers : setRedPlayers;
@@ -280,7 +280,7 @@ export default function App() {
     return Math.max(15, Math.min(85, 50 + baseOffset));
   }, [bluePicks, redPicks]);
 
-  // Main bar uses LightGBM when available, else LogReg, else heuristic
+  
   const winProbability = probLGBM ?? probLR ?? fallbackProb;
 
   const ddragonBase = `https://ddragon.leagueoflegends.com/cdn/${gameVersion}`;
@@ -437,7 +437,7 @@ export default function App() {
         .team-option:hover { background-color: #1e232866 !important; color: #f0e6d2 !important; }
       `}</style>
 
-      {/* 1. Win Probability Bar */}
+      
       <div style={{ width: '100%', height: '42px', display: 'flex', position: 'relative', fontSize: '13px', fontWeight: 700, letterSpacing: '1.5px', borderBottom: `1px solid ${C.border}` }}>
         <div style={{ width: `${winProbability}%`, background: `linear-gradient(90deg, #0a3242, ${C.blue})`, display: 'flex', alignItems: 'center', paddingLeft: '20px', transition: 'width 0.5s ease-out', color: '#cdfafa' }}>
           BLUE SIDE&nbsp;<span style={{ color: '#fff' }}>{winProbability.toFixed(1)}%</span>
@@ -451,7 +451,7 @@ export default function App() {
         <div style={{ position: 'absolute', left: `${winProbability}%`, top: 0, bottom: 0, width: '2px', backgroundColor: C.gold, transition: 'left 0.5s ease-out' }} />
       </div>
 
-      {/* 1b. Model comparison strip (LogReg vs LightGBM, blue side) */}
+      
       {(probLR !== null || probLGBM !== null) && (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '28px', padding: '5px 0', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '10px', letterSpacing: '2px', fontWeight: 600 }}>
           <span style={{ color: C.textDim }}>BLUE WIN —</span>
@@ -471,7 +471,7 @@ export default function App() {
         </div>
       )}
 
-      {/* 2. Bans Area */}
+      
       <div style={{ backgroundColor: C.bgPanel, padding: '14px 48px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
         <div style={{ display: 'flex', gap: '10px' }}>
           {blueBans.map((champ, idx) => banBox('blueBan', champ, idx, 'blue'))}
@@ -482,17 +482,17 @@ export default function App() {
         </div>
       </div>
 
-      {/* 3. Main Draft Area */}
+      
       <div style={{ display: 'flex', flex: 1, padding: '20px 32px', gap: '28px', overflow: 'hidden', minHeight: 0 }}>
 
-        {/* Blue Picks */}
+        
         <div style={{ width: '320px', display: 'flex', flexDirection: 'column', gap: '18px', minHeight: 0 }}>
           <h2 style={{ fontSize: '13px', color: C.blueBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>BLUE SIDE</h2>
           <TeamSelect side="blue" value={blueTeam} teams={teamList} onSelect={(t) => selectTeam('blue', t)} online={modelOnline} />
           {bluePicks.map((champ, idx) => pickSlot('bluePick', champ, idx))}
         </div>
 
-        {/* Champion Select Grid */}
+        
         <div style={{ flex: 1, maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', backgroundColor: C.bgPanel, borderRadius: '4px', border: `1px solid ${C.border}`, overflow: 'hidden', minHeight: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 20px', borderBottom: `1px solid ${C.border}` }}>
             <input

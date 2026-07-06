@@ -2,15 +2,16 @@
 Draft win-probability model for League of Legends pro play.
 Run from the LOLMODEL root:  python model/train_model.py
 
-Trains THREE models and compares them on a 2026 holdout:
-  1. Logistic Regression   (the "old" interpretable model)
-  2. HistGradientBoosting  (sklearn's built-in GBM)
-  3. LightGBM              (pip install lightgbm)
+Trains and compares on a 2026 holdout:
+  LogReg / HistGBM / LightGBM  (full: draft + team features)
+  plus DRAFT-ONLY variants (no team info) for the backtest, and a
+  TEAM WEIGHT SWEEP that scales the team contribution from 0x to 2x.
 
 Produces model/artifacts/:
-  champ_stats.json, synergy.json, counters.json, teams.json (2026 only),
-  rosters.json (2026 lineups per role), roles.json, year_stats.json,
-  lr_model.json, gbm.joblib, lgbm.joblib, feature_report.txt
+  champ_stats.json, synergy.json, counters.json, counters_full.json,
+  player_stats.json, teams.json (2026 only), rosters.json, roles.json,
+  year_stats.json, lr_model.json, gbm.joblib, lgbm.joblib,
+  lgbm_draft.joblib, feature_report.txt
 
 DESIGN RULES
 - Only draft-time information is used. Nothing from inside the predicted
@@ -41,8 +42,7 @@ try:
     HAS_LGBM = True
 except ImportError:
     HAS_LGBM = False
-    print("WARNING: lightgbm not installed - run `pip install lightgbm` "
-          "to include it in the comparison.")
+    print("WARNING: lightgbm not installed - run `pip install lightgbm`.")
 
 DATA_DIR = "data"
 OUT_DIR = os.path.join("model", "artifacts")
@@ -50,6 +50,14 @@ TEST_YEAR = 2026
 SMOOTH_GAMES = 25
 MIN_PAIR_GAMES = 8
 ROLES = ["top", "jng", "mid", "bot", "sup"]
+
+# feature layout: first 6 are PURELY DRAFT, last 2 need team knowledge
+FEATURES = [
+    "champ_wr_diff", "presence_diff", "synergy_diff", "counter_score",
+    "prio_diff", "gd15_diff",          # <- draft-only block (indices 0-5)
+    "team_wr_diff", "comfort_diff",    # <- team block       (indices 6-7)
+]
+N_DRAFT = 6
 
 ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
            "renataglasc": "renata"}
@@ -73,7 +81,7 @@ def pct(x):
 def smooth(wins, games, prior=0.5, k=SMOOTH_GAMES):
     return (wins + prior * k) / (games + k)
 
-# ---------------------------------------------------------------- load matches
+# ---------------------------------------------------------------- loading
 
 def load_matches():
     files = sorted(glob.glob(os.path.join(DATA_DIR, "lol_data_*.csv")))
@@ -105,8 +113,6 @@ def load_matches():
     games.sort(key=lambda g: (g["year"], str(g["patch"]), str(g["gameid"])))
     print(f"  loaded {len(games)} complete games")
     return games
-
-# ---------------------------------------------------------------- lookup tables
 
 def build_champ_tables(train_games):
     wins, cnt = defaultdict(float), defaultdict(int)
@@ -147,8 +153,6 @@ def build_team_wr(games):
     return per_game, final
 
 def build_rosters(games, year=TEST_YEAR):
-    """Latest lineup per role for each team that played in `year`.
-    Games are chronologically sorted, so later games overwrite earlier ones."""
     rosters = {}
     for g in games:
         if g["year"] != year:
@@ -163,7 +167,8 @@ def build_rosters(games, year=TEST_YEAR):
     return {t: [d.get(r, "") for r in ROLES] for t, d in rosters.items()}
 
 def load_counters():
-    out = {}
+    """Returns (simple, full): simple['a|b']=wr, full['a|b']=[wr, gd15, matches]."""
+    simple, full = {}, {}
     for fname in ("ugg_counters.csv", "champion_counters.csv"):
         path = os.path.join(DATA_DIR, fname)
         if not os.path.exists(path):
@@ -172,12 +177,16 @@ def load_counters():
         for _, r in df.iterrows():
             a, b = norm(r["Champion"]), norm(r["Matchup"])
             wr = pct(r["WinRate"])
+            gd = pd.to_numeric(str(r.get("Gold Diff @15", "")).replace(",", ""),
+                               errors="coerce")
             m = float(str(r.get("Matches", 0) or 0).replace(",", ""))
             if a and b and not pd.isna(wr) and m >= 20:
-                out[f"{a}|{b}"] = wr
-        print(f"  counters: {len(out)} matchups from {fname}")
+                simple[f"{a}|{b}"] = wr
+                full[f"{a}|{b}"] = [round(wr, 4),
+                                    None if pd.isna(gd) else float(gd), int(m)]
+        print(f"  counters: {len(simple)} matchups from {fname}")
         break
-    return out
+    return simple, full
 
 def load_champ_year_stats():
     stats = defaultdict(dict)
@@ -194,25 +203,22 @@ def load_champ_year_stats():
             }
     return stats
 
-def load_player_comfort():
+def load_player_stats():
+    """Returns (comfort_smoothed, raw): raw['player|champ']=[wr, games]."""
     path = os.path.join(DATA_DIR, "player_champions.csv")
-    comfort = {}
+    comfort, raw = {}, {}
     if not os.path.exists(path):
-        return comfort
+        return comfort, raw
     df = pd.read_csv(path)
     for _, r in df.iterrows():
         p, c = str(r["Player"]).strip().lower(), norm(r["Champion"])
         wr, g = pct(r["Win Rate"]), float(r.get("Games", 0) or 0)
         if p and c and not pd.isna(wr):
             comfort[f"{p}|{c}"] = smooth(wr * g, g, k=15)
-    return comfort
+            raw[f"{p}|{c}"] = [round(wr, 4), int(g)]
+    return comfort, raw
 
 # ---------------------------------------------------------------- features
-
-FEATURES = [
-    "champ_wr_diff", "presence_diff", "synergy_diff", "counter_score",
-    "prio_diff", "gd15_diff", "team_wr_diff", "comfort_diff",
-]
 
 def featurize(g, T, team_wr_pair=None):
     def side_vals(side):
@@ -253,15 +259,21 @@ def featurize(g, T, team_wr_pair=None):
             np.nan_to_num(bprio - rprio), np.nan_to_num(bgd - rgd) / 100.0,
             team_diff, bcomf - rcomf]
 
+def make_lgbm():
+    return lgb.LGBMClassifier(
+        n_estimators=1500, learning_rate=0.03, num_leaves=15,
+        max_depth=4, subsample=0.8, colsample_bytree=0.9,
+        reg_lambda=1.0, random_state=42, verbose=-1)
+
 # ---------------------------------------------------------------- main
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     print("Loading data...")
     games = load_matches()
-    counters = load_counters()
+    counters, counters_full = load_counters()
     year_stats = load_champ_year_stats()
-    comfort = load_player_comfort()
+    comfort, player_raw = load_player_stats()
 
     train = [g for g in games if g["year"] < TEST_YEAR]
     test = [g for g in games if g["year"] >= TEST_YEAR]
@@ -284,25 +296,29 @@ def main():
             Xt.append(row); yt.append(g["blue_win"])
     X, y, Xt, yt = map(np.asarray, (X, y, Xt, yt))
 
-    # ---------------- train all three models
+    # ---------------- models (full = draft + team features)
     scaler = StandardScaler().fit(X)
-    lr = LogisticRegression(C=1.0, max_iter=2000).fit(scaler.transform(X), y)
+    Xs, Xts = scaler.transform(X), scaler.transform(Xt)
+    lr = LogisticRegression(C=1.0, max_iter=2000).fit(Xs, y)
+    lr_draft = LogisticRegression(C=1.0, max_iter=2000).fit(Xs[:, :N_DRAFT], y)
     gbm = HistGradientBoostingClassifier(
         max_depth=3, learning_rate=0.05, max_iter=400,
         validation_fraction=0.15, random_state=42).fit(X, y)
 
-    lgbm = None
+    lgbm = lgbm_draft = None
     if HAS_LGBM:
-        # time-aware early stopping: last 15% of train as validation
         cut = int(len(X) * 0.85)
-        lgbm = lgb.LGBMClassifier(
-            n_estimators=1500, learning_rate=0.03, num_leaves=15,
-            max_depth=4, subsample=0.8, colsample_bytree=0.9,
-            reg_lambda=1.0, random_state=42, verbose=-1)
+        lgbm = make_lgbm()
         lgbm.fit(X[:cut], y[:cut], eval_set=[(X[cut:], y[cut:])],
                  callbacks=[lgb.early_stopping(100, verbose=False)])
+        lgbm_draft = make_lgbm()
+        lgbm_draft.fit(X[:cut, :N_DRAFT], y[:cut],
+                       eval_set=[(X[cut:, :N_DRAFT], y[cut:])],
+                       callbacks=[lgb.early_stopping(100, verbose=False)])
 
-    # ---------------- evaluation report
+    def scores(p):
+        return (roc_auc_score(yt, p), accuracy_score(yt, p > 0.5), log_loss(yt, p))
+
     lines = []
     lines.append("=" * 70)
     lines.append("DRAFT WIN-PROBABILITY - MODEL COMPARISON & FEATURE REPORT")
@@ -311,17 +327,12 @@ def main():
     lines.append(f"Blue-side base winrate in train: {y.mean():.3f}")
     lines.append("=" * 70)
     lines.append("")
-    lines.append("MODEL COMPARISON (higher AUC/acc better, lower logloss better)")
+    lines.append("MODEL COMPARISON (full model: draft + team features)")
     lines.append("-" * 70)
-
-    def scores(p):
-        return (roc_auc_score(yt, p), accuracy_score(yt, p > 0.5),
-                log_loss(yt, p))
 
     model_probs = {}
     if len(yt) > 0:
-        model_probs["LogReg (old)"] = lr.predict_proba(
-            scaler.transform(Xt))[:, 1]
+        model_probs["LogReg (old)"] = lr.predict_proba(Xts)[:, 1]
         model_probs["HistGBM"] = gbm.predict_proba(Xt)[:, 1]
         if lgbm is not None:
             model_probs["LightGBM"] = lgbm.predict_proba(Xt)[:, 1]
@@ -330,10 +341,85 @@ def main():
             lines.append(f"  {name:<14} AUC={auc:.3f}  acc={acc:.3f}  "
                          f"logloss={ll:.3f}")
         best_name = max(model_probs, key=lambda k: scores(model_probs[k])[0])
-        lines.append(f"  -> Best on 2026 holdout: {best_name}")
+        lines.append(f"  -> Best on {TEST_YEAR} holdout: {best_name}")
     lines.append("")
 
-    # ---------------- feature importance (sorted high -> low)
+    # ---------------- BACKTEST: purely-draft vs draft+team on 2026
+    if len(yt) > 0:
+        lines.append(f"BACKTEST {TEST_YEAR}: PURELY DRAFT vs DRAFT + TEAM")
+        lines.append("(% of games where the favored side actually won)")
+        lines.append("-" * 70)
+        lines.append(f"  {'model':<10}{'features':<14}{'acc':>8}{'AUC':>8}"
+                     f"{'logloss':>10}")
+        p_lr_d = lr_draft.predict_proba(Xts[:, :N_DRAFT])[:, 1]
+        p_lr_f = model_probs["LogReg (old)"]
+        rows = [("LogReg", "draft only", p_lr_d),
+                ("LogReg", "draft+team", p_lr_f)]
+        p_lgbm_d = p_lgbm_f = None
+        if lgbm is not None:
+            p_lgbm_d = lgbm_draft.predict_proba(Xt[:, :N_DRAFT])[:, 1]
+            p_lgbm_f = model_probs["LightGBM"]
+            rows += [("LightGBM", "draft only", p_lgbm_d),
+                     ("LightGBM", "draft+team", p_lgbm_f)]
+        for m, f, p in rows:
+            auc, acc, ll = scores(p)
+            lines.append(f"  {m:<10}{f:<14}{acc:>7.1%}{auc:>8.3f}{ll:>10.3f}")
+        if p_lgbm_d is not None:
+            gain_pts = (accuracy_score(yt, p_lgbm_f > 0.5)
+                        - accuracy_score(yt, p_lgbm_d > 0.5)) * 100
+            lines.append(f"  -> team information adds {gain_pts:+.1f} accuracy "
+                         f"points (LightGBM)")
+        lines.append("")
+
+        # ---------------- TEAM WEIGHT SWEEP
+        lines.append("TEAM WEIGHT SWEEP")
+        lines.append("(w scales the team contribution in logit space AFTER")
+        lines.append(" training: 0.0 = team ignored, 1.0 = the weight the model")
+        lines.append(" learned from training data, 2.0 = team influence doubled.")
+        lines.append(" Note: for tree models like LightGBM, multiplying the raw")
+        lines.append(" feature does nothing - splits adapt - so this is the")
+        lines.append(" correct way to 'reweight' team strength.)")
+        lines.append("-" * 70)
+        header = f"  {'w':>5}{'LR acc':>9}{'LR AUC':>9}"
+        if p_lgbm_d is not None:
+            header += f"{'LGBM acc':>10}{'LGBM AUC':>10}"
+        lines.append(header)
+
+        eps = 1e-6
+        z_draft_part = lr.intercept_[0] + Xts[:, :N_DRAFT] @ lr.coef_[0][:N_DRAFT]
+        z_team_part = Xts[:, N_DRAFT:] @ lr.coef_[0][N_DRAFT:]
+        if p_lgbm_d is not None:
+            ld = np.log(np.clip(p_lgbm_d, eps, 1-eps)
+                        / np.clip(1-p_lgbm_d, eps, 1-eps))
+            lf = np.log(np.clip(p_lgbm_f, eps, 1-eps)
+                        / np.clip(1-p_lgbm_f, eps, 1-eps))
+
+        weights = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9,
+                   1.0, 1.25, 1.5, 2.0]
+        best_w, best_acc = None, -1
+        for w in weights:
+            p_lr_w = 1 / (1 + np.exp(-(z_draft_part + w * z_team_part)))
+            auc_l, acc_l, _ = scores(p_lr_w)
+            row = f"  {w:>5.2f}{acc_l:>8.1%}{auc_l:>9.3f}"
+            if p_lgbm_d is not None:
+                p_g_w = 1 / (1 + np.exp(-(ld + w * (lf - ld))))
+                auc_g, acc_g, _ = scores(p_g_w)
+                row += f"{acc_g:>9.1%}{auc_g:>10.3f}"
+                if acc_g > best_acc:
+                    best_acc, best_w = acc_g, w
+            else:
+                if acc_l > best_acc:
+                    best_acc, best_w = acc_l, w
+            lines.append(row)
+        lines.append(f"  -> best weight on {TEST_YEAR}: w={best_w:.2f} "
+                     f"(acc={best_acc:.1%})")
+        lines.append("  Answer: if the best w is ~1.0, the model's learned team")
+        lines.append("  weighting is already near-optimal. w<1.0 means it over-")
+        lines.append("  relies on team strength for 2026; w>1.0 means it under-")
+        lines.append("  uses it and team form matters even more than trained.")
+        lines.append("")
+
+    # ---------------- feature importance
     imp_model = lgbm if lgbm is not None else gbm
     if len(yt) > 50:
         perm = permutation_importance(imp_model, Xt, yt, n_repeats=30,
@@ -388,6 +474,10 @@ def main():
               open(os.path.join(OUT_DIR, "champ_stats.json"), "w"))
     json.dump(synergy, open(os.path.join(OUT_DIR, "synergy.json"), "w"))
     json.dump(counters, open(os.path.join(OUT_DIR, "counters.json"), "w"))
+    json.dump(counters_full,
+              open(os.path.join(OUT_DIR, "counters_full.json"), "w"))
+    json.dump(player_raw,
+              open(os.path.join(OUT_DIR, "player_stats.json"), "w"))
     json.dump(teams_2026, open(os.path.join(OUT_DIR, "teams.json"), "w"))
     json.dump(rosters, open(os.path.join(OUT_DIR, "rosters.json"), "w"))
     json.dump(roles, open(os.path.join(OUT_DIR, "roles.json"), "w"))
@@ -396,7 +486,7 @@ def main():
         c: {k: (None if pd.isna(v) else v) for k, v in d.items()}
         for c, d in year_stats.get(latest, {}).items()}},
         open(os.path.join(OUT_DIR, "year_stats.json"), "w"))
-    json.dump({"features": FEATURES,
+    json.dump({"features": FEATURES, "n_draft": N_DRAFT,
                "coef": lr.coef_[0].tolist(),
                "intercept": float(lr.intercept_[0]),
                "scaler_mean": scaler.mean_.tolist(),
@@ -405,6 +495,7 @@ def main():
     joblib.dump(gbm, os.path.join(OUT_DIR, "gbm.joblib"))
     if lgbm is not None:
         joblib.dump(lgbm, os.path.join(OUT_DIR, "lgbm.joblib"))
+        joblib.dump(lgbm_draft, os.path.join(OUT_DIR, "lgbm_draft.joblib"))
     print(f"\nArtifacts written to {OUT_DIR}/")
 
 if __name__ == "__main__":
