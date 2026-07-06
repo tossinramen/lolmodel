@@ -9,7 +9,6 @@ interface Champion {
 
 type SlotType = 'bluePick' | 'redPick' | 'blueBan' | 'redBan';
 
-const DDRAGON = 'https://ddragon.leagueoflegends.com/cdn/14.5.1';
 const PLACEHOLDER = '/assets/roles/ChampionSquare.png';
 const API = 'http://localhost:8000'; 
 
@@ -31,6 +30,7 @@ const C = {
 };
 
 export default function App() {
+  const [gameVersion, setGameVersion] = useState<string>('');
   const [champions, setChampions] = useState<Champion[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -51,7 +51,15 @@ export default function App() {
   const debounceRef = useRef<number | null>(null);
 
   useEffect(() => {
-    fetch(`${DDRAGON}/data/en_US/champion.json`)
+    // 1. Fetch the latest game version first
+    fetch('https://ddragon.leagueoflegends.com/api/versions.json')
+      .then((res) => res.json())
+      .then((versions) => {
+        const latest = versions[0];
+        setGameVersion(latest);
+        // 2. Fetch champions using the latest version
+        return fetch(`https://ddragon.leagueoflegends.com/cdn/${latest}/data/en_US/champion.json`);
+      })
       .then((res) => res.json())
       .then((data) => {
         const champList = Object.values(data.data) as Champion[];
@@ -106,6 +114,9 @@ export default function App() {
   }, [bluePicks, redPicks]);
 
   const winProbability = modelProb ?? fallbackProb;
+  
+  // Dynamic base URL for images
+  const ddragonBase = `https://ddragon.leagueoflegends.com/cdn/${gameVersion}`;
 
   const setters: Record<SlotType, [(Champion | null)[], (v: (Champion | null)[]) => void]> = {
     bluePick: [bluePicks, setBluePicks],
@@ -208,7 +219,7 @@ export default function App() {
     >
       {champ ? (
         <>
-          <img src={`${DDRAGON}/img/champion/${champ.image.full}`} style={{ width: '100%', height: '100%', filter: 'grayscale(100%) brightness(0.7)' }} />
+          <img src={`${ddragonBase}/img/champion/${champ.image.full}`} style={{ width: '100%', height: '100%', filter: 'grayscale(100%) brightness(0.7)' }} />
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, transparent 46%, #e84057 46%, #e84057 54%, transparent 54%)', opacity: 0.75 }} />
         </>
       ) : (
@@ -229,7 +240,7 @@ export default function App() {
     const portrait = (
       <div style={{ width: '64px', height: '64px', backgroundColor: C.bgDeep, borderRadius: '2px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${champ ? deep : C.border}`, flexShrink: 0 }}>
         <img
-          src={champ ? `${DDRAGON}/img/champion/${champ.image.full}` : PLACEHOLDER}
+          src={champ ? `${ddragonBase}/img/champion/${champ.image.full}` : PLACEHOLDER}
           style={{ width: champ ? '100%' : '70%', height: champ ? '100%' : '70%', opacity: champ ? 1 : 0.25 }}
         />
       </div>
@@ -365,7 +376,7 @@ export default function App() {
                   <div style={{ width: '100%', aspectRatio: '1 / 1', borderRadius: '2px', overflow: 'hidden', border: isSelected ? `2px solid ${C.gold}` : `2px solid ${isUsed ? 'transparent' : C.border}`, boxShadow: isSelected ? `0 0 10px ${C.gold}66` : 'none' }}>
                     <img
                       className="champ-img"
-                      src={`${DDRAGON}/img/champion/${champ.image.full}`}
+                      src={`${ddragonBase}/img/champion/${champ.image.full}`}
                       style={{ width: '100%', height: '100%', objectFit: 'cover', filter: isUsed ? 'grayscale(100%)' : 'none', transition: 'transform 0.2s' }}
                     />
                   </div>
