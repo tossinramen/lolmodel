@@ -162,7 +162,7 @@ def load_counters():
         for _, r in df.iterrows():
             a, b = norm(r["Champion"]), norm(r["Matchup"])
             wr = pct(r["WinRate"])
-            m = float(r.get("Matches", 0) or 0)
+            m = float(str(r.get("Matches", 0) or 0).replace(",", ""))
             if a and b and not pd.isna(wr) and m >= 20:
                 out[f"{a}|{b}"] = wr
         print(f"  counters: {len(out)} matchups from {fname}")

@@ -1,0 +1,35 @@
+==================================================================
+DRAFT WIN-PROBABILITY MODEL - EVALUATION & FEATURE REPORT
+Train: years < 2026 (31088 games)   Test: 2026 (6184 games)
+Blue-side base winrate in train: 0.532
+==================================================================
+    LogReg:  AUC=0.835  acc=0.750  logloss=0.502
+ GradBoost:  AUC=0.846  acc=0.765  logloss=0.487
+(Draft-only models typically land at AUC 0.55-0.62; the
+ team-strength feature is what pushes it meaningfully higher.)
+
+FEATURE IMPORTANCE (LogReg standardized coefs | GBM permutation)
+------------------------------------------------------------------
+  synergy_diff     coef=+1.475   perm=+0.0498
+  comfort_diff     coef=+1.291   perm=+0.2511
+  champ_wr_diff    coef=-0.987   perm=+0.0367
+  team_wr_diff     coef=+0.217   perm=+0.0034
+  presence_diff    coef=+0.089   perm=+0.0017
+  prio_diff        coef=-0.073   perm=-0.0000
+  gd15_diff        coef=+0.032   perm=+0.0013
+  counter_score    coef=+0.013   perm=+0.0010
+
+BEST predictors:  synergy_diff, comfort_diff, champ_wr_diff
+WEAK predictors (candidates to drop): counter_score
+
+DATA YOU COULD ADD TO IMPROVE THE MODEL
+------------------------------------------------------------------
+ 1. Patch-level champion stats (your yearly sheets average over
+    a whole season; metas shift every patch).
+ 2. Player names per draft slot in the UI, so comfort_diff can
+    fire at prediction time (it only helps in backtests now).
+ 3. Recent-form team ratings (Elo/Glicko instead of raw winrate).
+ 4. Champion class/damage-type composition (AD/AP split, engage,
+    frontline count) - derivable from Data Dragon tags.
+ 5. Solo-queue winrates per patch as a prior for rarely-picked
+    pro champions (your counters file already helps here).
