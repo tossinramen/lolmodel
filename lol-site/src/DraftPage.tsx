@@ -359,16 +359,30 @@ export default function DraftPage() {
     setRedPicks(sortSide(redPicks));
   };
 
-  const filteredChampions = useMemo(() => {
+const filteredChampions = useMemo(() => {
     return champions.filter((champ) => {
       const matchesSearch = champ.name.toLowerCase().includes(searchQuery.toLowerCase());
       if (selectedRole === 'All') return matchesSearch;
+
+      
+      const roleKeyMap: Record<string, string> = {
+        TOP: 'top', JNG: 'jng', MID: 'mid', ADC: 'bot', SUP: 'sup'
+      };
+      
+      
+      if (Object.keys(rolesMap).length > 0) {
+        const expectedKey = roleKeyMap[selectedRole];
+        const champNorm = normChamp(champ.name);
+        return matchesSearch && rolesMap[champNorm] === expectedKey;
+      }
+
+      
       const tagMap: Record<string, string> = {
         TOP: 'Fighter', JNG: 'Assassin', MID: 'Mage', ADC: 'Marksman', SUP: 'Support',
       };
       return matchesSearch && champ.tags.includes(tagMap[selectedRole]);
     });
-  }, [champions, searchQuery, selectedRole]);
+  }, [champions, searchQuery, selectedRole, rolesMap]); 
 
   if (loading) {
     return (
