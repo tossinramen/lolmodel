@@ -97,7 +97,7 @@ export default function LivePage({ active }: { active: boolean }) {
       .finally(() => { setLoading(false); setLoaded(true); });
   };
 
-  // Load once when the tab first becomes active
+
   useEffect(() => {
     if (active && !loaded) loadSchedule();
   }, [active, loaded]);

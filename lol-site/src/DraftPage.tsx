@@ -1,4 +1,3 @@
-// src/DraftPage.tsx — the draft simulator page of TahModel
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   API, PLACEHOLDER, GOLD_ICON, ROLE_LABELS, ROLE_KEYS,
@@ -8,7 +7,7 @@ import type { Champion, SlotInfo } from './shared.ts';
 
 type SlotType = 'bluePick' | 'redPick' | 'blueBan' | 'redBan';
 
-// Pro draft pick order: B1 | R1 R2 | B2 B3 | R3 || R4 | B4 B5 | R5
+
 const PICK_ORDER: Array<['blue' | 'red', number]> = [
   ['blue', 0], ['red', 0], ['red', 1], ['blue', 1], ['blue', 2],
   ['red', 2], ['red', 3], ['blue', 3], ['blue', 4], ['red', 4],
@@ -16,7 +15,6 @@ const PICK_ORDER: Array<['blue' | 'red', number]> = [
 
 const EMPTY_SLOTS: SlotInfo[] = [{}, {}, {}, {}, {}];
 
-/* ---------- League-styled team dropdown ---------- */
 function TeamSelect({
   side, value, teams, onSelect, online,
 }: {
@@ -112,13 +110,13 @@ function TeamSelect({
   );
 }
 
-/* ---------- One win-probability bar ---------- */
 function WinBar({
-  prob, leftLabel, rightLabel, dim,
+  prob, leftLabel, rightLabel, centerLabel, dim,
 }: {
   prob: number;
   leftLabel: string;
   rightLabel: string;
+  centerLabel?: string;
   dim?: boolean;
 }) {
   return (
@@ -129,6 +127,13 @@ function WinBar({
       <div style={{ width: `${100 - prob}%`, background: `linear-gradient(270deg, #3c1214, ${C.red})`, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '20px', transition: 'width 0.5s ease-out', color: '#ffd9dc', whiteSpace: 'nowrap', overflow: 'hidden' }}>
         <span style={{ color: '#fff' }}>{(100 - prob).toFixed(1)}%</span>&nbsp;{rightLabel}
       </div>
+      {centerLabel && (
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+          <span style={{ fontSize: '9px', letterSpacing: '3px', fontWeight: 600, color: 'rgba(255,255,255,0.5)', textShadow: '0 1px 3px rgba(0,0,0,0.55)' }}>
+            {centerLabel}
+          </span>
+        </div>
+      )}
       <div style={{ position: 'absolute', left: `${prob}%`, top: 0, bottom: 0, width: '2px', backgroundColor: C.gold, transition: 'left 0.5s ease-out' }} />
     </div>
   );
@@ -140,7 +145,6 @@ export default function DraftPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<string>('All');
-  // selectedChamp is only used for MANUAL placement (right-click a champion)
   const [selectedChamp, setSelectedChamp] = useState<Champion | null>(null);
 
   const [bluePicks, setBluePicks] = useState<(Champion | null)[]>([null, null, null, null, null]);
@@ -204,7 +208,7 @@ export default function DraftPage() {
       .catch(() => setPlayers(['', '', '', '', '']));
   };
 
-  // Predict (both bars) + per-slot stats, debounced
+  
   useEffect(() => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     debounceRef.current = window.setTimeout(() => {
@@ -252,7 +256,7 @@ export default function DraftPage() {
     return ids;
   }, [bluePicks, redPicks, blueBans, redBans]);
 
-  // Next pick in the pro draft order = earliest empty slot in PICK_ORDER
+  
   const nextPick = useMemo(() => {
     for (const [side, idx] of PICK_ORDER) {
       const arr = side === 'blue' ? bluePicks : redPicks;
@@ -297,22 +301,22 @@ export default function DraftPage() {
     set(n);
   };
 
-  // Grid left-click: auto-place into the next slot in draft order.
+
   const handleChampClick = (champ: Champion) => {
     if (usedChampIds.has(champ.id)) return;
     if (selectedChamp?.id === champ.id) {
-      setSelectedChamp(null); // deselect a manually-selected champ
+      setSelectedChamp(null); 
       return;
     }
     if (nextPick) {
       placeInSlot(champ, nextPick.side === 'blue' ? 'bluePick' : 'redPick', nextPick.idx);
       setSelectedChamp(null);
     } else {
-      setSelectedChamp(champ); // draft complete -> fall back to manual mode
+      setSelectedChamp(champ); 
     }
   };
 
-  // Grid right-click: select for MANUAL placement (bans, or a specific slot)
+ 
   const handleChampRightClick = (e: React.MouseEvent, champ: Champion) => {
     e.preventDefault();
     if (usedChampIds.has(champ.id)) return;
@@ -333,8 +337,7 @@ export default function DraftPage() {
     removeChamp(type, index);
   };
 
-  // Rearrange both sides' picks into role order (top/jng/mid/bot/sup).
-  // Not locked: the user can remove + re-place manually for off-role picks.
+
   const sortByRole = () => {
     const sortSide = (picks: (Champion | null)[]) => {
       const out: (Champion | null)[] = [null, null, null, null, null];
@@ -492,23 +495,16 @@ export default function DraftPage() {
 
   return (
     <>
-      {/* Bar 1: purely the drafts (LightGBM, no team info) */}
-      <WinBar prob={barDraft} leftLabel="BLUE SIDE" rightLabel="RED SIDE" />
+      <WinBar prob={barDraft} leftLabel="BLUE SIDE" rightLabel="RED SIDE" centerLabel="DRAFT ONLY" />
 
-      {/* divider note */}
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', padding: '3px 0', backgroundColor: C.bgDeep, borderBottom: `1px solid ${C.border}`, fontSize: '9px', letterSpacing: '3px', color: C.textDim, fontWeight: 600 }}>
-        ▲ DRAFT ONLY&nbsp;&nbsp;·&nbsp;&nbsp;▼ WITH TEAM STRENGTH & PLAYER COMFORT
-      </div>
-
-      {/* Bar 2: draft + team strength (team names as labels) */}
       <WinBar
         prob={barTeam}
         leftLabel={(blueTeam || 'SELECT TEAM').toUpperCase()}
         rightLabel={(redTeam || 'SELECT TEAM').toUpperCase()}
+        centerLabel="WITH TEAM STRENGTH"
         dim={!teamsChosen}
       />
 
-      {/* Bans + role-sort button */}
       <div style={{ backgroundColor: C.bgPanel, padding: '12px 48px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
         <div style={{ display: 'flex', gap: '10px' }}>
           {blueBans.map((champ, idx) => banBox('blueBan', champ, idx, 'blue'))}
@@ -528,8 +524,7 @@ export default function DraftPage() {
         </div>
       </div>
 
-      {/* Main draft area */}
-      <div style={{ display: 'flex', flex: 1, padding: '16px 32px', gap: '28px', overflow: 'hidden', minHeight: 0 }}>
+      <div style={{ display: 'flex', flex: 1, padding: '16px 32px 28px', gap: '28px', overflow: 'hidden', minHeight: 0 }}>
 
         {/* Blue */}
         <div style={{ width: '330px', display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0 }}>
@@ -538,7 +533,6 @@ export default function DraftPage() {
           {bluePicks.map((champ, idx) => pickSlot('bluePick', champ, idx))}
         </div>
 
-        {/* Champion grid */}
         <div style={{ flex: 1, maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', backgroundColor: C.bgPanel, borderRadius: '4px', border: `1px solid ${C.border}`, overflow: 'hidden', minHeight: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 20px', borderBottom: `1px solid ${C.border}`, gap: '14px' }}>
             <input
@@ -551,9 +545,9 @@ export default function DraftPage() {
             <div style={{ fontSize: '9px', letterSpacing: '1px', color: C.textDim, whiteSpace: 'nowrap' }}>
               {selectedChamp
                 ? `${selectedChamp.name.toUpperCase()} SELECTED — CLICK ANY SLOT (OR CLICK IT AGAIN TO CANCEL)`
-                : nextPick
-                  ? `CLICK A CHAMPION → AUTO-PLACES INTO ${nextPick.side === 'blue' ? 'B' : 'R'}${nextPick.idx + 1} · RIGHT-CLICK FOR MANUAL / BANS`
-                  : 'DRAFT COMPLETE'}
+                : !nextPick
+                  ? 'DRAFT COMPLETE'
+                  : ''}
             </div>
             <div style={{ display: 'flex', gap: '16px' }}>
               {['All', 'TOP', 'JNG', 'MID', 'ADC', 'SUP'].map((role) => (

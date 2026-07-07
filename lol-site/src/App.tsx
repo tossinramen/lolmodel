@@ -43,7 +43,7 @@ export default function App() {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', backgroundColor: C.bgDeep, color: C.goldBright, fontFamily: "'Segoe UI', 'Helvetica Neue', sans-serif", userSelect: 'none', overflow: 'hidden' }}>
       <style>{GLOBAL_CSS}</style>
 
-      {/* TahModel header */}
+      
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 32px', height: '52px', borderBottom: `1px solid ${C.border}`, backgroundColor: C.bgPanel, flexShrink: 0 }}>
         <div
           onClick={() => navigate('/')}
