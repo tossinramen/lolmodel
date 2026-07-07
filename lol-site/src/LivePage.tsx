@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useMemo } from 'react';
 import { API, C, ROLE_LABELS } from './shared';
 import type { Champion } from './shared';
@@ -23,6 +22,17 @@ interface LiveDraft {
 }
 
 const ROLE_SORT: Record<string, number> = { top: 0, jungle: 1, mid: 2, bottom: 3, support: 4 };
+
+const LEAGUE_FILTERS = ['ALL', 'Internationals', 'LCK', 'LPL', 'LEC', 'LCS', 'Other'];
+function leagueBucket(name: string): string {
+  const n = name.toLowerCase();
+  if (['msi', 'mid-season', 'world', 'ewc', 'esports world cup', 'first stand'].some((k) => n.includes(k))) return 'Internationals';
+  if (n.includes('lck')) return 'LCK';
+  if (n.includes('lpl')) return 'LPL';
+  if (n.includes('lec')) return 'LEC';
+  if (n.includes('lcs') || n.includes('lta')) return 'LCS';
+  return 'Other';
+}
 
 function fmtTime(iso: string): { day: string; time: string } {
   const d = new Date(iso);
@@ -156,10 +166,8 @@ export default function LivePage({ active }: { active: boolean }) {
       .finally(() => setDraftLoading(false));
   };
 
-  const leagues = useMemo(
-    () => ['ALL', ...Array.from(new Set(events.map((e) => e.league.name)))],
-    [events],
-  );
+  const leagues = LEAGUE_FILTERS;
+  
   const days = useMemo(
     () => ['ALL', ...Array.from(new Set(events.map((e) => dayKey(e.startTime))))].slice(0, 8),
     [events],
@@ -167,7 +175,7 @@ export default function LivePage({ active }: { active: boolean }) {
 
   const filtered = events.filter(
     (e) =>
-      (leagueFilter === 'ALL' || e.league.name === leagueFilter) &&
+      (leagueFilter === 'ALL' || leagueBucket(e.league.name) === leagueFilter) &&
       (dayFilter === 'ALL' || dayKey(e.startTime) === dayFilter),
   );
   const liveNow = filtered.filter((e) => e.state === 'inProgress');
