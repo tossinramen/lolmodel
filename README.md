@@ -78,11 +78,6 @@ Printed on every training run. Sections:
 - **⇅ SORT ROLES** button rearranges both sides into standard role order — never locked, so off-role picks can be fixed by hand.
 
 **Live page** (`/live`)
-- Live + upcoming pro matches from the lolesports API, grouped by league, with a league sidebar, day-filter chips, BO format tags, and times shown in *your* local timezone.
+- Live + upcoming pro matches from the lolesports API, grouped by league, with a league sidebar.
 - Live matches are clickable: shows the current game's full draft (champs, roles, players) and TahModel's win probability for it, both draft-only and with team strength.
-- Team-name caveat: lolesports names must match your dataset's team names for the team feature to fire; unknown names just fall back to neutral (0.5).
 
-## Known limitations
-- `comfort_diff` and slot stats depend on `player_champions.csv` coverage; missing player/champ pairs show nothing and default to neutral in the model.
-- Roster autofill assumes slot order = role order; the Sort Roles button (or manual placement) fixes mismatches.
-- Draft-only prediction has a real ceiling (~52–58% in published work); the draft+team backtest line in the report is the honest number to quote.
