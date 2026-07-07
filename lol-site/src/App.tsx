@@ -1,8 +1,9 @@
-
 import { useState, useEffect } from 'react';
 import { C, GLOBAL_CSS } from './shared.ts';
 import DraftPage from './DraftPage.tsx';
 import LivePage from './LivePage.tsx';
+import DotaPage from './DotaPage.tsx';
+
 
 export default function App() {
   const [route, setRoute] = useState<string>(window.location.pathname);
@@ -20,6 +21,8 @@ export default function App() {
   };
 
   const isLive = route.startsWith('/live');
+  const isDota = route.startsWith('/dota');
+  const isDraft = !isLive && !isDota;
 
   const tab = (label: string, path: string, active: boolean) => (
     <span
@@ -43,7 +46,6 @@ export default function App() {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', backgroundColor: C.bgDeep, color: C.goldBright, fontFamily: "'Segoe UI', 'Helvetica Neue', sans-serif", userSelect: 'none', overflow: 'hidden' }}>
       <style>{GLOBAL_CSS}</style>
 
-      
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 32px', height: '52px', borderBottom: `1px solid ${C.border}`, backgroundColor: C.bgPanel, flexShrink: 0 }}>
         <div
           onClick={() => navigate('/')}
@@ -52,17 +54,21 @@ export default function App() {
           TAH<span style={{ color: C.goldBright }}>MODEL</span>
         </div>
         <div style={{ display: 'flex', gap: '28px' }}>
-          {tab('DRAFT', '/', !isLive)}
+          {tab('DRAFT', '/', isDraft)}
           {tab('LIVE', '/live', isLive)}
+          {tab('DOTA', '/dota', isDota)}
         </div>
       </div>
 
-      {/* Keep both pages mounted so switching tabs never wipes your draft */}
-      <div style={{ flex: 1, minHeight: 0, display: isLive ? 'none' : 'flex', flexDirection: 'column' }}>
+     
+      <div style={{ flex: 1, minHeight: 0, display: isDraft ? 'flex' : 'none', flexDirection: 'column' }}>
         <DraftPage />
       </div>
       <div style={{ flex: 1, minHeight: 0, display: isLive ? 'flex' : 'none', flexDirection: 'column' }}>
         <LivePage active={isLive} />
+      </div>
+      <div style={{ flex: 1, minHeight: 0, display: isDota ? 'flex' : 'none', flexDirection: 'column' }}>
+        <DotaPage />
       </div>
     </div>
   );

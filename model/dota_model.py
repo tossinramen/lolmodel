@@ -20,8 +20,14 @@ except ImportError:
     HAS_LGBM = False
     print("WARNING: lightgbm not installed - run `pip install lightgbm`.")
 
-DATA_DIR = "data"
-OUT_DIR = os.path.join("dota_model", "artifacts")
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+ROOT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
+
+DATA_DIR = os.path.join(ROOT_DIR, "dota-data")
+OUT_DIR = os.path.join(ROOT_DIR, "dota_model", "artifacts")
+
 MATCH_FILE = os.path.join(DATA_DIR, "massive_pro_dataset.csv")
 HERO_FILE = os.path.join(DATA_DIR, "hero_meta_stats.csv")
 
