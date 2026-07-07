@@ -1,6 +1,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
-import { API, C, Champion, ROLE_LABELS } from './shared';
+import { API, C, ROLE_LABELS } from './shared';
+import type { Champion } from './shared';
 
 const LOLESPORTS = 'https://esports-api.lolesports.com/persisted/gw';
 const FEED = 'https://feed.lolesports.com/livestats/v1';

@@ -2,8 +2,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   API, PLACEHOLDER, GOLD_ICON, ROLE_LABELS, ROLE_KEYS,
-  C, normChamp, Champion, SlotInfo,
-} from './shared';
+  C, normChamp,
+} from './shared.ts';
+import type { Champion, SlotInfo } from './shared.ts';
 
 type SlotType = 'bluePick' | 'redPick' | 'blueBan' | 'redBan';
 

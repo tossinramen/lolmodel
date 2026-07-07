@@ -1,8 +1,8 @@
-// src/App.tsx — TahModel shell: header, tabs, /  and  /live  routes
+
 import { useState, useEffect } from 'react';
-import { C, GLOBAL_CSS } from './shared';
-import DraftPage from './DraftPage';
-import LivePage from './LivePage';
+import { C, GLOBAL_CSS } from './shared.ts';
+import DraftPage from './DraftPage.tsx';
+import LivePage from './LivePage.tsx';
 
 export default function App() {
   const [route, setRoute] = useState<string>(window.location.pathname);
