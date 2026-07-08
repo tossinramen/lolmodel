@@ -146,6 +146,8 @@ export default function DraftPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<string>('All');
   const [selectedChamp, setSelectedChamp] = useState<Champion | null>(null);
+  
+  const [targetSlot, setTargetSlot] = useState<{ type: SlotType; idx: number } | null>(null);
 
   const [bluePicks, setBluePicks] = useState<(Champion | null)[]>([null, null, null, null, null]);
   const [redPicks, setRedPicks] = useState<(Champion | null)[]>([null, null, null, null, null]);
@@ -160,6 +162,9 @@ export default function DraftPage() {
 
   const [probDraft, setProbDraft] = useState<number | null>(null);   // LightGBM, draft only
   const [probTeam, setProbTeam] = useState<number | null>(null);     // LightGBM, draft + team
+  // Regression extras: expected game duration (minutes) and expected kills
+  const [expDuration, setExpDuration] = useState<number | null>(null);
+  const [expKills, setExpKills] = useState<{ total: number; blue?: number | null; red?: number | null } | null>(null);
   const [slotStats, setSlotStats] = useState<{ blue: SlotInfo[]; red: SlotInfo[] }>({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
   const [rolesMap, setRolesMap] = useState<Record<string, string>>({});
   const [modelOnline, setModelOnline] = useState<boolean>(false);
@@ -216,6 +221,7 @@ export default function DraftPage() {
       const red = redPicks.filter(Boolean).map((c) => c!.name);
       if (blue.length === 0 && red.length === 0 && !blueTeam && !redTeam) {
         setProbDraft(null); setProbTeam(null);
+        setExpDuration(null); setExpKills(null);
         setSlotStats({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
         return;
       }
@@ -228,9 +234,13 @@ export default function DraftPage() {
         .then((d) => {
           setProbDraft(d.draftOnly != null ? d.draftOnly * 100 : null);
           setProbTeam(d.withTeam != null ? d.withTeam * 100 : null);
+          setExpDuration(d.expDuration != null ? d.expDuration : null);
+          setExpKills(d.expKills != null
+            ? { total: d.expKills, blue: d.expBlueKills ?? null, red: d.expRedKills ?? null }
+            : null);
           setModelOnline(true);
         })
-        .catch(() => { setModelOnline(false); setProbDraft(null); setProbTeam(null); });
+        .catch(() => { setModelOnline(false); setProbDraft(null); setProbTeam(null); setExpDuration(null); setExpKills(null); });
 
       fetch(`${API}/slotstats`, {
         method: 'POST',
@@ -308,6 +318,13 @@ export default function DraftPage() {
       setSelectedChamp(null); 
       return;
     }
+    
+    if (targetSlot) {
+      placeInSlot(champ, targetSlot.type, targetSlot.idx);
+      setTargetSlot(null);
+      setSelectedChamp(null);
+      return;
+    }
     if (nextPick) {
       placeInSlot(champ, nextPick.side === 'blue' ? 'bluePick' : 'redPick', nextPick.idx);
       setSelectedChamp(null);
@@ -327,14 +344,25 @@ export default function DraftPage() {
     if (selectedChamp) {
       placeInSlot(selectedChamp, type, index);
       setSelectedChamp(null);
-    } else {
-      removeChamp(type, index);
+      setTargetSlot(null);
+      return;
     }
+    const [arr] = setters[type];
+    if (arr[index]) {
+      removeChamp(type, index);
+      setTargetSlot(null);
+      return;
+    }
+    
+    setTargetSlot((cur) =>
+      cur && cur.type === type && cur.idx === index ? null : { type, idx: index },
+    );
   };
 
   const handleSlotRightClick = (e: React.MouseEvent, type: SlotType, index: number) => {
     e.preventDefault();
     removeChamp(type, index);
+    setTargetSlot((cur) => (cur && cur.type === type && cur.idx === index ? null : cur));
   };
 
 
@@ -392,24 +420,32 @@ const filteredChampions = useMemo(() => {
     );
   }
 
+  const fmtMinutes = (mins: number) => {
+    const totalSec = Math.round(mins * 60);
+    return `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, '0')}`;
+  };
+
   const fmtGd = (gd: number | null | undefined) => {
     if (gd == null) return null;
     const v = Math.round(gd);
     return `${v >= 0 ? '+' : ''}${v}`;
   };
 
-  const banBox = (type: 'blueBan' | 'redBan', champ: Champion | null, idx: number, side: 'blue' | 'red') => (
+  const banBox = (type: 'blueBan' | 'redBan', champ: Champion | null, idx: number, side: 'blue' | 'red') => {
+    const isTarget = targetSlot?.type === type && targetSlot.idx === idx;
+    return (
     <div
       key={`${type}-${idx}`}
       onClick={() => handleSlotClick(type, idx)}
       onContextMenu={(e) => handleSlotRightClick(e, type, idx)}
       style={{
         width: '56px', height: '56px', backgroundColor: C.bgSlot,
-        border: `1px solid ${champ ? (side === 'blue' ? C.blueDeep : C.redDeep) : selectedChamp ? `${C.gold}88` : C.border}`,
+        border: `1px solid ${isTarget ? C.gold : champ ? (side === 'blue' ? C.blueDeep : C.redDeep) : selectedChamp ? `${C.gold}88` : C.border}`,
         borderRadius: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center',
         cursor: 'pointer', overflow: 'hidden', position: 'relative',
+        animation: isTarget ? 'nextpulse 1.6s ease-in-out infinite' : 'none',
       }}
-      title={champ ? `${champ.name} (click or right-click to remove)` : 'Ban slot (right-click a champion, then click here)'}
+      title={champ ? `${champ.name} (click or right-click to remove)` : 'Ban slot — click to target it, then click a champion (or right-click a champion first, then click here)'}
     >
       {champ ? (
         <>
@@ -420,7 +456,8 @@ const filteredChampions = useMemo(() => {
         <img src={PLACEHOLDER} style={{ width: '60%', height: '60%', opacity: 0.25 }} />
       )}
     </div>
-  );
+    );
+  };
 
   const pickSlot = (type: 'bluePick' | 'redPick', champ: Champion | null, idx: number) => {
     const isBlue = type === 'bluePick';
@@ -431,6 +468,7 @@ const filteredChampions = useMemo(() => {
     const accent = isBlue ? C.blueBright : C.redBright;
     const deep = isBlue ? C.blueDeep : C.redDeep;
     const isNext = nextPick && nextPick.side === (isBlue ? 'blue' : 'red') && nextPick.idx === idx;
+    const isTarget = targetSlot?.type === type && targetSlot.idx === idx;
     const gradient = isBlue
       ? 'linear-gradient(90deg, rgba(10,150,170,0.10), rgba(1,10,19,0) 60%)'
       : 'linear-gradient(270deg, rgba(200,64,59,0.12), rgba(1,10,19,0) 60%)';
@@ -473,7 +511,7 @@ const filteredChampions = useMemo(() => {
     const text = (
       <div style={{ textAlign: isBlue ? 'left' : 'right', flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 600, fontSize: '14px', color: champ ? C.goldBright : C.textDim, letterSpacing: '0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {champ ? champ.name : isNext ? 'Picking...' : 'Empty'}
+          {champ ? champ.name : isTarget ? 'Targeted — pick a champ' : isNext ? 'Picking...' : 'Empty'}
         </div>
         <div style={{ fontSize: '10px', color: accent, marginTop: '4px', letterSpacing: '2px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {label} · {ROLE_LABELS[idx]}
@@ -491,16 +529,22 @@ const filteredChampions = useMemo(() => {
         onContextMenu={(e) => handleSlotRightClick(e, type, idx)}
         style={{
           flex: 1, minHeight: 0,
-          border: isNext ? `1px solid ${C.gold}` : `1px solid ${C.border}`,
-          borderLeft: isBlue ? `3px solid ${champ ? accent : isNext ? C.gold : deep}` : undefined,
-          borderRight: !isBlue ? `3px solid ${champ ? accent : isNext ? C.gold : deep}` : undefined,
+          border: isTarget || isNext ? `1px solid ${C.gold}` : `1px solid ${C.border}`,
+          borderLeft: isBlue ? `3px solid ${champ ? accent : isTarget || isNext ? C.gold : deep}` : undefined,
+          borderRight: !isBlue ? `3px solid ${champ ? accent : isTarget || isNext ? C.gold : deep}` : undefined,
           background: `${gradient}, ${C.bgPanel}`,
           borderRadius: '3px', display: 'flex', alignItems: 'center',
           padding: '8px 14px', gap: '14px', cursor: 'pointer',
           transition: 'border-color 0.2s',
-          animation: isNext ? 'nextpulse 1.6s ease-in-out infinite' : 'none',
+          animation: isNext || isTarget ? 'nextpulse 1.6s ease-in-out infinite' : 'none',
         }}
-        title={champ ? `${champ.name} (click or right-click to remove)` : isNext ? 'Next pick — click a champion to place it here' : 'Empty slot'}
+        title={champ
+          ? `${champ.name} (click or right-click to remove)`
+          : isTarget
+            ? 'Targeted — the next champion you click goes here (click again to cancel)'
+            : isNext
+              ? 'Next pick — click a champion to place it here, or click any other empty slot to fill out of order'
+              : 'Empty slot — click to target it, then click a champion'}
       >
         {isBlue ? <>{portrait}{text}</> : <>{text}{portrait}</>}
       </div>
@@ -518,6 +562,30 @@ const filteredChampions = useMemo(() => {
         centerLabel="WITH TEAM STRENGTH"
         dim={!teamsChosen}
       />
+
+      {(expDuration != null || expKills != null) && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '36px', padding: '7px 20px', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '11px', letterSpacing: '1.5px' }}>
+          {expDuration != null && (
+            <span style={{ color: C.textMid }}>
+              EXPECTED GAME LENGTH{' '}
+              <span style={{ color: C.goldBright, fontWeight: 700, letterSpacing: '0.5px' }}>{fmtMinutes(expDuration)}</span>
+            </span>
+          )}
+          {expKills != null && (
+            <span style={{ color: C.textMid }}>
+              EXPECTED KILLS{' '}
+              <span style={{ color: C.goldBright, fontWeight: 700, letterSpacing: '0.5px' }}>{expKills.total.toFixed(1)}</span>
+              {expKills.blue != null && expKills.red != null && (
+                <span style={{ letterSpacing: '0.5px' }}>
+                  {' '}(<span style={{ color: C.blueBright, fontWeight: 700 }}>{expKills.blue.toFixed(1)}</span>
+                  {' – '}
+                  <span style={{ color: C.redBright, fontWeight: 700 }}>{expKills.red.toFixed(1)}</span>)
+                </span>
+              )}
+            </span>
+          )}
+        </div>
+      )}
 
       <div style={{ backgroundColor: C.bgPanel, padding: '12px 48px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
         <div style={{ display: 'flex', gap: '10px' }}>
@@ -559,9 +627,11 @@ const filteredChampions = useMemo(() => {
             <div style={{ fontSize: '9px', letterSpacing: '1px', color: C.textDim, whiteSpace: 'nowrap' }}>
               {selectedChamp
                 ? `${selectedChamp.name.toUpperCase()} SELECTED — CLICK ANY SLOT (OR CLICK IT AGAIN TO CANCEL)`
-                : !nextPick
-                  ? 'DRAFT COMPLETE'
-                  : ''}
+                : targetSlot
+                  ? 'SLOT TARGETED — CLICK A CHAMPION TO PLACE IT (CLICK THE SLOT AGAIN TO CANCEL)'
+                  : !nextPick
+                    ? 'DRAFT COMPLETE'
+                    : ''}
             </div>
             <div style={{ display: 'flex', gap: '16px' }}>
               {['All', 'TOP', 'JNG', 'MID', 'ADC', 'SUP'].map((role) => (
