@@ -4,7 +4,6 @@ import { C } from './shared.ts';
 const DOTA_API = 'http://localhost:8001';
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com';
 
-// Radiant/Dire accents layered on top of the shared theme
 const D = {
   radiant: '#3fae59',
   radiantBright: '#66d98c',
@@ -178,6 +177,8 @@ export default function DotaPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAttr, setSelectedAttr] = useState<string>('ALL');
   const [selectedHero, setSelectedHero] = useState<Hero | null>(null);
+  // Slot the user manually targeted (lets you fill the draft out of order)
+  const [targetSlot, setTargetSlot] = useState<{ side: 'radiant' | 'dire'; idx: number } | null>(null);
 
   const [radPicks, setRadPicks] = useState<(Hero | null)[]>([null, null, null, null, null]);
   const [direPicks, setDirePicks] = useState<(Hero | null)[]>([null, null, null, null, null]);
@@ -190,6 +191,8 @@ export default function DotaPage() {
 
   const [probDraft, setProbDraft] = useState<number | null>(null);
   const [probTeam, setProbTeam] = useState<number | null>(null);
+  const [expDuration, setExpDuration] = useState<number | null>(null);
+  const [expKills, setExpKills] = useState<{ total: number; radiant?: number | null; dire?: number | null } | null>(null);
   const [slotStats, setSlotStats] = useState<{ radiant: SlotInfo[]; dire: SlotInfo[] }>({ radiant: EMPTY_SLOTS, dire: EMPTY_SLOTS });
   const [modelOnline, setModelOnline] = useState(false);
   const debounceRef = useRef<number | null>(null);
@@ -226,6 +229,7 @@ export default function DotaPage() {
       const dire = direPicks.filter(Boolean).map((h) => h!.name);
       if (rad.length === 0 && dire.length === 0 && !radTeam && !direTeam) {
         setProbDraft(null); setProbTeam(null);
+        setExpDuration(null); setExpKills(null);
         setSlotStats({ radiant: EMPTY_SLOTS, dire: EMPTY_SLOTS });
         return;
       }
@@ -238,9 +242,13 @@ export default function DotaPage() {
         .then((d) => {
           setProbDraft(d.draftOnly != null ? d.draftOnly * 100 : null);
           setProbTeam(d.withTeam != null ? d.withTeam * 100 : null);
+          setExpDuration(d.expDuration != null ? d.expDuration : null);
+          setExpKills(d.expKills != null
+            ? { total: d.expKills, radiant: d.expRadiantKills ?? null, dire: d.expDireKills ?? null }
+            : null);
           setModelOnline(true);
         })
-        .catch(() => { setModelOnline(false); setProbDraft(null); setProbTeam(null); });
+        .catch(() => { setModelOnline(false); setProbDraft(null); setProbTeam(null); setExpDuration(null); setExpKills(null); });
 
       fetch(`${DOTA_API}/slotstats`, {
         method: 'POST',
@@ -309,6 +317,13 @@ export default function DotaPage() {
       setSelectedHero(null);
       return;
     }
+    // Out-of-order fill: if the user clicked a slot first, the hero goes there
+    if (targetSlot) {
+      placeInSlot(hero, targetSlot.side, targetSlot.idx);
+      setTargetSlot(null);
+      setSelectedHero(null);
+      return;
+    }
     if (nextPick) {
       placeInSlot(hero, nextPick.side, nextPick.idx);
       setSelectedHero(null);
@@ -327,9 +342,19 @@ export default function DotaPage() {
     if (selectedHero) {
       placeInSlot(selectedHero, side, index);
       setSelectedHero(null);
-    } else {
-      removeHero(side, index);
+      setTargetSlot(null);
+      return;
     }
+    const arr = side === 'radiant' ? radPicks : direPicks;
+    if (arr[index]) {
+      removeHero(side, index);
+      setTargetSlot(null);
+      return;
+    }
+    // Empty slot with nothing selected: toggle it as the target for the next hero click
+    setTargetSlot((cur) =>
+      cur && cur.side === side && cur.idx === index ? null : { side, idx: index },
+    );
   };
 
   const filteredHeroes = useMemo(() => {
@@ -365,6 +390,7 @@ export default function DotaPage() {
     const accent = isRad ? D.radiantBright : D.direBright;
     const deep = isRad ? D.radiantDeep : D.direDeep;
     const isNext = nextPick && nextPick.side === side && nextPick.idx === idx;
+    const isTarget = targetSlot?.side === side && targetSlot.idx === idx;
     const gradient = isRad
       ? 'linear-gradient(90deg, rgba(63,174,89,0.10), rgba(1,10,19,0) 60%)'
       : 'linear-gradient(270deg, rgba(200,64,59,0.12), rgba(1,10,19,0) 60%)';
@@ -394,7 +420,7 @@ export default function DotaPage() {
     const text = (
       <div style={{ textAlign: isRad ? 'left' : 'right', flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 600, fontSize: '14px', color: hero ? C.goldBright : C.textDim, letterSpacing: '0.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {hero ? hero.name : isNext ? 'Picking...' : 'Empty'}
+          {hero ? hero.name : isTarget ? 'Targeted — pick a hero' : isNext ? 'Picking...' : 'Empty'}
         </div>
         <div style={{ fontSize: '10px', color: accent, marginTop: '4px', letterSpacing: '2px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {label}
@@ -409,19 +435,29 @@ export default function DotaPage() {
       <div
         key={`${side}-${idx}`}
         onClick={() => handleSlotClick(side, idx)}
-        onContextMenu={(e) => { e.preventDefault(); removeHero(side, idx); }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          removeHero(side, idx);
+          setTargetSlot((cur) => (cur && cur.side === side && cur.idx === idx ? null : cur));
+        }}
         style={{
           flex: 1, minHeight: 0,
-          border: isNext ? `1px solid ${C.gold}` : `1px solid ${C.border}`,
-          borderLeft: isRad ? `3px solid ${hero ? accent : isNext ? C.gold : deep}` : undefined,
-          borderRight: !isRad ? `3px solid ${hero ? accent : isNext ? C.gold : deep}` : undefined,
+          border: isTarget || isNext ? `1px solid ${C.gold}` : `1px solid ${C.border}`,
+          borderLeft: isRad ? `3px solid ${hero ? accent : isTarget || isNext ? C.gold : deep}` : undefined,
+          borderRight: !isRad ? `3px solid ${hero ? accent : isTarget || isNext ? C.gold : deep}` : undefined,
           background: `${gradient}, ${C.bgPanel}`,
           borderRadius: '3px', display: 'flex', alignItems: 'center',
           padding: '8px 14px', gap: '14px', cursor: 'pointer',
           transition: 'border-color 0.2s',
-          animation: isNext ? 'nextpulse 1.6s ease-in-out infinite' : 'none',
+          animation: isNext || isTarget ? 'nextpulse 1.6s ease-in-out infinite' : 'none',
         }}
-        title={hero ? `${hero.name} (click or right-click to remove)` : isNext ? 'Next pick — click a hero to place it here' : 'Empty slot'}
+        title={hero
+          ? `${hero.name} (click or right-click to remove)`
+          : isTarget
+            ? 'Targeted — the next hero you click goes here (click again to cancel)'
+            : isNext
+              ? 'Next pick — click a hero to place it here, or click any other empty slot to fill out of order'
+              : 'Empty slot — click to target it, then click a hero'}
       >
         {isRad ? <>{portrait}{text}</> : <>{text}{portrait}</>}
       </div>
@@ -438,6 +474,32 @@ export default function DotaPage() {
         centerLabel="WITH TEAM STRENGTH"
         dim={!teamsChosen}
       />
+
+      {(expDuration != null || expKills != null) && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '36px', padding: '7px 20px', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '11px', letterSpacing: '1.5px' }}>
+          {expDuration != null && (
+            <span style={{ color: C.textMid }}>
+              EXPECTED GAME LENGTH{' '}
+              <span style={{ color: C.goldBright, fontWeight: 700, letterSpacing: '0.5px' }}>
+                {`${Math.floor(Math.round(expDuration * 60) / 60)}:${String(Math.round(expDuration * 60) % 60).padStart(2, '0')}`}
+              </span>
+            </span>
+          )}
+          {expKills != null && (
+            <span style={{ color: C.textMid }}>
+              EXPECTED KILLS{' '}
+              <span style={{ color: C.goldBright, fontWeight: 700, letterSpacing: '0.5px' }}>{expKills.total.toFixed(1)}</span>
+              {expKills.radiant != null && expKills.dire != null && (
+                <span style={{ letterSpacing: '0.5px' }}>
+                  {' '}(<span style={{ color: D.radiantBright, fontWeight: 700 }}>{expKills.radiant.toFixed(1)}</span>
+                  {' – '}
+                  <span style={{ color: D.direBright, fontWeight: 700 }}>{expKills.dire.toFixed(1)}</span>)
+                </span>
+              )}
+            </span>
+          )}
+        </div>
+      )}
 
       <div style={{ display: 'flex', flex: 1, padding: '16px 32px 28px', gap: '28px', overflow: 'hidden', minHeight: 0 }}>
 
@@ -461,9 +523,11 @@ export default function DotaPage() {
             <div style={{ fontSize: '9px', letterSpacing: '1px', color: C.textDim, whiteSpace: 'nowrap' }}>
               {selectedHero
                 ? `${selectedHero.name.toUpperCase()} SELECTED — CLICK ANY SLOT (OR CLICK IT AGAIN TO CANCEL)`
-                : !nextPick
-                  ? 'DRAFT COMPLETE'
-                  : ''}
+                : targetSlot
+                  ? 'SLOT TARGETED — CLICK A HERO TO PLACE IT (CLICK THE SLOT AGAIN TO CANCEL)'
+                  : !nextPick
+                    ? 'DRAFT COMPLETE'
+                    : ''}
             </div>
             <div style={{ display: 'flex', gap: '16px' }}>
               {ATTR_FILTERS.map((attr) => (
@@ -509,7 +573,7 @@ export default function DotaPage() {
           </div>
         </div>
 
-        {/* Dire */}
+        
         <div style={{ width: '330px', display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0 }}>
           <h2 style={{ fontSize: '13px', color: D.direBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>DIRE</h2>
           <TeamSelect side="dire" value={direTeam} teams={teamList} onSelect={(t) => selectTeam('dire', t)} online={modelOnline} />
