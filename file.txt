@@ -84,3 +84,78 @@ DATA WORTH ADDING LATER
  3. account_id instead of player names (names change)
  4. Soloq hero-vs-hero counters (OpenDota /heroes/{id}/matchups)
  5. Elo/Glicko team ratings instead of rolling winrate
+
+
+
+
+redoing the league model stats:
+======================================================================
+DRAFT WIN-PROBABILITY - MODEL COMPARISON & FEATURE REPORT
+Train: years < 2026 (31088 games)   Test: 2026 (6184 games)
+Blue-side base winrate in train: 0.532
+======================================================================
+
+MODEL COMPARISON (full model: draft + team features)
+----------------------------------------------------------------------
+  LogReg (old)   AUC=0.592  acc=0.570  logloss=0.727
+  HistGBM        AUC=0.597  acc=0.572  logloss=0.715
+  LightGBM       AUC=0.600  acc=0.578  logloss=0.706
+  -> Best on 2026 holdout: LightGBM
+
+BACKTEST 2026: PURELY DRAFT vs DRAFT + TEAM
+(% of games where the favored side actually won)
+----------------------------------------------------------------------
+  model     features           acc     AUC   logloss
+  LogReg    draft only      50.9%   0.506     0.776
+  LogReg    draft+team      57.0%   0.592     0.727
+  LightGBM  draft only      51.3%   0.511     0.760
+  LightGBM  draft+team      57.8%   0.600     0.706
+  -> team information adds +6.5 accuracy points (LightGBM)
+
+TEAM WEIGHT SWEEP
+(w scales the team contribution in logit space AFTER
+ training: 0.0 = team ignored, 1.0 = the weight the model
+ learned from training data, 2.0 = team influence doubled.
+ Note: for tree models like LightGBM, multiplying the raw
+ feature does nothing - splits adapt - so this is the
+ correct way to 'reweight' team strength.)
+----------------------------------------------------------------------
+      w   LR acc   LR AUC  LGBM acc  LGBM AUC
+   0.00   50.6%    0.505    51.3%     0.511
+   0.10   51.3%    0.516    51.8%     0.521
+   0.20   51.9%    0.526    52.3%     0.532
+   0.30   52.8%    0.536    53.1%     0.542
+   0.40   53.7%    0.545    53.9%     0.552
+   0.50   54.4%    0.555    54.7%     0.562
+   0.60   55.2%    0.563    55.6%     0.571
+   0.70   55.5%    0.571    56.2%     0.579
+   0.80   56.1%    0.579    56.5%     0.587
+   0.90   56.6%    0.586    57.1%     0.594
+   1.00   57.0%    0.592    57.8%     0.600
+   1.25   57.9%    0.605    58.5%     0.614
+   1.50   58.7%    0.616    59.1%     0.624
+   2.00   59.6%    0.631    60.0%     0.638
+  -> best weight on 2026: w=2.00 (acc=60.0%)
+  Answer: if the best w is ~1.0, the model's learned team
+  weighting is already near-optimal. w<1.0 means it over-
+  relies on team strength for 2026; w>1.0 means it under-
+  uses it and team form matters even more than trained.
+
+FEATURE IMPORTANCE - sorted highest to lowest
+(perm = AUC lost when the feature is shuffled on the 2026
+ test set; NEGATIVE perm means the feature actively HURTS)
+----------------------------------------------------------------------
+  feature           perm_imp     +/-  lgbm_gain%   lr_coef
+  synergy_diff        0.0617  0.0046       46.1%     1.474
+  team_wr_diff        0.0608  0.0030       26.4%     0.456
+  comfort_diff        0.0262  0.0023        8.9%     0.228
+  champ_wr_diff       0.0103  0.0026       15.0%    -0.935
+  counter_score       0.0001  0.0001        0.5%     0.007
+  prio_diff           0.0001  0.0003        1.3%    -0.045
+  gd15_diff          -0.0001  0.0002        0.7%    -0.021
+  presence_diff      -0.0003  0.0004        1.1%     0.049
+
+KEEP (clearly useful):        synergy_diff, team_wr_diff, comfort_diff, champ_wr_diff, counter_score
+WEAK (noise, low impact):     prio_diff
+REMOVE (negative impact):     gd15_diff, presence_diff
+
