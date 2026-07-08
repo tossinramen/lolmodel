@@ -5,7 +5,7 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright
 
-# The main player index URL for the season
+
 PLAYER_LIST_URL = "https://gol.gg/players/list/season-S16/split-ALL/tournament-ALL/"
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__)) if "__file__" in locals() else os.getcwd()
@@ -25,13 +25,11 @@ async def get_all_players_and_ids(page, url):
         discovered_players = []
         seen_ids = set()
         
-        # Target hyperlinks that route to individual player profiles
         links = soup.find_all('a', href=lambda x: x and 'player-stats/' in x)
         for link in links:
             name = link.get_text(strip=True)
             href = link['href']
-            
-            # Split URL parts to grab the numeric ID following 'player-stats'
+          
             parts = href.split('/')
             if 'player-stats' in parts:
                 idx = parts.index('player-stats')
@@ -63,7 +61,7 @@ async def scrape_player_champions(page, player_id, player_name):
         for table in tables:
             headers = [th.get_text(strip=True).lower() for th in table.find_all('th')]
             if 'champion' in headers or 'champions' in headers:
-                rows = table.find_all('tr')[1:]  # Skip header row
+                rows = table.find_all('tr')[1:] 
                 
                 for row in rows:
                     tds = row.find_all('td')
@@ -82,7 +80,7 @@ async def scrape_player_champions(page, player_id, player_name):
                                 "Win Rate": win_rate,
                                 "KDA": kda_val
                             })
-                break  # Break out once the accurate champion stats matrix table is captured
+                break 
                 
         return champion_rows
         
@@ -100,7 +98,7 @@ async def main():
         )
         page = await context.new_page()
 
-        # Step 1: Dynamically pull every player and ID from the master index page
+  
         players_list = await get_all_players_and_ids(page, PLAYER_LIST_URL)
         
         if not players_list:
@@ -108,7 +106,7 @@ async def main():
             await browser.close()
             return
 
-        # Step 2: Query profiles systematically using the discovered dataset
+       
         for player in players_list:
             data = await scrape_player_champions(page, player["id"], player["name"])
             if data:
@@ -117,7 +115,7 @@ async def main():
             else:
                 print(f" -> No data parsed.")
             
-            # Randomized safety delay window to respect server resources
+           
             await asyncio.sleep(random.uniform(4.0, 6.5))
             
         await browser.close()

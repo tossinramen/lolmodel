@@ -1,25 +1,3 @@
-"""
-Draft win-probability model for League of Legends pro play.
-Run from the LOLMODEL root:  python model/train_model.py
-
-Trains and compares on a 2026 holdout:
-  LogReg / HistGBM / LightGBM  (full: draft + team features)
-  plus DRAFT-ONLY variants (no team info) for the backtest, and a
-  TEAM WEIGHT SWEEP that scales the team contribution from 0x to 2x.
-
-Produces model/artifacts/:
-  champ_stats.json, synergy.json, counters.json, counters_full.json,
-  player_stats.json, teams.json (2026 only), rosters.json, roles.json,
-  year_stats.json, lr_model.json, gbm.joblib, lgbm.joblib,
-  lgbm_draft.joblib, feature_report.txt
-
-DESIGN RULES
-- Only draft-time information is used. Nothing from inside the predicted
-  game (gold/kills/etc.) - that would be leakage.
-- Champion winrates / synergies / team strength come from TRAIN years only;
-  the most recent year is a genuine time-based test set.
-"""
-
 import glob
 import json
 import os
@@ -51,11 +29,11 @@ SMOOTH_GAMES = 25
 MIN_PAIR_GAMES = 8
 ROLES = ["top", "jng", "mid", "bot", "sup"]
 
-# feature layout: first 6 are PURELY DRAFT, last 2 need team knowledge
+
 FEATURES = [
     "champ_wr_diff", "presence_diff", "synergy_diff", "counter_score",
-    "prio_diff", "gd15_diff",          # <- draft-only block (indices 0-5)
-    "team_wr_diff", "comfort_diff",    # <- team block       (indices 6-7)
+    "prio_diff", "gd15_diff",          
+    "team_wr_diff", "comfort_diff",    
 ]
 N_DRAFT = 6
 
@@ -81,7 +59,7 @@ def pct(x):
 def smooth(wins, games, prior=0.5, k=SMOOTH_GAMES):
     return (wins + prior * k) / (games + k)
 
-# ---------------------------------------------------------------- loading
+
 
 def load_matches():
     files = sorted(glob.glob(os.path.join(DATA_DIR, "lol_data_*.csv")))
@@ -152,6 +130,31 @@ def build_team_wr(games):
     final = {t: smooth(w[t], n[t], k=10) for t in n}
     return per_game, final
 
+def build_comfort_seq(games, k=15):
+    w, n = defaultdict(float), defaultdict(int)
+
+    def key(slot):
+        return f"{slot['player'].strip().lower()}|{slot['champ']}"
+
+    per_game = []
+    for g in games:
+        pair = []
+        for side in ("blue", "red"):
+            vals = [smooth(w[key(g[side][r])], n[key(g[side][r])], k=k)
+                    for r in g[side]]
+            pair.append(float(np.mean(vals)))
+        per_game.append(tuple(pair))
+        # update AFTER featurizing this game, never before
+        for side, win in (("blue", g["blue_win"]), ("red", 1 - g["blue_win"])):
+            for r in g[side]:
+                kk = key(g[side][r])
+                w[kk] += win
+                n[kk] += 1
+
+    final_smoothed = {kk: smooth(w[kk], n[kk], k=k) for kk in n}
+    final_raw = {kk: [round(w[kk] / n[kk], 4), int(n[kk])] for kk in n}
+    return per_game, final_smoothed, final_raw
+
 def build_rosters(games, year=TEST_YEAR):
     rosters = {}
     for g in games:
@@ -218,9 +221,9 @@ def load_player_stats():
             raw[f"{p}|{c}"] = [round(wr, 4), int(g)]
     return comfort, raw
 
-# ---------------------------------------------------------------- features
 
-def featurize(g, T, team_wr_pair=None):
+
+def featurize(g, T, team_wr_pair=None, comfort_pair=None):
     def side_vals(side):
         champs = {r: g[side][r]["champ"] for r in g[side]}
         wr = np.mean([T["champ_wr"].get(c, 0.5) for c in champs.values()])
@@ -228,7 +231,8 @@ def featurize(g, T, team_wr_pair=None):
         pairs = [T["synergy"].get(f"{a}|{b}", 0.5)
                  for a, b in combinations(sorted(champs.values()), 2)]
         syn = np.mean(pairs)
-        ys = T["year_stats"].get(g["year"], {})
+        
+        ys = T["year_stats"].get(g["year"] - 1, {})
         prio = np.nanmean([ys.get(c, {}).get("prio", np.nan) for c in champs.values()])
         gd15 = np.nanmean([ys.get(c, {}).get("gd15", np.nan) for c in champs.values()])
         comf = np.mean([T["comfort"].get(
@@ -238,6 +242,8 @@ def featurize(g, T, team_wr_pair=None):
 
     bwr, bpres, bsyn, bprio, bgd, bcomf = side_vals("blue")
     rwr, rpres, rsyn, rprio, rgd, rcomf = side_vals("red")
+    if comfort_pair is not None:            
+        bcomf, rcomf = comfort_pair
 
     cs = []
     for r in ROLES:
@@ -273,7 +279,8 @@ def main():
     games = load_matches()
     counters, counters_full = load_counters()
     year_stats = load_champ_year_stats()
-    comfort, player_raw = load_player_stats()
+   
+    comfort_seq, comfort_final, player_raw = None, None, None
 
     train = [g for g in games if g["year"] < TEST_YEAR]
     test = [g for g in games if g["year"] >= TEST_YEAR]
@@ -281,22 +288,24 @@ def main():
 
     champ_wr, presence, synergy, roles, champ_cnt = build_champ_tables(train)
     team_wr_seq, team_wr_final = build_team_wr(games)
+    comfort_seq, comfort_final, player_raw = build_comfort_seq(games)
     rosters = build_rosters(games)
 
     T = {"champ_wr": champ_wr, "presence": presence, "synergy": synergy,
-         "counters": counters, "year_stats": year_stats, "comfort": comfort,
+         "counters": counters, "year_stats": year_stats,
+         "comfort": comfort_final,   
          "teams": team_wr_final}
 
     X, y, Xt, yt = [], [], [], []
-    for g, tw in zip(games, team_wr_seq):
-        row = featurize(g, T, team_wr_pair=tw)
+    for g, tw, cf in zip(games, team_wr_seq, comfort_seq):
+        row = featurize(g, T, team_wr_pair=tw, comfort_pair=cf)
         if g["year"] < TEST_YEAR:
             X.append(row); y.append(g["blue_win"])
         else:
             Xt.append(row); yt.append(g["blue_win"])
     X, y, Xt, yt = map(np.asarray, (X, y, Xt, yt))
 
-    # ---------------- models (full = draft + team features)
+   
     scaler = StandardScaler().fit(X)
     Xs, Xts = scaler.transform(X), scaler.transform(Xt)
     lr = LogisticRegression(C=1.0, max_iter=2000).fit(Xs, y)
@@ -344,7 +353,7 @@ def main():
         lines.append(f"  -> Best on {TEST_YEAR} holdout: {best_name}")
     lines.append("")
 
-    # ---------------- BACKTEST: purely-draft vs draft+team on 2026
+  
     if len(yt) > 0:
         lines.append(f"BACKTEST {TEST_YEAR}: PURELY DRAFT vs DRAFT + TEAM")
         lines.append("(% of games where the favored side actually won)")
@@ -371,7 +380,7 @@ def main():
                          f"points (LightGBM)")
         lines.append("")
 
-        # ---------------- TEAM WEIGHT SWEEP
+        
         lines.append("TEAM WEIGHT SWEEP")
         lines.append("(w scales the team contribution in logit space AFTER")
         lines.append(" training: 0.0 = team ignored, 1.0 = the weight the model")
@@ -419,7 +428,7 @@ def main():
         lines.append("  uses it and team form matters even more than trained.")
         lines.append("")
 
-    # ---------------- feature importance
+   
     imp_model = lgbm if lgbm is not None else gbm
     if len(yt) > 50:
         perm = permutation_importance(imp_model, Xt, yt, n_repeats=30,
@@ -467,7 +476,7 @@ def main():
     with open(os.path.join(OUT_DIR, "feature_report.txt"), "w") as f:
         f.write(report_txt)
 
-    # ---------------- export artifacts
+   
     teams_2026 = {t: team_wr_final.get(t, 0.5) for t in rosters}
     json.dump({"champ_wr": champ_wr, "presence": presence,
                "counts": champ_cnt},
@@ -481,7 +490,9 @@ def main():
     json.dump(teams_2026, open(os.path.join(OUT_DIR, "teams.json"), "w"))
     json.dump(rosters, open(os.path.join(OUT_DIR, "rosters.json"), "w"))
     json.dump(roles, open(os.path.join(OUT_DIR, "roles.json"), "w"))
-    latest = max(year_stats) if year_stats else None
+  
+    latest = (TEST_YEAR - 1 if (TEST_YEAR - 1) in year_stats
+              else (max(year_stats) if year_stats else None))
     json.dump({"year": latest, "stats": {
         c: {k: (None if pd.isna(v) else v) for k, v in d.items()}
         for c, d in year_stats.get(latest, {}).items()}},
