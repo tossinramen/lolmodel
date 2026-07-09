@@ -608,7 +608,7 @@ const filteredChampions = useMemo(() => {
 
       <div style={{ display: 'flex', flex: 1, padding: '16px 32px 28px', gap: '28px', overflow: 'hidden', minHeight: 0 }}>
 
-        {/* Blue */}
+        
         <div style={{ width: '330px', display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0 }}>
           <h2 style={{ fontSize: '13px', color: C.blueBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>BLUE SIDE</h2>
           <TeamSelect side="blue" value={blueTeam} teams={teamList} onSelect={(t) => selectTeam('blue', t)} online={modelOnline} />
@@ -624,14 +624,12 @@ const filteredChampions = useMemo(() => {
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{ backgroundColor: C.bgSlot, border: `1px solid ${C.border}`, borderRadius: '2px', color: C.goldBright, fontSize: '14px', outline: 'none', padding: '8px 14px', width: '200px' }}
             />
-            <div style={{ fontSize: '9px', letterSpacing: '1px', color: C.textDim, whiteSpace: 'nowrap' }}>
+            <div style={{ fontSize: '9px', letterSpacing: '1px', color: C.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1, textAlign: 'center' }}>
               {selectedChamp
                 ? `${selectedChamp.name.toUpperCase()} SELECTED — CLICK ANY SLOT (OR CLICK IT AGAIN TO CANCEL)`
-                : targetSlot
-                  ? 'SLOT TARGETED — CLICK A CHAMPION TO PLACE IT (CLICK THE SLOT AGAIN TO CANCEL)'
-                  : !nextPick
-                    ? 'DRAFT COMPLETE'
-                    : ''}
+                : !nextPick
+                  ? 'DRAFT COMPLETE'
+                  : ''}
             </div>
             <div style={{ display: 'flex', gap: '16px' }}>
               {['All', 'TOP', 'JNG', 'MID', 'ADC', 'SUP'].map((role) => (
@@ -675,7 +673,7 @@ const filteredChampions = useMemo(() => {
           </div>
         </div>
 
-        {/* Red */}
+        
         <div style={{ width: '330px', display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0 }}>
           <h2 style={{ fontSize: '13px', color: C.redBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>RED SIDE</h2>
           <TeamSelect side="red" value={redTeam} teams={teamList} onSelect={(t) => selectTeam('red', t)} online={modelOnline} />

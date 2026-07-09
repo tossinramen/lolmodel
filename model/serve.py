@@ -1,15 +1,3 @@
-"""
-Prediction API for TahModel.
-Run from LOLMODEL root:  uvicorn model.serve:app --reload --port 8000
-(after running train_model.py to create model/artifacts/)
-
-POST /predict   -> {"draftOnly": p, "withTeam": p}   (LightGBM, LR fallback)
-POST /slotstats -> per-slot player stats + lane matchup stats for the UI
-GET  /teams     -> 2026 teams
-GET  /roster?team=T1 -> [top, jng, mid, bot, sup] player names
-GET  /roles     -> champion -> primary pro role (normalized names)
-"""
-
 import json
 import os
 import re
@@ -30,14 +18,16 @@ def load(name):
 champ_stats = load("champ_stats.json")
 synergy = load("synergy.json")
 counters = load("counters.json")
-counters_full = load("counters_full.json")   # "a|b" -> [wr, gd15, matches]
-player_stats = load("player_stats.json")     # "player|champ" -> [wr, games]
-teams = load("teams.json")
+counters_full = load("counters_full.json")  
+player_stats = load("player_stats.json")    
+teams = load("teams.json")                
 rosters = load("rosters.json")
 roles_map = load("roles.json")
 year_stats = load("year_stats.json")["stats"]
 lr = load("lr_model.json")
-N_DRAFT = lr.get("n_draft", 6)
+N_DRAFT = lr.get("n_draft", 4)
+ELO_BASE = lr.get("elo_base", 1500.0)
+ELO_SPREAD = lr.get("elo_spread", 400.0)
 
 lgbm = lgbm_draft = None
 if os.path.exists(os.path.join(ART, "lgbm.joblib")):
@@ -90,13 +80,10 @@ def assign_roles(champs):
 
 def side_features(champs, team):
     wr = np.mean([champ_stats["champ_wr"].get(c, 0.5) for c in champs]) if champs else 0.5
-    pres = np.mean([champ_stats["presence"].get(c, 0.0) for c in champs]) if champs else 0.0
     pairs = [synergy.get(f"{a}|{b}", 0.5)
              for a, b in combinations(sorted(champs), 2)] or [0.5]
     syn = float(np.mean(pairs))
     prio = np.nanmean([year_stats.get(c, {}).get("prio") or np.nan
-                       for c in champs]) if champs else np.nan
-    gd15 = np.nanmean([year_stats.get(c, {}).get("gd15") or np.nan
                        for c in champs]) if champs else np.nan
     comf = 0.5
     if team in rosters and champs:
@@ -108,7 +95,7 @@ def side_features(champs, team):
                 vals.append(comfort.get(key, 0.5))
         if vals:
             comf = float(np.mean(vals))
-    return wr, pres, syn, np.nan_to_num(prio), np.nan_to_num(gd15), comf
+    return wr, syn, np.nan_to_num(prio), comf
 
 def lr_prob(xs, draft_only=False):
     coef = np.array(lr["coef"])
@@ -136,8 +123,8 @@ def predict(d: DraftIn):
     if not blue and not red and not d.blueTeam and not d.redTeam:
         return {"draftOnly": 0.5, "withTeam": 0.5, "note": "empty draft"}
 
-    bwr, bpres, bsyn, bprio, bgd, bcomf = side_features(blue, d.blueTeam)
-    rwr, rpres, rsyn, rprio, rgd, rcomf = side_features(red, d.redTeam)
+    bwr, bsyn, bprio, bcomf = side_features(blue, d.blueTeam)
+    rwr, rsyn, rprio, rcomf = side_features(red, d.redTeam)
 
     broles, rroles = assign_roles(blue), assign_roles(red)
     cs = []
@@ -150,15 +137,14 @@ def predict(d: DraftIn):
                 cs.append(0.5 - counters[f"{b}|{a}"])
     counter_score = float(np.mean(cs)) if cs else 0.0
 
-    team_diff = (teams.get(d.blueTeam or "", 0.5)
-                 - teams.get(d.redTeam or "", 0.5))
+    elo_diff = (teams.get(d.blueTeam or "", ELO_BASE)
+                - teams.get(d.redTeam or "", ELO_BASE)) / ELO_SPREAD
 
-    x = np.array([bwr - rwr, bpres - rpres, bsyn - rsyn, counter_score,
-                  bprio - rprio, (bgd - rgd) / 100.0, team_diff,
-                  bcomf - rcomf])
+    x = np.array([bwr - rwr, bsyn - rsyn, counter_score,
+                  bprio - rprio, elo_diff, bcomf - rcomf])
     xs = (x - np.array(lr["scaler_mean"])) / np.array(lr["scaler_scale"])
 
-    # shrink toward 50% while the draft is incomplete
+
     completeness = (len(blue) + len(red)) / 10.0
     shrink = 0.35 + 0.65 * completeness
     def sq(p):
@@ -177,8 +163,6 @@ def predict(d: DraftIn):
 
 @app.post("/slotstats")
 def slotstats(d: SlotsIn):
-    """Per-slot info: the roster player's stats on the picked champion, and
-    the lane matchup vs the opposing champion in the same slot index."""
     def side(champs, opp_champs, team):
         ros = rosters.get(team or "", ["", "", "", "", ""])
         out = []
