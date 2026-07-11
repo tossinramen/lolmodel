@@ -1,0 +1,63 @@
+14969 unique match_ids (3225 involve tier-1 teams)
+  checkpoint: 392 matches already fetched
+  fetching 14577 matches with 8 workers (~6 min) - tier-1 first
+  250/14577 fetched
+  500/14577 fetched
+  750/14577 fetched
+  1000/14577 fetched
+  1250/14577 fetched
+  1500/14577 fetched
+  1750/14577 fetched
+  2000/14577 fetched
+  2250/14577 fetched
+  2500/14577 fetched
+  2750/14577 fetched
+  3000/14577 fetched
+  3250/14577 fetched
+  3500/14577 fetched
+  3750/14577 fetched
+  4000/14577 fetched
+  4250/14577 fetched
+  4500/14577 fetched
+  4750/14577 fetched
+  5000/14577 fetched
+  5250/14577 fetched
+  5500/14577 fetched
+  5750/14577 fetched
+  6000/14577 fetched
+  6250/14577 fetched
+  6500/14577 fetched
+  6750/14577 fetched
+  7000/14577 fetched
+  7250/14577 fetched
+  7500/14577 fetched
+  7750/14577 fetched
+  8000/14577 fetched
+  8250/14577 fetched
+  8500/14577 fetched
+  8750/14577 fetched
+  9000/14577 fetched
+  9250/14577 fetched
+  9500/14577 fetched
+  9750/14577 fetched
+  10000/14577 fetched
+  10250/14577 fetched
+  10500/14577 fetched
+  10750/14577 fetched
+  11000/14577 fetched
+  11250/14577 fetched
+  11500/14577 fetched
+  11750/14577 fetched
+  12000/14577 fetched
+  12250/14577 fetched
+  12500/14577 fetched
+  12750/14577 fetched
+  13000/14577 fetched
+  13250/14577 fetched
+  13500/14577 fetched
+  13750/14577 fetched
+  14000/14577 fetched
+  14250/14577 fetched
+  14500/14577 fetched
+wrote match_meta.csv (14967) and players_meta.csv (149670) | 2 matches unavailable
+soloq_matchups.json already present - skipping (delete it to refetch)

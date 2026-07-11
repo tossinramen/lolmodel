@@ -1,54 +1,137 @@
 ======================================================================
-DOTA 2 DRAFT WIN-PROBABILITY - MODEL COMPARISON
+DOTA 2 DRAFT WIN-PROBABILITY - MODEL v2
 Train: 12704 games   Test (newest): 2241 games
+Recency half-life: 180d | tier-1 weight: x3.0 | tier-1 test games: 436
 Radiant base winrate in train: 0.525
 ======================================================================
 
 MODEL COMPARISON (full model: draft + team features)
 ----------------------------------------------------------------------
-  LogReg         AUC=0.533  acc=0.518  logloss=0.953
-  HistGBM        AUC=0.540  acc=0.524  logloss=0.894
-  LightGBM       AUC=0.538  acc=0.526  logloss=0.912
-  -> Best on holdout: HistGBM
+  LogReg         AUC=0.581  acc=0.560  logloss=0.778
+  HistGBM        AUC=0.579  acc=0.561  logloss=0.768
+  LightGBM       AUC=0.582  acc=0.563  logloss=0.765
+  -> Best on holdout: LightGBM
+
+TIER-1 SUBSET (the games you actually care about)
+----------------------------------------------------------------------
+  LogReg         AUC=0.606  acc=0.571  logloss=0.782
+  HistGBM        AUC=0.604  acc=0.571  logloss=0.775
+  LightGBM       AUC=0.601  acc=0.573  logloss=0.774
 
 BACKTEST: PURELY DRAFT vs DRAFT + TEAM
 ----------------------------------------------------------------------
   model     features           acc     AUC   logloss
-  LogReg    draft only      50.8%   0.521     0.966
-  LogReg    draft+team      51.8%   0.533     0.953
-  LightGBM  draft only      51.6%   0.527     0.912
-  LightGBM  draft+team      52.6%   0.538     0.912
-  -> team information adds +0.9 accuracy points (LightGBM)
-
-TEAM WEIGHT SWEEP (0 = ignore team, 1 = as trained)
-----------------------------------------------------------------------
-      w   LR acc   LR AUC  LGBM acc  LGBM AUC
-   0.00   50.9%    0.521    51.6%     0.527
-   0.25   51.2%    0.524    51.6%     0.530
-   0.50   51.6%    0.527    52.0%     0.533
-   0.75   51.6%    0.530    52.4%     0.535
-   1.00   51.8%    0.533    52.6%     0.538
-   1.25   51.7%    0.535    52.9%     0.540
-   1.50   52.0%    0.538    53.0%     0.542
-   2.00   52.4%    0.543    53.3%     0.546
-  -> best weight on holdout: w=2.00 (acc=53.3%)
+  LogReg    draft only      55.0%   0.555     0.800
+  LogReg    draft+team      56.0%   0.581     0.778
+  LightGBM  draft only      54.8%   0.557     0.787
+  LightGBM  draft+team      56.3%   0.582     0.765
+  -> team information adds +1.6 accuracy points (LightGBM)
 
 FEATURE IMPORTANCE (perm on holdout; negative = hurts)
 ----------------------------------------------------------------------
-  feature           perm_imp     +/-  lgbm_gain%   lr_coef
-  counter_score       0.0525  0.0097       36.7%     2.198
-  synergy_diff        0.0301  0.0095       32.8%     1.789
-  team_wr_diff        0.0106  0.0014        2.2%     0.233
-  comfort_diff        0.0018  0.0006        1.3%     0.014
-  pub_wr_diff         0.0004  0.0005        0.9%     0.061
-  presence_diff      -0.0010  0.0007        1.4%     0.062
-  hs_wr_diff         -0.0018  0.0007        1.1%    -0.116
-  hero_wr_diff       -0.0228  0.0070       23.7%    -2.317
+  feature                 perm_imp     +/-  lgbm_gain%   lr_coef
+  pelo_diff                 0.0162  0.0031        6.0%     0.289
+  counter_score             0.0157  0.0081       52.1%     0.840
+  synergy_diff              0.0083  0.0074       32.8%     0.742
+  elo_diff                  0.0043  0.0009        1.6%     0.024
+  h2h_diff                  0.0031  0.0007        1.6%     0.070
+  team_wr_diff              0.0022  0.0006        1.3%     0.066
+  pub_wr_diff               0.0021  0.0006        1.3%     0.094
+  form_diff                 0.0009  0.0004        0.9%    -0.019
+  comfort_diff             -0.0002  0.0003        1.1%    -0.083
+  presence_diff            -0.0009  0.0009        1.3%     0.064
 
-DATA WORTH ADDING LATER
+TOP-15 CURRENT ELO (end of dataset)
 ----------------------------------------------------------------------
- 1. start_time + patch per match (OpenDota has both)
- 2. Captains Mode bans (OpenDota picks_bans field)
- 3. account_id instead of player names (names change)
- 4. Soloq hero-vs-hero counters (OpenDota /heroes/{id}/matchups)
- 5. Elo/Glicko team ratings instead of rolling winrate
+   1890.8  TEAM VISION
+   1834.7  LGD Gaming [T1]
+   1819.0  Team Yandex [T1]
+   1816.7  Nigma Galaxy [T1]
+   1815.4  BoomBoys
+   1807.6  SouthAmericaRejects
+   1801.4  Aurora Gaming [T1]
+   1789.4  Team Falcons [T1]
+   1779.9  Team Spirit [T1]
+   1764.9  Fortnite
+   1728.6  PlayTime [T1]
+   1727.2  GamerLegion [T1]
+   1717.2  Two Move
+   1705.6  软柿子人身意外饱险
+   1703.3  Perú Rejects
+
+BEST TEAMS (last 120 days; ranked by performance rating = opp strength + winrate)
+----------------------------------------------------------------------
+  team                         games     wr  oppElo  beatElo   perf    elo
+  Fortnite                        23  95.7%    1512     1512   1873   1765
+  LGD Gaming                      42  71.4%    1718     1701   1862   1835 [T1]
+  TEAM VISION                    123  67.5%    1691     1684   1814   1891
+  Team Yandex                     72  63.9%    1711     1702   1804   1819 [T1]
+  Team South Africa                8 100.0%    1514     1514   1794   1614
+  BoomBoys                       116  64.7%    1683     1670   1784   1815
+  Team Falcons                    86  61.6%    1703     1685   1782   1789 [T1]
+  Panda5                           8 100.0%    1502     1502   1781   1610
+  Aurora Gaming                  114  60.5%    1709     1686   1781   1801 [T1]
+  Two Move                        27  77.8%    1595     1585   1778   1717
+  stariy_bog Team                 16  81.2%    1574     1559   1765   1651
+  Greyhound Team                  21  85.7%    1516     1506   1756   1628
+  Team Spirit                    104  58.7%    1690     1668   1749   1780 [T1]
+  SouthAmericaRejects             70  64.3%    1651     1642   1748   1808
+  УЗНИКИ ДЖОКЕРГЕ                 19  84.2%    1519     1504   1742   1584
+  Dexterity                        9  88.9%    1525     1526   1734   1580
+  В-Восхитительный                13  76.9%    1581     1581   1733   1621
+  Team Liquid                     98  55.1%    1698     1675   1732   1672 [T1]
+  软柿子人身意外饱险                       35  80.0%    1519     1512   1728   1706
+  Nigma Galaxy                   122  63.1%    1633     1602   1724   1817 [T1]
+
+BEST PLAYERS (last 120 days; min 12 games)
+----------------------------------------------------------------------
+  player              team                     games     wr  beatElo   perf   pElo
+  ааа                 Fortnite                    25  96.0%     1512   1887   1778
+  perfect days        Fortnite                    25  96.0%     1512   1887   1750
+  Mute All Chat √     Fortnite                    25  96.0%     1512   1887   1786
+  Габор реальный че   Fortnite                    24  95.8%     1512   1880   1779
+  >.<                 Fortnite                    23  95.7%     1513   1874   1754
+  Noticed             TEAM VISION                 90  70.0%     1688   1836   1691
+  Satanic             TEAM VISION                123  67.5%     1684   1814   1856
+  No[o]ne-            TEAM VISION                123  67.5%     1684   1814   1856
+  Dukalis             TEAM VISION                123  67.5%     1684   1814   1856
+  9Class              TEAM VISION                123  67.5%     1684   1814   1856
+  Malr1ne             Team Falcons                78  65.4%     1684   1805   1804
+  医者watson`           Team Yandex                 72  63.9%     1702   1804   1749
+  Saksa               Team Yandex                 72  63.9%     1702   1804   1749
+  Maladych            Team Yandex                 72  63.9%     1702   1804   1749
+  CHIRA_JUNIOR        Team Yandex                 72  63.9%     1702   1804   1749
+  Nightfall           Aurora Gaming              105  61.9%     1686   1792   1757
+  Collapse            Team Spirit                 81  64.2%     1667   1790   1737
+  skiter              Team Falcons                86  61.6%     1685   1782   1735
+  Sneyking            Team Falcons                86  61.6%     1685   1782   1735
+  Cr1t-               Team Falcons                86  61.6%     1685   1782   1735
+  kaori               Aurora Gaming              114  60.5%     1686   1781   1804
+  Ws`                 Aurora Gaming              114  60.5%     1686   1781   1832
+  Mira                Aurora Gaming              114  60.5%     1686   1781   1771
+  Mikoto              Aurora Gaming              114  60.5%     1686   1781   1600
+  _ABH_AS             Greyhound Team              19  89.5%     1505   1778   1680
+
+BEST HEROES RIGHT NOW (last 120 days; min 20 pro picks)
+----------------------------------------------------------------------
+  hero                   picks     wr  presence   pubWr
+  Lone Druid               341  63.9%      2.1%   48.6%
+  Enigma                   136  61.8%      0.9%   49.7%
+  Bane                     452  59.5%      2.8%   49.9%
+  Batrider                 739  57.6%      4.7%   42.4%
+  Treant Protector         706  57.1%      4.4%   50.3%
+  Chen                     178  57.3%      1.1%   45.5%
+  Io                       280  57.1%      1.8%   49.4%
+  Keeper of the Light      592  56.8%      3.7%   49.8%
+  Bounty Hunter            131  56.5%      0.8%   51.1%
+  Anti-Mage                211  55.5%      1.3%   49.9%
+  Lycan                    164  55.5%      1.0%   48.9%
+  Naga Siren               121  55.4%      0.8%   49.5%
+  Nyx Assassin             475  54.9%      3.0%   52.1%
+  Juggernaut               313  54.6%      2.0%   51.9%
+  Largo                    580  54.5%      3.7%   47.4%
+  Doom                    1034  54.4%      6.5%   46.4%
+  Kunkka                   486  54.3%      3.1%   49.4%
+  Earth Spirit             335  54.3%      2.1%   50.8%
+  Phoenix                 1573  54.0%      9.9%   50.6%
+  Huskar                   346  54.0%      2.2%   45.1%
