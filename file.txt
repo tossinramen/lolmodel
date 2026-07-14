@@ -1,6 +1,6 @@
 uvicorn model.serve:app --reload --port 8000 
 
-uvicorn dota_model.serve_dota:app --port 8001
+python -m uvicorn servedota:app --app-dir model --port 8001
 
 
 ======================================================================

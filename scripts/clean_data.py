@@ -7,7 +7,7 @@ BASE_DIR = os.path.dirname(SCRIPT_DIR)
 UNPROCESSED_DIR = os.path.join(BASE_DIR, "unprocessed_data")
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
-YEARS = ["2023", "2024", "2025", "2026"]
+YEARS = ["2026"]
 
 COLUMNS_TO_KEEP = [
     "gameid", "league", "year", "split", "patch", "participantid", "side", "position", 
