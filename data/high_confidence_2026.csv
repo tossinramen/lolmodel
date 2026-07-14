@@ -1,0 +1,800 @@
+﻿date,league,split,blue_team,red_team,favorite,withteam_fav_prob,draftonly_fav_prob,favorite_won,blue_win
+2026-05-24,LCK,Rounds 1-2,Gen.G,DN SOOPers,Gen.G,0.9742,0.623,1,1
+2026-05-03,LAS,Champ 1,Hanwha Life Esports Academy,HANJIN BRION Academy,Hanwha Life Esports Academy,0.9602,0.5704,1,1
+2026-04-29,LPL,Split 2,Bilibili Gaming,Team WE,Bilibili Gaming,0.9569,0.645,1,1
+2026-05-24,LCK,Rounds 1-2,Gen.G,DN SOOPers,Gen.G,0.9501,0.5152,1,1
+2026-05-06,EBL,Spring,Partizan Sangal,TQ DURPA KASHLQ,Partizan Sangal,0.95,0.6405,1,1
+2026-05-05,EWC,,Hanwha Life Esports,DN SOOPers,Hanwha Life Esports,0.9486,0.5922,1,1
+2026-05-08,LCK,Rounds 1-2,T1,DN SOOPers,T1,0.9457,0.59,1,1
+2026-06-13,LPL,Split 2,Bilibili Gaming,Team WE,Bilibili Gaming,0.9444,0.6225,0,0
+2026-05-06,LCK,Rounds 1-2,Hanwha Life Esports,DN SOOPers,Hanwha Life Esports,0.9438,0.629,1,1
+2026-04-24,LCK,Rounds 1-2,Hanwha Life Esports,Kiwoom DRX,Hanwha Life Esports,0.9415,0.6001,1,1
+2026-05-08,LCK,Rounds 1-2,T1,DN SOOPers,T1,0.9402,0.5612,1,1
+2026-05-31,LCS,Spring,Team Liquid,Shopify Rebellion,Team Liquid,0.9381,0.6299,1,1
+2026-05-29,LCK,Rounds 1-2,Gen.G,HANJIN BRION,Gen.G,0.9379,0.5863,1,1
+2026-05-30,LPL,Split 2,Bilibili Gaming,Team WE,Bilibili Gaming,0.9378,0.5048,0,0
+2026-05-07,PRM,Spring,Berlin International Gaming,Kaufland Hangry Knights,Berlin International Gaming,0.937,0.6282,1,1
+2026-04-05,LCK,Rounds 1-2,Gen.G,BNK FEARX,Gen.G,0.936,0.6525,1,1
+2026-04-30,HM,Spring,Nightbirds,BRUTE,Nightbirds,0.9348,0.593,1,1
+2026-01-18,LCK,Cup,T1,Kiwoom DRX,T1,0.9347,0.5693,0,0
+2026-02-06,TCL,Kickoff,Misa Esports,BoostGate Esports,Misa Esports,0.9342,0.6134,1,1
+2026-04-30,LCK,Rounds 1-2,Gen.G,Kiwoom DRX,Gen.G,0.9336,0.6139,1,1
+2026-05-17,LCP,Split 2,DetonatioN FocusMe,Team Secret Whales,Team Secret Whales,0.9335,0.5761,1,0
+2026-06-08,EM,Spring,Partizan Sangal,Ruddy Corporation,Partizan Sangal,0.9334,0.6629,1,1
+2026-05-30,LPL,Split 2,Bilibili Gaming,Team WE,Bilibili Gaming,0.9329,0.5507,0,0
+2026-02-18,HLL,Winter,WLGaming Esports,ALMO Players,WLGaming Esports,0.9327,0.634,1,1
+2026-01-30,LCP,Split 1,Team Secret Whales,DetonatioN FocusMe,Team Secret Whales,0.932,0.5842,1,1
+2026-05-14,EBL,Spring,Partizan Sangal,Lenovo Legion Honvéd,Partizan Sangal,0.9317,0.5948,1,1
+2026-05-07,TCL,Spring,Misa Esports,Dark Passage,Misa Esports,0.9315,0.5566,1,1
+2026-05-13,LPL,Split 2,Anyone's Legend,Team WE,Anyone's Legend,0.9312,0.6346,1,1
+2026-02-06,TCL,Kickoff,Misa Esports,BoostGate Esports,Misa Esports,0.9305,0.6143,1,1
+2026-05-31,LCK,Rounds 1-2,Hanwha Life Esports,HANJIN BRION,Hanwha Life Esports,0.9301,0.5506,1,1
+2026-05-06,EBL,Spring,TQ DURPA KASHLQ,Partizan Sangal,Partizan Sangal,0.9298,0.5718,1,0
+2026-05-13,LCK,Rounds 1-2,Dplus Kia,DN SOOPers,Dplus Kia,0.9293,0.5731,1,1
+2026-05-17,LAS,Champ 1,T1 Esports Academy Rookies,Gen.G Scholars,T1 Esports Academy Rookies,0.9282,0.5854,1,1
+2026-04-04,LEC,Spring,G2 Esports,Team Heretics,G2 Esports,0.9281,0.6566,1,1
+2026-04-30,HM,Spring,Nightbirds,BRUTE,Nightbirds,0.9274,0.5201,1,1
+2026-05-06,LCK,Rounds 1-2,DN SOOPers,Hanwha Life Esports,Hanwha Life Esports,0.926,0.5665,1,0
+2026-05-07,TCL,Spring,Misa Esports,Dark Passage,Misa Esports,0.9258,0.5962,1,1
+2026-07-08,HLL,Summer,WLGaming Esports,Zerolag Esports,WLGaming Esports,0.9255,0.6217,1,1
+2026-04-08,PRM,Spring,Berlin International Gaming,ROSSMANN Centaurs,Berlin International Gaming,0.9253,0.5713,1,1
+2026-04-23,PRM,Spring,ROSSMANN Centaurs,Berlin International Gaming,Berlin International Gaming,0.9252,0.5483,1,0
+2026-05-26,LCKC,Rounds 1-2,KT Rolster Challengers,Gen.G Global Academy,KT Rolster Challengers,0.9247,0.5596,1,1
+2026-04-16,LCK,Rounds 1-2,Gen.G,HANJIN BRION,Gen.G,0.9244,0.5724,1,1
+2026-06-13,LPL,Split 2,Bilibili Gaming,Team WE,Bilibili Gaming,0.9233,0.5614,0,0
+2026-04-23,LCK,Rounds 1-2,Gen.G,DN SOOPers,Gen.G,0.923,0.5585,1,1
+2026-05-02,LPL,Split 2,Anyone's Legend,Invictus Gaming,Anyone's Legend,0.9228,0.6475,1,1
+2026-05-07,ROL,Spring,Frites Esports Club,Myth Esports,Frites Esports Club,0.9224,0.6107,1,1
+2026-04-25,LAS,Champ 1,Hanwha Life Esports Academy,Nongshim RedForce Academy,Hanwha Life Esports Academy,0.9221,0.5731,1,1
+2026-06-01,LPL,Split 2,Anyone's Legend,Team WE,Anyone's Legend,0.922,0.6416,0,0
+2026-04-26,LPL,Split 2,Bilibili Gaming,Weibo Gaming,Bilibili Gaming,0.9217,0.6053,1,1
+2026-05-01,NACL,Spring,Maryville University,Apex Mission Impossible,Maryville University,0.9215,0.6127,1,1
+2026-04-25,LEC,Spring,Karmine Corp,Shifters,Karmine Corp,0.921,0.6253,1,1
+2026-05-02,HM,Spring,Nightbirds,EXILE esports,Nightbirds,0.9208,0.6099,1,1
+2026-04-16,LCK,Rounds 1-2,Hanwha Life Esports,DN SOOPers,Hanwha Life Esports,0.9206,0.5803,1,1
+2026-04-19,LAS,Champ 1,HANJIN BRION Academy,Dplus Kia Academy,Dplus Kia Academy,0.9195,0.5528,1,0
+2026-05-12,EWC,,Deep Cross Gaming,DetonatioN FocusMe,Deep Cross Gaming,0.9182,0.5644,1,1
+2026-05-05,EWC,,DN SOOPers,Hanwha Life Esports,Hanwha Life Esports,0.9181,0.5856,1,0
+2026-04-12,LAS,Champ 1,Hanwha Life Esports Academy,HANJIN BRION Academy,Hanwha Life Esports Academy,0.9164,0.5183,1,1
+2026-06-06,ROL,Spring,Frites Esports Club,mCon esports,Frites Esports Club,0.9162,0.5564,1,1
+2026-05-24,LCK,Rounds 1-2,T1,HANJIN BRION,T1,0.9161,0.5843,1,1
+2026-04-17,PRM,Spring,Berlin International Gaming,VfB eSports,Berlin International Gaming,0.9159,0.576,1,1
+2026-04-29,PRM,Spring,Eintracht Spandau,VfB eSports,Eintracht Spandau,0.9153,0.5781,1,1
+2026-05-28,LJL,Spring,FENNEL,L Guide Gaming,FENNEL,0.9152,0.6112,1,1
+2026-04-23,ROL,Spring,Frites Esports Club,Dynasty,Frites Esports Club,0.915,0.6486,1,1
+2026-04-26,LAS,Champ 1,HANJIN BRION Academy,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.9148,0.4846,1,0
+2026-04-05,LEC,Spring,G2 Esports,Fnatic,G2 Esports,0.9148,0.5893,0,0
+2026-05-03,LAS,Champ 1,HANJIN BRION Academy,Hanwha Life Esports Academy,Hanwha Life Esports Academy,0.9147,0.4265,1,0
+2026-04-16,LPL,Split 2,Anyone's Legend,Team WE,Anyone's Legend,0.9147,0.5816,1,1
+2026-05-02,LPL,Split 2,JD Gaming,Team WE,JD Gaming,0.9143,0.6424,1,1
+2026-06-05,TCL,Spring,Misa Esports,PCIFIC Esports,Misa Esports,0.9143,0.6105,1,1
+2026-05-30,LPL,Split 2,Bilibili Gaming,Team WE,Bilibili Gaming,0.9142,0.556,0,0
+2026-07-11,LRN,Split 2,Fuego,LYON Academy,Fuego,0.9137,0.5722,1,1
+2026-07-02,PRM,Summer,VfB eSports,G2 NORD,G2 NORD,0.9136,0.5074,0,1
+2026-05-13,LCK,Rounds 1-2,T1,Nongshim RedForce,T1,0.9135,0.5069,1,1
+2026-04-19,LAS,Champ 1,Dplus Kia Academy,HANJIN BRION Academy,Dplus Kia Academy,0.9132,0.5952,1,1
+2026-05-29,LCKC,Rounds 1-2,DN SOOPers Challengers,Gen.G Global Academy,DN SOOPers Challengers,0.9125,0.5575,1,1
+2026-06-30,PRM,Summer,ROSSMANN Centaurs,G2 NORD,G2 NORD,0.9117,0.5102,0,1
+2026-03-29,LAS,Champ 1,T1 Esports Academy Rookies,Gen.G Scholars,T1 Esports Academy Rookies,0.9116,0.6005,1,1
+2026-05-12,LPL,Split 2,Bilibili Gaming,Invictus Gaming,Bilibili Gaming,0.9108,0.5976,0,0
+2026-05-17,LCP,Split 2,DetonatioN FocusMe,Team Secret Whales,Team Secret Whales,0.9107,0.4585,1,0
+2026-05-12,ROL,Spring,Frites Esports Club,mCon esports,Frites Esports Club,0.9106,0.5838,1,1
+2026-06-13,LPL,Split 2,Bilibili Gaming,Team WE,Bilibili Gaming,0.9106,0.5799,1,1
+2026-04-19,LJL,,Inferno Drive Tokyo,V3 Esports,Inferno Drive Tokyo,0.9104,0.5467,1,1
+2026-05-29,LCKC,Rounds 1-2,DN SOOPers Challengers,Gen.G Global Academy,DN SOOPers Challengers,0.9102,0.52,1,1
+2026-03-07,HW,,Nightbirds,BRUTE,Nightbirds,0.9101,0.6447,1,1
+2026-05-31,LCK,Rounds 1-2,Hanwha Life Esports,HANJIN BRION,Hanwha Life Esports,0.9099,0.5168,1,1
+2026-06-13,LPL,Split 2,Team WE,Bilibili Gaming,Bilibili Gaming,0.909,0.5216,1,0
+2026-04-09,LPL,Split 2,Bilibili Gaming,Team WE,Bilibili Gaming,0.9088,0.5176,1,1
+2026-04-04,LEC,Spring,G2 Esports,Team Heretics,G2 Esports,0.9087,0.5933,1,1
+2026-04-25,LAS,Champ 1,Gen.G Scholars,HANJIN BRION Academy,Gen.G Scholars,0.9086,0.6014,1,1
+2026-04-12,LAS,Champ 1,HANJIN BRION Academy,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.9084,0.5137,1,0
+2026-05-11,LCKC,Rounds 1-2,T1 Esports Academy,Gen.G Global Academy,T1 Esports Academy,0.9081,0.5698,1,1
+2026-04-09,LCKC,Rounds 1-2,T1 Esports Academy,Gen.G Global Academy,T1 Esports Academy,0.908,0.5192,0,0
+2026-05-06,PRM,Spring,G2 NORD,VfB eSports,G2 NORD,0.9079,0.5946,1,1
+2026-05-04,EWC,,T1,HANJIN BRION,T1,0.9073,0.5918,1,1
+2026-04-25,LAS,Champ 1,T1 Esports Academy Rookies,Nongshim RedForce Academy,T1 Esports Academy Rookies,0.907,0.471,1,1
+2026-04-21,HLL,Spring,Team Phantasma,The ParadOx Invaders,Team Phantasma,0.9067,0.576,1,1
+2026-05-06,HLL,Spring,WLGaming Esports,Gamespace Mediterranean College Esports,WLGaming Esports,0.9064,0.5541,1,1
+2026-05-17,LCP,Split 2,Team Secret Whales,DetonatioN FocusMe,Team Secret Whales,0.9062,0.4675,0,0
+2026-05-07,ROL,Spring,Frites Esports Club,Myth Esports,Frites Esports Club,0.9059,0.5883,1,1
+2026-05-13,LCK,Rounds 1-2,Dplus Kia,DN SOOPers,Dplus Kia,0.9059,0.584,1,1
+2026-04-16,TCL,Spring,Misa Esports,Team Phoenix,Misa Esports,0.9057,0.5227,1,1
+2026-05-07,RL,Spring,Bomba Team,GLORE,Bomba Team,0.9054,0.5615,1,1
+2026-01-22,LCK,Cup,Hanwha Life Esports,HANJIN BRION,Hanwha Life Esports,0.9048,0.5641,1,1
+2026-06-03,LPL,Split 2,Bilibili Gaming,EDward Gaming,Bilibili Gaming,0.9048,0.5443,1,1
+2026-04-09,TCL,Spring,Misa Esports,Ozarox Esports,Misa Esports,0.9044,0.5894,1,1
+2026-06-03,LPL,Split 2,Bilibili Gaming,EDward Gaming,Bilibili Gaming,0.903,0.545,1,1
+2026-07-08,PRM,Summer,Berlin International Gaming,Eintracht Frankfurt,Berlin International Gaming,0.9028,0.5698,1,1
+2026-04-12,LAS,Champ 1,HANJIN BRION Academy,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.9026,0.5161,1,0
+2026-04-15,EWC,,Cloud9,Dignitas,Cloud9,0.9021,0.6122,1,1
+2026-05-07,PRM,Spring,Berlin International Gaming,Kaufland Hangry Knights,Berlin International Gaming,0.9018,0.5922,1,1
+2026-04-30,LES,Spring,Movistar KOI Fénix,UB Alma Mater,Movistar KOI Fénix,0.9014,0.5121,1,1
+2025-10-03,LCP,,Deep Cross Gaming,Chiefs Esports Club,Deep Cross Gaming,0.9014,0.5672,1,1
+2026-02-05,LCP,Split 1,DetonatioN FocusMe,Deep Cross Gaming,Deep Cross Gaming,0.9013,0.5787,1,0
+2026-05-05,EWC,,Team Secret Whales,DetonatioN FocusMe,Team Secret Whales,0.9012,0.5489,1,1
+2026-04-22,RL,Spring,Forsaken,GLORE,Forsaken,0.9007,0.563,1,1
+2026-04-09,LPL,Split 2,Team WE,Bilibili Gaming,Bilibili Gaming,0.9007,0.4965,1,0
+2026-04-26,LAS,Champ 1,T1 Esports Academy Rookies,HANJIN BRION Academy,T1 Esports Academy Rookies,0.9007,0.4467,1,1
+2026-05-21,LCKC,Rounds 1-2,Nongshim Esports Academy,Gen.G Global Academy,Nongshim Esports Academy,0.9006,0.6161,1,1
+2026-05-23,HM,Spring,Nightbirds,Meavedron,Nightbirds,0.9006,0.4929,1,1
+2026-04-26,LAS,Champ 1,T1 Esports Academy Rookies,DN SOOPers Academy,T1 Esports Academy Rookies,0.9002,0.5763,1,1
+2026-04-16,NACL,Spring,Apex Mission Impossible,Conviction,Conviction,0.9001,0.5475,1,0
+2026-06-07,LPL,Split 2,Top Esports,Team WE,Top Esports,0.8999,0.6264,1,1
+2026-04-25,LAS,Champ 1,Gen.G Scholars,HANJIN BRION Academy,Gen.G Scholars,0.8984,0.6026,1,1
+2026-04-23,EBL,Spring,Partizan Sangal,The Secret Club,Partizan Sangal,0.8984,0.5139,1,1
+2026-04-18,LAS,Champ 1,DN SOOPers Academy,HANJIN BRION Academy,DN SOOPers Academy,0.8983,0.5768,1,1
+2026-04-30,LCK,Rounds 1-2,Kiwoom DRX,Gen.G,Gen.G,0.8983,0.496,0,1
+2026-05-28,EBL,Spring,Partizan Sangal,Magaza Esports,Partizan Sangal,0.8981,0.5334,1,1
+2026-05-24,LCK,Rounds 1-2,T1,HANJIN BRION,T1,0.8978,0.5877,1,1
+2026-04-29,LPL,Split 2,Team WE,Bilibili Gaming,Bilibili Gaming,0.8976,0.4854,1,0
+2026-07-01,PRM,Summer,Unicorns of Love Sexy Edition,VfB eSports,Unicorns of Love Sexy Edition,0.8975,0.5966,1,1
+2026-04-28,HLL,Spring,WLGaming Esports,The ParadOx Invaders,WLGaming Esports,0.8974,0.5174,1,1
+2026-05-16,HM,Spring,CITA Kaizen,Bohemian Guardians,CITA Kaizen,0.8971,0.6188,1,1
+2026-04-05,LCK,Rounds 1-2,Gen.G,BNK FEARX,Gen.G,0.897,0.5753,1,1
+2026-01-30,LIT,Winter,HMBLE,EKO Esports,HMBLE,0.8967,0.6331,1,1
+2026-06-30,PRM,Summer,TeamOrangeGaming,VfB eSports,TeamOrangeGaming,0.8966,0.619,1,1
+2026-05-10,LEC,Spring,Karmine Corp,GiantX,Karmine Corp,0.8961,0.5883,0,0
+2025-10-03,LCP,,Deep Cross Gaming,Chiefs Esports Club,Deep Cross Gaming,0.896,0.5214,1,1
+2026-02-18,EBL,Winter,Partizan Sangal,TQ DURPA KASHLQ,Partizan Sangal,0.8955,0.6096,1,1
+2026-05-02,LAS,Champ 1,Dplus Kia Academy,KT Rolster Academy,Dplus Kia Academy,0.8954,0.5777,1,1
+2026-04-26,LEC,Spring,Karmine Corp,Fnatic,Karmine Corp,0.8948,0.6227,0,0
+2026-04-16,TCL,Spring,Misa Esports,Team Phoenix,Misa Esports,0.8948,0.5752,1,1
+2026-02-10,LPL,Split 1,LNG Esports,ThunderTalk Gaming,LNG Esports,0.8947,0.5583,1,1
+2026-01-16,LCK,Cup,Dplus Kia,DN SOOPers,Dplus Kia,0.8946,0.5651,1,1
+2026-05-02,LCS,Spring,Cloud9,Dignitas,Cloud9,0.8941,0.5733,0,0
+2026-02-26,EBL,Winter,Partizan Sangal,Lenovo Legion Honvéd,Partizan Sangal,0.8939,0.6059,1,1
+2026-04-18,HM,Spring,Nightbirds,Meavedron,Nightbirds,0.8937,0.548,1,1
+2026-05-07,LIT,Spring,HMBLE,Colossal Gaming,HMBLE,0.8936,0.6195,1,1
+2026-05-02,LAS,Champ 1,Hanwha Life Esports Academy,KT Rolster Academy,Hanwha Life Esports Academy,0.8935,0.5263,1,1
+2026-04-05,LEC,Spring,G2 Esports,Fnatic,G2 Esports,0.8934,0.5205,1,1
+2026-05-19,ROL,Spring,Frites Esports Club,Dynasty,Frites Esports Club,0.8931,0.5296,1,1
+2026-05-29,LCP,Split 2,Team Secret Whales,MVK Esports,Team Secret Whales,0.8929,0.5837,1,1
+2026-06-08,EM,Spring,Frites Esports Club,Magaza Esports,Frites Esports Club,0.8924,0.6258,1,1
+2026-04-24,AL,Spring,Dragons Esports,One More Esports,Dragons Esports,0.8923,0.5565,1,1
+2026-06-06,ROL,Spring,Frites Esports Club,mCon esports,Frites Esports Club,0.8923,0.5062,1,1
+2026-04-25,LEC,Spring,Karmine Corp,Shifters,Karmine Corp,0.8921,0.565,1,1
+2026-05-12,PRM,Spring,ROSSMANN Centaurs,Unicorns of Love Sexy Edition,Unicorns of Love Sexy Edition,0.8917,0.6004,1,0
+2026-05-20,LCK,Rounds 1-2,T1,Kiwoom DRX,T1,0.8916,0.4934,0,0
+2026-04-10,LCK,Rounds 1-2,T1,DN SOOPers,T1,0.8913,0.565,1,1
+2026-05-11,PRM,Spring,G2 NORD,Eintracht Frankfurt,G2 NORD,0.8912,0.6134,1,1
+2026-05-21,EBL,Spring,Partizan Sangal,Magaza Esports,Partizan Sangal,0.8911,0.5949,1,1
+2026-06-03,LPL,Split 2,Bilibili Gaming,EDward Gaming,Bilibili Gaming,0.891,0.5427,1,1
+2026-06-09,ASIA MASTER,,T1 Esports Academy,Bilibili Gaming Junior,T1 Esports Academy,0.8909,0.5741,1,1
+2026-04-01,LCK,Rounds 1-2,Hanwha Life Esports,HANJIN BRION,Hanwha Life Esports,0.8898,0.6262,1,1
+2026-05-06,PRM,Spring,G2 NORD,VfB eSports,G2 NORD,0.8894,0.4869,1,1
+2026-05-07,RL,Spring,Bomba Team,GLORE,Bomba Team,0.8879,0.5362,1,1
+2026-05-02,LPL,Split 2,JD Gaming,Team WE,JD Gaming,0.8877,0.5197,1,1
+2026-07-07,HLL,Summer,WLGaming Esports,The ParadOx Invaders,WLGaming Esports,0.8875,0.5569,1,1
+2026-06-08,EM,Spring,Partizan Sangal,Bubliki,Partizan Sangal,0.8874,0.5973,1,1
+2026-05-03,LPL,Split 2,Bilibili Gaming,Ninjas in Pyjamas,Bilibili Gaming,0.8869,0.5584,0,0
+2026-04-30,EWC,,Solary,Fnatic,Solary,0.8863,0.5649,1,1
+2026-02-08,LJL,,Rising Gaming,V3 Esports,Rising Gaming,0.8862,0.6233,1,1
+2026-07-10,LRS,Split 2,Golden Lions,Seven Dark,Golden Lions,0.8854,0.5103,1,1
+2026-05-12,LPL,Split 2,Bilibili Gaming,Invictus Gaming,Bilibili Gaming,0.8843,0.5917,1,1
+2026-01-22,AL,Winter,Dragons Esports,One More Esports,Dragons Esports,0.8842,0.5248,0,0
+2026-04-24,LCKC,Rounds 1-2,KT Rolster Challengers,Gen.G Global Academy,KT Rolster Challengers,0.8835,0.6238,1,1
+2026-04-25,LCKC,Rounds 1-2,T1 Esports Academy,HANJIN BRION Challengers,T1 Esports Academy,0.8833,0.4982,1,1
+2026-05-29,LIT,Spring,HMBLE,GMBLERS Esports,HMBLE,0.8821,0.5708,1,1
+2026-05-29,LCK,Rounds 1-2,Gen.G,HANJIN BRION,Gen.G,0.8818,0.5064,1,1
+2026-05-28,LCK,Rounds 1-2,T1,KT Rolster,T1,0.8818,0.6159,1,1
+2026-05-02,LAS,Champ 1,T1 Esports Academy Rookies,Gen.G Scholars,T1 Esports Academy Rookies,0.8815,0.5166,1,1
+2026-05-20,LCK,Rounds 1-2,T1,Kiwoom DRX,T1,0.8812,0.4902,1,1
+2026-04-18,LAS,Champ 1,T1 Esports Academy Rookies,Gen.G Scholars,T1 Esports Academy Rookies,0.8808,0.5118,1,1
+2026-04-30,LES,Spring,Movistar KOI Fénix,UB Alma Mater,Movistar KOI Fénix,0.8808,0.5502,1,1
+2026-02-12,HLL,Winter,The ParadOx Invaders,Team Phantasma,Team Phantasma,0.8807,0.4884,1,0
+2026-05-23,HM,Spring,Nightbirds,Meavedron,Nightbirds,0.8805,0.5727,1,1
+2026-05-27,NLC,Spring,Verdant,Ruddy Corporation,Verdant,0.8805,0.5463,0,0
+2026-05-28,LJL,Spring,FENNEL,L Guide Gaming,FENNEL,0.8804,0.5795,1,1
+2026-06-05,NLC,Spring,Verdant,Ruddy Corporation,Verdant,0.8803,0.6342,1,1
+2026-05-13,LCK,Rounds 1-2,Nongshim RedForce,T1,T1,0.8803,0.4865,1,0
+2026-05-06,TCL,Spring,SU Esports,Team Phoenix,SU Esports,0.8802,0.5497,1,1
+2026-04-16,ROL,Spring,Frites Esports Club,ZennIT,Frites Esports Club,0.8801,0.6185,1,1
+2026-04-22,AL,Spring,Dragons Esports,3BL Esports,Dragons Esports,0.8799,0.5775,0,0
+2025-12-08,KESPA,,T1,Nongshim RedForce,T1,0.8796,0.566,1,1
+2026-04-12,LPL,Split 2,Bilibili Gaming,Weibo Gaming,Bilibili Gaming,0.8796,0.5493,1,1
+2026-02-12,HLL,Winter,Team Phantasma,The ParadOx Invaders,Team Phantasma,0.8792,0.5687,1,1
+2026-02-03,LPL,Split 1,LNG Esports,Ultra Prime,LNG Esports,0.8785,0.55,1,1
+2026-05-13,LPL,Split 2,Anyone's Legend,Team WE,Anyone's Legend,0.8784,0.5593,1,1
+2026-04-15,PRM,Spring,Berlin International Gaming,Eintracht Frankfurt,Berlin International Gaming,0.8784,0.5077,1,1
+2026-04-14,LRS,Split 1,Malvinas Gaming,Maze Gaming,Malvinas Gaming,0.8782,0.6236,1,1
+2026-01-14,LCK,Cup,Dplus Kia,HANJIN BRION,Dplus Kia,0.8778,0.5912,1,1
+2026-02-19,ROL,Winter,Frites Esports Club,The Bandits,Frites Esports Club,0.8777,0.6054,1,1
+2026-06-15,ASIA MASTER,,KT Rolster Challengers,Top Esports Challenger,KT Rolster Challengers,0.8776,0.6166,1,1
+2026-04-02,PRM,Spring,Berlin International Gaming,TeamOrangeGaming,Berlin International Gaming,0.8773,0.5489,1,1
+2026-05-29,LCP,Split 2,Team Secret Whales,MVK Esports,Team Secret Whales,0.8772,0.5781,1,1
+2026-05-25,EWC,,Nongshim RedForce,Hanwha Life Esports,Hanwha Life Esports,0.877,0.5246,1,0
+2026-04-18,LEC,Spring,G2 Esports,SK Gaming,G2 Esports,0.8769,0.4944,1,1
+2026-04-16,LFL,,Galions,Skillcamp,Galions,0.8768,0.5551,1,1
+2026-05-06,LCK,Rounds 1-2,Nongshim RedForce,Gen.G,Gen.G,0.8766,0.5397,1,0
+2026-04-21,HLL,Spring,The ParadOx Invaders,Team Phantasma,Team Phantasma,0.8765,0.4922,0,1
+2026-05-06,PRM,Spring,TeamOrangeGaming,ROSSMANN Centaurs,TeamOrangeGaming,0.8764,0.5649,1,1
+2026-05-14,EBL,Spring,Lenovo Legion Honvéd,Partizan Sangal,Partizan Sangal,0.8763,0.5023,1,0
+2026-05-12,TCL,Spring,Misa Esports,Bushido Wildcats,Misa Esports,0.8762,0.5895,1,1
+2026-05-17,LCS,Spring,Sentinels,Dignitas,Sentinels,0.8762,0.4901,1,1
+2026-05-06,LCK,Rounds 1-2,Gen.G,Nongshim RedForce,Gen.G,0.8759,0.4807,1,1
+2026-01-30,LIT,Winter,HMBLE,EKO Esports,HMBLE,0.8759,0.566,1,1
+2026-03-19,FST,,Gen.G,LYON,Gen.G,0.8754,0.56,1,1
+2026-05-07,LES,Spring,UB Alma Mater,UCAM Esports,UCAM Esports,0.8753,0.4563,1,0
+2026-02-08,LJL,,NOVEX,UEC eSports PlusPlus,NOVEX,0.8753,0.5786,1,1
+2026-05-28,EBL,Spring,Magaza Esports,Partizan Sangal,Partizan Sangal,0.8749,0.5489,1,0
+2026-04-12,LAS,Champ 1,HANJIN BRION Academy,Hanwha Life Esports Academy,Hanwha Life Esports Academy,0.8748,0.4399,1,0
+2026-05-20,LCK,Rounds 1-2,Kiwoom DRX,T1,T1,0.8748,0.5141,1,0
+2026-04-25,LAS,Champ 1,Nongshim RedForce Academy,Hanwha Life Esports Academy,Hanwha Life Esports Academy,0.8746,0.4837,1,0
+2026-05-11,LCKC,Rounds 1-2,Gen.G Global Academy,T1 Esports Academy,T1 Esports Academy,0.8743,0.5631,1,0
+2026-04-25,LCK,Rounds 1-2,Dplus Kia,DN SOOPers,Dplus Kia,0.8742,0.5698,1,1
+2026-05-08,LCK,Rounds 1-2,Gen.G,Kiwoom DRX,Gen.G,0.8742,0.4511,1,1
+2026-02-07,LJL,,UEC eSports PlusPlus,Inferno Drive Tokyo,Inferno Drive Tokyo,0.874,0.5841,1,0
+2026-03-01,LCK,Cup,Gen.G,BNK FEARX,Gen.G,0.8738,0.6061,1,1
+2025-12-11,KESPA,,T1,Nongshim RedForce,T1,0.8737,0.5506,1,1
+2026-03-05,AC,,Cloud9,RED Canids,Cloud9,0.8734,0.6285,0,0
+2026-04-30,LCK,Rounds 1-2,Kiwoom DRX,Gen.G,Gen.G,0.8733,0.484,1,0
+2026-06-08,EM,Spring,CITA Kaizen,Bubliki,CITA Kaizen,0.8733,0.5747,1,1
+2026-03-11,LRN,Split 1,Fuego,NCG Esports,Fuego,0.8732,0.5126,0,0
+2026-05-26,LCKC,Rounds 1-2,KT Rolster Challengers,Gen.G Global Academy,KT Rolster Challengers,0.8732,0.5142,1,1
+2026-04-19,LCS,Spring,Team Liquid,Dignitas,Team Liquid,0.8731,0.5044,0,0
+2026-02-03,LPL,Split 1,LNG Esports,Ultra Prime,LNG Esports,0.8731,0.5511,1,1
+2026-04-10,LFL,,Solary,Joblife,Solary,0.8729,0.5698,1,1
+2026-06-08,EM,Spring,Frites Esports Club,Ruddy Corporation,Frites Esports Club,0.8729,0.5102,0,0
+2026-05-14,LES,Spring,UB Alma Mater,Team Heretics Academy,Team Heretics Academy,0.8728,0.4854,1,0
+2026-03-17,FST,,Gen.G,JD Gaming,Gen.G,0.8726,0.553,1,1
+2026-02-21,LCK,Cup,Gen.G,BNK FEARX,Gen.G,0.8726,0.5938,1,1
+2026-05-14,LES,Spring,UB Alma Mater,Team Heretics Academy,Team Heretics Academy,0.8726,0.5022,1,0
+2026-04-10,PRM,Spring,Berlin International Gaming,E WIE EINFACH E-SPORTS,Berlin International Gaming,0.8725,0.5774,1,1
+2026-05-05,HM,Spring,eSuba,Onion Team,eSuba,0.8723,0.5735,1,1
+2026-04-23,EBL,Spring,The Secret Club,Partizan Sangal,Partizan Sangal,0.8722,0.5079,1,0
+2026-05-26,ROL,Spring,Frites Esports Club,The Bandits,Frites Esports Club,0.8721,0.5096,1,1
+2026-05-02,LAS,Champ 1,Gen.G Scholars,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8721,0.5055,1,0
+2026-05-03,LPL,Split 2,LNG Esports,ThunderTalk Gaming,LNG Esports,0.8718,0.5154,0,0
+2026-04-05,LAS,Champ 1,T1 Esports Academy Rookies,DN SOOPers Academy,T1 Esports Academy Rookies,0.8718,0.5748,1,1
+2026-05-30,LCK,Rounds 1-2,KT Rolster,DN SOOPers,KT Rolster,0.8716,0.582,1,1
+2026-04-25,LEC,Spring,Shifters,Karmine Corp,Karmine Corp,0.8714,0.4378,0,1
+2026-04-15,RL,Spring,Barcząca Esports,LODIS,Barcząca Esports,0.8714,0.5442,0,0
+2026-05-17,HM,Spring,eSuba,BRUTE,eSuba,0.8712,0.6333,1,1
+2026-03-11,LRN,Split 1,Fuego,NCG Esports,Fuego,0.8711,0.5833,1,1
+2026-05-02,HM,Spring,Nightbirds,EXILE esports,Nightbirds,0.871,0.5363,1,1
+2026-06-12,EM,Spring,Misa Esports,E WIE EINFACH E-SPORTS,Misa Esports,0.871,0.6734,1,1
+2026-05-05,EWC,,Dplus Kia,Nongshim RedForce,Dplus Kia,0.8709,0.6412,1,1
+2026-05-23,LCK,Rounds 1-2,Hanwha Life Esports,Nongshim RedForce,Hanwha Life Esports,0.8706,0.4886,1,1
+2026-05-10,LCK,Rounds 1-2,Kiwoom DRX,Hanwha Life Esports,Hanwha Life Esports,0.8705,0.4383,1,0
+2026-06-13,LCK,Rounds 1-2,Gen.G,KT Rolster,Gen.G,0.8703,0.5729,1,1
+2026-01-29,TCL,Kickoff,Bushido Wildcats,Team Phoenix,Bushido Wildcats,0.8703,0.6148,1,1
+2026-04-30,LJL,Spring,FENNEL,RAYN Clocks,FENNEL,0.8701,0.5721,1,1
+2026-02-17,LEC,Versus,G2 Esports,Team Heretics,G2 Esports,0.87,0.6062,1,1
+2026-04-18,HM,Spring,Nightbirds,Meavedron,Nightbirds,0.8699,0.5149,1,1
+2026-07-01,PRM,Summer,Berlin International Gaming,Kaufland Hangry Knights,Berlin International Gaming,0.8696,0.5507,1,1
+2026-04-11,LAS,Champ 1,T1 Esports Academy Rookies,Nongshim RedForce Academy,T1 Esports Academy Rookies,0.8695,0.5104,1,1
+2026-03-31,RL,Spring,Bomba Team,devils.one inStreamly,Bomba Team,0.8692,0.5794,1,1
+2026-04-16,LIT,Spring,HMBLE,TITANS,HMBLE,0.8691,0.5308,1,1
+2026-05-05,TCL,Spring,Misa Esports,PCIFIC Esports,Misa Esports,0.8689,0.5023,1,1
+2026-05-30,LCK,Rounds 1-2,BNK FEARX,T1,T1,0.8688,0.5818,1,0
+2026-04-21,LRN,Split 1,Fuego,Zeu5 Esports,Fuego,0.8686,0.5461,1,1
+2026-01-22,AL,Winter,Dragons Esports,One More Esports,Dragons Esports,0.8685,0.5672,1,1
+2026-04-19,LAS,Champ 1,T1 Esports Academy Rookies,KT Rolster Academy,T1 Esports Academy Rookies,0.8685,0.4989,1,1
+2026-01-18,LCK,Cup,Kiwoom DRX,T1,T1,0.8684,0.4972,1,0
+2026-05-07,LFL,,ZYB Esport,Solary,Solary,0.8684,0.5081,1,0
+2026-02-05,EBL,Winter,Partizan Sangal,The Secret Club,Partizan Sangal,0.868,0.5641,1,1
+2026-05-30,LPL,Split 2,Team WE,Bilibili Gaming,Bilibili Gaming,0.8678,0.5226,1,0
+2026-04-18,LAS,Champ 1,Gen.G Scholars,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8678,0.4582,0,1
+2026-04-26,LEC,Spring,Natus Vincere,Shifters,Natus Vincere,0.8678,0.6122,1,1
+2026-05-23,HM,Spring,Nightbirds,Meavedron,Nightbirds,0.8677,0.4957,1,1
+2026-01-15,LCK,Cup,Gen.G,Kiwoom DRX,Gen.G,0.8676,0.5028,1,1
+2026-04-17,AL,Spring,FN Esports,JSK Esports,FN Esports,0.8675,0.5178,1,1
+2026-04-16,LES,Spring,Movistar KOI Fénix,Falke Esports,Movistar KOI Fénix,0.8675,0.5834,1,1
+2026-05-02,LCS,Spring,Team Liquid,Disguised,Team Liquid,0.8674,0.5675,1,1
+2026-02-19,ROL,Winter,Frites Esports Club,The Bandits,Frites Esports Club,0.8674,0.5786,1,1
+2026-05-28,LCK,Rounds 1-2,T1,KT Rolster,T1,0.8672,0.5731,1,1
+2026-04-03,PRM,Spring,Berlin International Gaming,Kaufland Hangry Knights,Berlin International Gaming,0.8662,0.5218,1,1
+2026-04-16,PRM,Spring,Unicorns of Love Sexy Edition,VfB eSports,Unicorns of Love Sexy Edition,0.866,0.5304,1,1
+2026-05-10,LCK,Rounds 1-2,Hanwha Life Esports,Kiwoom DRX,Hanwha Life Esports,0.8656,0.4999,1,1
+2026-04-09,LCKC,Rounds 1-2,Gen.G Global Academy,T1 Esports Academy,T1 Esports Academy,0.8655,0.5084,1,0
+2026-05-06,TCL,Spring,SU Esports,Team Phoenix,SU Esports,0.8653,0.6201,1,1
+2026-05-21,LFL,,Galions,Esprit Shōnen,Galions,0.8652,0.5939,1,1
+2026-05-19,ROL,Spring,Dynasty,Frites Esports Club,Frites Esports Club,0.865,0.5346,1,0
+2026-05-22,LCKC,Rounds 1-2,HANJIN BRION Challengers,T1 Esports Academy,T1 Esports Academy,0.865,0.5859,1,0
+2026-04-07,RL,Spring,Barcząca Esports,DOCISK,Barcząca Esports,0.865,0.6237,1,1
+2026-05-29,HM,Spring,eSuba,Bohemian Guardians,eSuba,0.8645,0.5604,1,1
+2026-06-11,VCS,Summer,Saigon Warriors,SN CyberCore Esports,Saigon Warriors,0.8641,0.5131,1,1
+2026-07-04,LRN,Split 2,Fuego,Kits Esports,Fuego,0.864,0.5572,1,1
+2026-01-29,HLL,Winter,Team Phantasma,Howl Esports,Team Phantasma,0.8638,0.5666,0,0
+2026-04-20,LEC,Spring,G2 Esports,Shifters,G2 Esports,0.8637,0.5129,1,1
+2026-04-25,LCK,Rounds 1-2,Dplus Kia,DN SOOPers,Dplus Kia,0.8636,0.568,1,1
+2026-04-30,PRM,Spring,Berlin International Gaming,TeamOrangeGaming,Berlin International Gaming,0.8633,0.5741,0,0
+2026-04-16,HM,Spring,Onion Team,Nightbirds,Nightbirds,0.8633,0.5782,1,0
+2026-02-10,LPL,Split 1,ThunderTalk Gaming,LNG Esports,LNG Esports,0.8631,0.4273,1,0
+2026-01-23,LCP,Split 1,CTBC Flying Oyster,DetonatioN FocusMe,CTBC Flying Oyster,0.863,0.6207,1,1
+2026-01-20,ROL,Winter,Frites Esports Club,ZennIT,Frites Esports Club,0.8627,0.5563,1,1
+2026-05-09,LCK,Rounds 1-2,KT Rolster,BNK FEARX,KT Rolster,0.8627,0.6196,0,0
+2026-04-16,EBL,Spring,SPIKE Syndicate,Partizan Sangal,Partizan Sangal,0.8625,0.4738,1,0
+2026-05-08,LCK,Rounds 1-2,Gen.G,Kiwoom DRX,Gen.G,0.8624,0.4787,1,1
+2026-05-07,LPL,Split 2,Anyone's Legend,Ninjas in Pyjamas,Anyone's Legend,0.8622,0.5689,0,0
+2026-04-28,HLL,Spring,The ParadOx Invaders,WLGaming Esports,WLGaming Esports,0.8621,0.5059,1,0
+2026-05-01,TCL,Spring,Misa Esports,BoostGate Esports,Misa Esports,0.8621,0.5906,1,1
+2026-04-23,LES,Spring,Movistar KOI Fénix,LUA Gaming,Movistar KOI Fénix,0.8616,0.6368,1,1
+2026-06-05,NLC,Spring,Verdant,Ruddy Corporation,Verdant,0.8615,0.5232,1,1
+2026-02-24,LPL,Split 1,Anyone's Legend,Team WE,Anyone's Legend,0.8614,0.5244,1,1
+2026-05-27,LFL,,Solary,Karmine Corp Blue,Solary,0.8613,0.6139,1,1
+2026-04-22,AL,Spring,FN Esports,One More Esports,FN Esports,0.8609,0.5744,1,1
+2026-05-25,LRN,Split 1,Fuego,G3V E-sports,Fuego,0.8609,0.5444,1,1
+2026-07-08,PRM,Summer,VfB eSports,Eintracht Spandau,Eintracht Spandau,0.8608,0.4967,1,0
+2026-05-05,HM,Spring,eSuba,Onion Team,eSuba,0.8606,0.5161,1,1
+2026-05-10,LAS,Champ 1,T1 Esports Academy Rookies,Gen.G Scholars,T1 Esports Academy Rookies,0.8604,0.5126,1,1
+2026-04-18,LAS,Champ 1,KT Rolster Academy,Hanwha Life Esports Academy,Hanwha Life Esports Academy,0.86,0.5537,1,0
+2026-05-01,LJL,Spring,DetonatioN FocusMe Academy,FENNEL,FENNEL,0.86,0.5178,1,0
+2026-05-12,TCL,Spring,Misa Esports,Bushido Wildcats,Misa Esports,0.86,0.4937,0,0
+2026-04-15,PRM,Spring,G2 NORD,ROSSMANN Centaurs,G2 NORD,0.86,0.5474,1,1
+2026-02-08,LJL,,NOVEX,CAG OSAKA,NOVEX,0.8599,0.6008,1,1
+2026-04-25,LCK,Rounds 1-2,T1,HANJIN BRION,T1,0.8596,0.5458,1,1
+2026-01-22,LCK,Cup,Hanwha Life Esports,HANJIN BRION,Hanwha Life Esports,0.8595,0.5757,0,0
+2026-06-13,LPL,Split 2,Bilibili Gaming,Team WE,Bilibili Gaming,0.8594,0.5012,1,1
+2026-04-08,RL,Spring,Forsaken,devils.one inStreamly,Forsaken,0.8593,0.5673,0,0
+2026-04-09,TCL,Spring,Misa Esports,Ozarox Esports,Misa Esports,0.8592,0.5595,1,1
+2026-03-19,FST,,Gen.G,LYON,Gen.G,0.8592,0.5169,1,1
+2026-05-28,PRM,Spring,Berlin International Gaming,E WIE EINFACH E-SPORTS,Berlin International Gaming,0.8592,0.5357,0,0
+2026-05-08,LPL,Split 2,LNG Esports,Ultra Prime,LNG Esports,0.8592,0.5812,1,1
+2026-04-18,LAS,Champ 1,HANJIN BRION Academy,DN SOOPers Academy,DN SOOPers Academy,0.8591,0.5514,1,0
+2026-05-27,NLC,Spring,Ruddy Corporation,Arctic Pandas,Arctic Pandas,0.859,0.513,0,1
+2026-04-08,LPL,Split 2,Top Esports,Team WE,Top Esports,0.8589,0.6048,1,1
+2026-05-23,LCK,Rounds 1-2,Hanwha Life Esports,Nongshim RedForce,Hanwha Life Esports,0.8589,0.5006,0,0
+2026-05-08,LPL,Split 2,LNG Esports,Ultra Prime,LNG Esports,0.8588,0.595,0,0
+2026-05-05,EWC,,DetonatioN FocusMe,Team Secret Whales,Team Secret Whales,0.858,0.4551,1,0
+2026-06-06,ROL,Spring,mCon esports,Frites Esports Club,Frites Esports Club,0.858,0.5095,1,0
+2026-04-22,HLL,Spring,WLGaming Esports,ALMO Players,WLGaming Esports,0.8576,0.5317,1,1
+2026-05-17,HM,Spring,Bohemian Guardians,Nightbirds,Nightbirds,0.8575,0.4372,1,0
+2026-05-09,LAS,Champ 1,KT Rolster Academy,Dplus Kia Academy,Dplus Kia Academy,0.857,0.4796,0,1
+2026-07-13,PRM,Summer,E WIE EINFACH E-SPORTS,Eintracht Frankfurt,E WIE EINFACH E-SPORTS,0.8568,0.4747,1,1
+2026-04-29,PRM,Spring,Eintracht Spandau,VfB eSports,Eintracht Spandau,0.8566,0.4781,1,1
+2026-04-25,LCS,Spring,Cloud9,Shopify Rebellion,Cloud9,0.8566,0.5247,1,1
+2026-02-21,LCK,Cup,Gen.G,BNK FEARX,Gen.G,0.8564,0.5229,0,0
+2026-05-17,LAS,Champ 1,Gen.G Scholars,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8564,0.4991,1,0
+2026-03-13,EM,Winter,HMBLE,3BL Esports,HMBLE,0.8564,0.6164,1,1
+2026-05-06,HLL,Spring,Team Insidious,ALMO Players,Team Insidious,0.8563,0.5806,1,1
+2026-04-30,EWC,,Team Vitality,Shifters,Team Vitality,0.8559,0.5706,0,0
+2026-04-16,LES,Spring,Movistar KOI Fénix,Falke Esports,Movistar KOI Fénix,0.8559,0.5245,1,1
+2026-04-18,LAS,Champ 1,Gen.G Scholars,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8558,0.5025,0,1
+2026-02-18,EBL,Winter,Partizan Sangal,TQ DURPA KASHLQ,Partizan Sangal,0.8555,0.5569,1,1
+2026-06-11,ASIA MASTER,,KT Rolster Challengers,Bilibili Gaming Junior,KT Rolster Challengers,0.8555,0.551,1,1
+2026-04-25,LPL,Split 2,Anyone's Legend,Weibo Gaming,Anyone's Legend,0.8553,0.6358,0,0
+2026-04-23,LCK,Rounds 1-2,Dplus Kia,HANJIN BRION,Dplus Kia,0.8551,0.5542,1,1
+2026-05-01,LJL,Spring,FENNEL,DetonatioN FocusMe Academy,FENNEL,0.855,0.4652,1,1
+2026-05-28,HC,Spring,Ethereal Enigmas,CITA Kaizen Academy,Ethereal Enigmas,0.8547,0.6104,1,1
+2026-04-16,EBL,Spring,SPIKE Syndicate,Partizan Sangal,Partizan Sangal,0.8546,0.5128,1,0
+2026-05-01,NACL,Spring,Maryville University,Apex Mission Impossible,Maryville University,0.8545,0.5464,1,1
+2026-05-10,LAS,Champ 1,T1 Esports Academy Rookies,Gen.G Scholars,T1 Esports Academy Rookies,0.8542,0.4848,0,0
+2026-01-30,LCP,Split 1,Team Secret Whales,DetonatioN FocusMe,Team Secret Whales,0.8541,0.5821,1,1
+2026-05-15,LCKC,Rounds 1-2,Nongshim Esports Academy,Hanwha Life Esports Challengers,Nongshim Esports Academy,0.8536,0.6524,1,1
+2026-04-28,PCS,Spring,SillySilly Gaming,Equinox Core,SillySilly Gaming,0.8535,0.5621,1,1
+2026-04-25,LPL,Split 2,JD Gaming,Team WE,JD Gaming,0.8535,0.4798,1,1
+2026-04-10,PRM,Spring,Unicorns of Love Sexy Edition,ROSSMANN Centaurs,Unicorns of Love Sexy Edition,0.8533,0.6044,1,1
+2026-05-17,LCS,Spring,Dignitas,Sentinels,Sentinels,0.8531,0.5769,1,0
+2026-04-23,LCK,Rounds 1-2,DN SOOPers,Gen.G,Gen.G,0.853,0.4757,1,0
+2026-04-08,HLL,Spring,Team Insidious,The ParadOx Invaders,Team Insidious,0.8527,0.5703,1,1
+2026-04-23,PRM,Spring,ROSSMANN Centaurs,Berlin International Gaming,Berlin International Gaming,0.8527,0.455,1,0
+2026-07-08,HLL,Summer,Zerolag Esports,WLGaming Esports,WLGaming Esports,0.8522,0.5067,1,0
+2026-04-12,LCK,Rounds 1-2,KT Rolster,HANJIN BRION,KT Rolster,0.8517,0.5349,1,1
+2026-04-09,LCKC,Rounds 1-2,T1 Esports Academy,Gen.G Global Academy,T1 Esports Academy,0.8517,0.475,1,1
+2026-05-25,EWC,,Nongshim RedForce,Hanwha Life Esports,Hanwha Life Esports,0.8516,0.5192,1,0
+2026-04-05,LEC,Spring,G2 Esports,Fnatic,G2 Esports,0.8515,0.5068,0,0
+2026-06-05,TCL,Spring,PCIFIC Esports,Misa Esports,Misa Esports,0.8513,0.5455,1,0
+2026-04-20,LEC,Spring,SK Gaming,Karmine Corp,Karmine Corp,0.8512,0.5346,1,0
+2026-05-05,TCL,Spring,Misa Esports,PCIFIC Esports,Misa Esports,0.851,0.4955,1,1
+2026-01-18,LCK,Cup,T1,Kiwoom DRX,T1,0.851,0.4677,1,1
+2026-02-05,LCP,Split 1,DetonatioN FocusMe,Deep Cross Gaming,Deep Cross Gaming,0.8509,0.4337,1,0
+2026-04-19,LCS,Spring,Dignitas,Team Liquid,Team Liquid,0.8508,0.4588,1,0
+2026-03-24,VCS,Spring,Saigon Dino,MVK Esports Academy,MVK Esports Academy,0.8507,0.4936,1,0
+2026-05-12,TCL,Spring,Misa Esports,Bushido Wildcats,Misa Esports,0.8507,0.5332,1,1
+2026-05-07,PRM,Spring,Eintracht Spandau,Eintracht Frankfurt,Eintracht Spandau,0.8506,0.5656,1,1
+2026-04-11,CBLOL,Split 1,Leviatan,FURIA,FURIA,0.8506,0.522,1,0
+2026-02-18,HLL,Winter,ALMO Players,WLGaming Esports,WLGaming Esports,0.8505,0.5144,1,0
+2026-06-08,ASIA MASTER,,FENNEL,Bilibili Gaming Junior,FENNEL,0.8504,0.5678,0,0
+2026-02-14,RL,Winter,Forsaken,devils.one inStreamly,Forsaken,0.8504,0.5808,1,1
+2026-02-26,HLL,Winter,Team Phantasma,Team Insidious,Team Phantasma,0.85,0.608,1,1
+2026-05-25,NLC,Spring,Arctic Pandas,Lundqvist Lightside,Arctic Pandas,0.85,0.6095,1,1
+2026-04-11,LAS,Champ 1,Gen.G Scholars,HANJIN BRION Academy,Gen.G Scholars,0.8499,0.6395,1,1
+2026-04-22,RL,Spring,Forsaken,GLORE,Forsaken,0.8499,0.5075,1,1
+2026-05-14,LCK,Rounds 1-2,KT Rolster,Kiwoom DRX,KT Rolster,0.8498,0.5864,0,0
+2026-04-23,AL,Spring,Anubis Gaming,GnG Amazigh,Anubis Gaming,0.8496,0.6045,1,1
+2026-04-30,HLL,Spring,Team Insidious,Spartans EU,Team Insidious,0.8494,0.5714,1,1
+2026-04-24,AL,Spring,Anubis Gaming,JSK Esports,Anubis Gaming,0.8494,0.5203,1,1
+2026-04-04,LAS,Champ 1,Dplus Kia Academy,Nongshim RedForce Academy,Dplus Kia Academy,0.8488,0.5262,1,1
+2026-01-29,TCL,Kickoff,Bushido Wildcats,Team Phoenix,Bushido Wildcats,0.8487,0.584,1,1
+2026-06-05,NLC,Spring,Verdant,Ruddy Corporation,Verdant,0.8486,0.5024,1,1
+2026-04-30,EWC,,Team Vitality,Shifters,Team Vitality,0.8485,0.4766,0,0
+2026-05-07,LFL,,ZYB Esport,Solary,Solary,0.8483,0.4492,1,0
+2026-05-02,LAS,Champ 1,Hanwha Life Esports Academy,KT Rolster Academy,Hanwha Life Esports Academy,0.8481,0.5051,1,1
+2026-04-20,LCKC,Rounds 1-2,Nongshim Esports Academy,Gen.G Global Academy,Nongshim Esports Academy,0.8479,0.558,1,1
+2026-04-20,LEC,Spring,SK Gaming,Karmine Corp,Karmine Corp,0.8479,0.5267,1,0
+2026-02-12,TCL,Kickoff,Bushido Wildcats,Dark Passage,Bushido Wildcats,0.8478,0.5309,1,1
+2026-04-10,AL,Spring,FN Esports,GnG Amazigh,FN Esports,0.8478,0.655,1,1
+2026-04-20,LEC,Spring,G2 Esports,Shifters,G2 Esports,0.8477,0.4236,1,1
+2026-03-30,LCKC,Rounds 1-2,HANJIN BRION Challengers,Nongshim Esports Academy,Nongshim Esports Academy,0.8477,0.5634,0,1
+2026-02-04,LCKC,Kickoff,T1 Esports Academy,HANJIN BRION Challengers,T1 Esports Academy,0.8475,0.5751,1,1
+2026-04-26,LAS,Champ 1,Hanwha Life Esports Academy,Gen.G Scholars,Hanwha Life Esports Academy,0.8469,0.5061,1,1
+2026-01-19,LCKC,Kickoff,KT Rolster Challengers,Gen.G Global Academy,KT Rolster Challengers,0.8469,0.576,1,1
+2026-05-07,LIT,Spring,HMBLE,Colossal Gaming,HMBLE,0.8469,0.6333,1,1
+2026-04-08,RL,Spring,Bomba Team,LODIS,Bomba Team,0.8467,0.5164,1,1
+2026-04-21,LRS,Split 1,Golden Lions,Seven Dark,Golden Lions,0.8465,0.5727,1,1
+2026-06-07,EWC,,RED Canids,Leviatan,RED Canids,0.8464,0.514,1,1
+2026-02-15,HW,,Nightbirds,eSuba,Nightbirds,0.8461,0.6512,1,1
+2026-01-17,LCK,Cup,BNK FEARX,HANJIN BRION,BNK FEARX,0.846,0.5464,1,1
+2026-04-08,HLL,Spring,The ParadOx Invaders,Team Insidious,Team Insidious,0.8459,0.5127,1,0
+2026-05-08,AL,Spring,BAAM Esports,3BL Esports,BAAM Esports,0.8459,0.6385,0,0
+2026-02-21,LCK,Cup,Gen.G,BNK FEARX,Gen.G,0.8458,0.5817,1,1
+2026-05-08,LPL,Split 2,LNG Esports,Ultra Prime,LNG Esports,0.8457,0.606,1,1
+2026-04-29,LES,Spring,Falke Esports,Team Heretics Academy,Team Heretics Academy,0.8452,0.5265,1,0
+2026-05-12,ROL,Spring,Frites Esports Club,mCon esports,Frites Esports Club,0.8452,0.4981,1,1
+2026-04-28,LPL,Split 2,Anyone's Legend,Invictus Gaming,Anyone's Legend,0.8447,0.5962,1,1
+2026-04-18,LJL,,Uwinks,V3 Esports,Uwinks,0.8444,0.4948,1,1
+2026-04-14,CBLOL,Split 1,RED Canids,Leviatan,RED Canids,0.8442,0.5422,1,1
+2025-10-02,LCP,,Deep Cross Gaming,Inferno Esports,Deep Cross Gaming,0.8439,0.5368,1,1
+2026-05-02,LPL,Split 2,Team WE,JD Gaming,JD Gaming,0.8439,0.5282,0,1
+2026-03-28,LAS,Champ 1,Hanwha Life Esports Academy,HANJIN BRION Academy,Hanwha Life Esports Academy,0.8438,0.564,1,1
+2026-06-08,EM,Spring,Partizan Sangal,GOAL,Partizan Sangal,0.8438,0.5956,1,1
+2026-05-30,LCK,Rounds 1-2,KT Rolster,DN SOOPers,KT Rolster,0.8438,0.4843,1,1
+2026-04-06,LRN,Split 1,NCG Esports,SDM Tigres,SDM Tigres,0.8437,0.4861,1,0
+2026-06-03,LJL,Spring,Arneb,DetonatioN FocusMe Academy,Arneb,0.8436,0.5664,1,1
+2026-04-25,LCP,Split 2,GAM Esports,DetonatioN FocusMe,GAM Esports,0.8435,0.535,1,1
+2026-05-26,PRM,Spring,Eintracht Spandau,E WIE EINFACH E-SPORTS,Eintracht Spandau,0.8434,0.5927,1,1
+2026-05-29,HM,Spring,Bohemian Guardians,eSuba,eSuba,0.8431,0.5193,1,0
+2026-05-29,LIT,Spring,HMBLE,GMBLERS Esports,HMBLE,0.843,0.5541,1,1
+2026-05-09,LAS,Champ 1,Dplus Kia Academy,KT Rolster Academy,Dplus Kia Academy,0.8428,0.4643,1,1
+2026-04-26,LCKC,Rounds 1-2,T1 Esports Academy,BNK FEARX Youth,T1 Esports Academy,0.8427,0.4971,0,0
+2026-04-05,LAS,Champ 1,Nongshim RedForce Academy,Dplus Kia Academy,Dplus Kia Academy,0.8426,0.5688,1,0
+2026-03-12,EM,Winter,Nightbirds,Colossal Gaming,Nightbirds,0.8422,0.5598,1,1
+2026-07-05,LRN,Split 2,Fuego,Zeu5 Esports,Fuego,0.842,0.504,0,0
+2026-04-14,CBLOL,Split 1,RED Canids,Leviatan,RED Canids,0.8418,0.5942,1,1
+2026-05-25,EWC,,T1,Dplus Kia,T1,0.8417,0.586,1,1
+2026-01-25,LCK,Cup,T1,BNK FEARX,T1,0.8414,0.5624,0,0
+2026-04-19,LJL,,Inferno Drive Tokyo,VelbeliKaizokudan,Inferno Drive Tokyo,0.8412,0.5086,1,1
+2026-05-31,LCS,Spring,Team Liquid,Shopify Rebellion,Team Liquid,0.8411,0.5579,1,1
+2026-04-29,LCK,Rounds 1-2,T1,Nongshim RedForce,T1,0.8409,0.5434,1,1
+2026-05-29,LIT,Spring,HMBLE,GMBLERS Esports,HMBLE,0.8408,0.5647,1,1
+2026-04-19,LAS,Champ 1,T1 Esports Academy Rookies,KT Rolster Academy,T1 Esports Academy Rookies,0.8407,0.4321,1,1
+2026-02-14,RL,Winter,Forsaken,LODIS,Forsaken,0.8402,0.5964,1,1
+2026-04-23,TCL,Spring,PCIFIC Esports,Team Phoenix,PCIFIC Esports,0.8399,0.5976,1,1
+2026-04-26,LEC,Spring,Natus Vincere,Shifters,Natus Vincere,0.8397,0.5083,0,0
+2026-03-24,LRS,Split 1,Tu Papá Esports,Golden Lions,Golden Lions,0.8397,0.5393,1,0
+2026-03-31,HLL,Spring,ALMO Players,Team Phantasma,Team Phantasma,0.8395,0.5262,1,0
+2026-05-12,LPL,Split 2,Invictus Gaming,Bilibili Gaming,Bilibili Gaming,0.8395,0.521,1,0
+2026-04-10,PRM,Spring,G2 NORD,VfB eSports,G2 NORD,0.8394,0.5135,1,1
+2026-04-05,LAS,Champ 1,Dplus Kia Academy,Gen.G Scholars,Dplus Kia Academy,0.8394,0.593,1,1
+2026-05-17,LAS,Champ 1,Gen.G Scholars,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8386,0.4738,1,0
+2026-05-10,LCK,Rounds 1-2,Kiwoom DRX,Hanwha Life Esports,Hanwha Life Esports,0.8386,0.4791,0,1
+2026-04-16,HM,Spring,Nightbirds,Onion Team,Nightbirds,0.8386,0.5095,1,1
+2026-02-14,LCK,Cup,Gen.G,Dplus Kia,Gen.G,0.8384,0.5621,1,1
+2026-06-09,ASIA MASTER,,Bilibili Gaming Junior,T1 Esports Academy,T1 Esports Academy,0.8383,0.5746,1,0
+2026-05-12,PRM,Spring,E WIE EINFACH E-SPORTS,VfB eSports,E WIE EINFACH E-SPORTS,0.8382,0.536,1,1
+2026-04-28,ROL,Spring,Frites Esports Club,The Bandits,Frites Esports Club,0.8381,0.5744,1,1
+2026-03-29,LAS,Champ 1,Gen.G Scholars,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8381,0.4547,1,0
+2026-03-28,LAS,Champ 1,HANJIN BRION Academy,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.838,0.4829,1,0
+2026-04-16,ROL,Spring,ZennIT,Frites Esports Club,Frites Esports Club,0.8379,0.4666,1,0
+2026-04-29,EBL,Spring,Partizan Sangal,Magaza Esports,Partizan Sangal,0.8377,0.4705,1,1
+2026-04-19,LAS,Champ 1,Dplus Kia Academy,Nongshim RedForce Academy,Dplus Kia Academy,0.8376,0.4962,1,1
+2026-05-31,LCK,Rounds 1-2,Dplus Kia,Nongshim RedForce,Dplus Kia,0.8375,0.5722,1,1
+2026-04-25,LAS,Champ 1,Nongshim RedForce Academy,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8375,0.4392,1,0
+2026-04-11,LAS,Champ 1,Nongshim RedForce Academy,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8371,0.4712,1,0
+2026-04-11,LCK,Rounds 1-2,Gen.G,Dplus Kia,Gen.G,0.837,0.5736,0,0
+2026-06-01,NLC,Spring,Verdant,Deer Gaming,Verdant,0.8369,0.5449,1,1
+2026-01-17,LCK,Cup,BNK FEARX,HANJIN BRION,BNK FEARX,0.8367,0.508,0,0
+2026-05-04,EWC,,HANJIN BRION,T1,T1,0.8366,0.5028,1,0
+2026-04-29,EWC,,G2 Esports,Fnatic,G2 Esports,0.8366,0.4708,1,1
+2026-05-02,LEC,Spring,Team Vitality,SK Gaming,Team Vitality,0.8364,0.5002,1,1
+2026-07-07,PRM,Summer,G2 NORD,Eintracht Frankfurt,G2 NORD,0.8364,0.5251,1,1
+2026-05-17,HM,Spring,Nightbirds,Bohemian Guardians,Nightbirds,0.8364,0.4168,1,1
+2026-07-06,MSI,,T1,FURIA,T1,0.8363,0.4775,1,1
+2026-05-03,LPL,Split 2,Ninjas in Pyjamas,Bilibili Gaming,Bilibili Gaming,0.8361,0.5165,1,0
+2026-04-25,LCS,Spring,Shopify Rebellion,Cloud9,Cloud9,0.8359,0.5772,1,0
+2026-04-03,LCK,Rounds 1-2,KT Rolster,Gen.G,Gen.G,0.8357,0.5256,0,1
+2026-04-23,LIT,Spring,HMBLE,GMBLERS Esports,HMBLE,0.8357,0.4997,1,1
+2026-04-02,ROL,Spring,Frites Esports Club,Senshi eSports,Frites Esports Club,0.8355,0.5552,1,1
+2026-02-05,EBL,Winter,Partizan Sangal,The Secret Club,Partizan Sangal,0.8354,0.5665,1,1
+2026-06-13,VCS,Summer,Saigon Warriors,ZEN Esports,Saigon Warriors,0.8353,0.5626,0,0
+2026-05-23,LPL,Split 2,LNG Esports,Team WE,LNG Esports,0.8353,0.6214,1,1
+2026-03-06,LIT,Winter,HMBLE,Colossal Gaming,HMBLE,0.8346,0.5585,1,1
+2026-05-13,LPL,Split 2,Anyone's Legend,Team WE,Anyone's Legend,0.8344,0.4524,0,0
+2026-02-04,CCWS,,Berlin International Gaming,Eintracht Frankfurt,Berlin International Gaming,0.8342,0.5967,1,1
+2026-04-11,LAS,Champ 1,Gen.G Scholars,HANJIN BRION Academy,Gen.G Scholars,0.8341,0.6069,1,1
+2026-02-26,HW,,Nightbirds,BRUTE,Nightbirds,0.8337,0.5584,0,0
+2026-04-11,LJL,,Arneb,V3 Esports,Arneb,0.8337,0.5761,1,1
+2026-05-19,EWC,,Hanwha Life Esports,HANJIN BRION,Hanwha Life Esports,0.8337,0.5058,1,1
+2026-04-23,ROL,Spring,Frites Esports Club,Dynasty,Frites Esports Club,0.8335,0.4978,1,1
+2026-03-10,LRN,Split 1,Fuego,LYON Academy,Fuego,0.8334,0.5684,1,1
+2026-03-03,LPL,Split 1,Anyone's Legend,Invictus Gaming,Anyone's Legend,0.8334,0.5048,0,0
+2026-04-14,CBLOL,Split 1,LOUD,Fluxo W7M,LOUD,0.8333,0.5691,1,1
+2026-05-21,RL,Spring,Barcząca Esports,devils.one inStreamly,Barcząca Esports,0.8332,0.6402,1,1
+2026-05-23,NL,,Karmine Corp Blue Stars,Crystal Rose,Karmine Corp Blue Stars,0.8332,0.4501,1,1
+2026-02-12,AL,Winter,Dragons Esports,3BL Esports,Dragons Esports,0.8331,0.5627,1,1
+2026-04-24,AL,Spring,One More Esports,Dragons Esports,Dragons Esports,0.833,0.4927,1,0
+2026-05-03,LCP,Split 2,DetonatioN FocusMe,Fukuoka SoftBank HAWKS gaming,Fukuoka SoftBank HAWKS gaming,0.8329,0.4364,0,1
+2026-05-28,EBL,Spring,Magaza Esports,Partizan Sangal,Partizan Sangal,0.8324,0.5708,1,0
+2026-02-08,LJL,,Inferno Drive Tokyo,VelbeliKaizokudan,Inferno Drive Tokyo,0.8324,0.48,1,1
+2026-04-16,LCK,Rounds 1-2,HANJIN BRION,Gen.G,Gen.G,0.8324,0.3794,1,0
+2026-05-26,LRN,Split 1,Fuego,G3V E-sports,Fuego,0.8322,0.484,0,0
+2026-04-04,LAS,Champ 1,HANJIN BRION Academy,Dplus Kia Academy,Dplus Kia Academy,0.8322,0.4348,1,0
+2026-05-15,VCS,Summer,MVK Esports Academy,9Gaming Esports,MVK Esports Academy,0.8317,0.6102,1,1
+2026-05-25,NLC,Spring,Verdant,DMG Esports,Verdant,0.8317,0.5237,1,1
+2026-06-01,LEC,Spring,Karmine Corp,GiantX,Karmine Corp,0.8317,0.5942,1,1
+2026-05-03,LCP,Split 2,DetonatioN FocusMe,Fukuoka SoftBank HAWKS gaming,Fukuoka SoftBank HAWKS gaming,0.8314,0.4958,1,0
+2026-01-22,LPL,Split 1,EDward Gaming,ThunderTalk Gaming,EDward Gaming,0.831,0.6125,1,1
+2026-07-04,LRN,Split 2,Fuego,Kits Esports,Fuego,0.831,0.5069,1,1
+2026-01-18,LCP,Split 1,Team Secret Whales,Fukuoka SoftBank HAWKS gaming,Team Secret Whales,0.8309,0.5075,1,1
+2026-01-27,LPL,Split 1,Anyone's Legend,Invictus Gaming,Anyone's Legend,0.8305,0.5044,0,0
+2026-04-23,AL,Spring,BAAM Esports,3BL Esports,BAAM Esports,0.8305,0.5803,1,1
+2026-05-27,NLC,Spring,Verdant,Lundqvist Lightside,Verdant,0.8303,0.504,1,1
+2026-04-23,AL,Spring,Anubis Gaming,GnG Amazigh,Anubis Gaming,0.8302,0.5259,0,0
+2026-06-11,ASIA MASTER,,Saigon Warriors,Weibo Gaming Youth Team,Saigon Warriors,0.83,0.6061,1,1
+2026-03-24,LRN,Split 1,Icon Esports,SDM Tigres,SDM Tigres,0.8299,0.5005,1,0
+2026-05-09,LAS,Champ 1,KT Rolster Academy,Dplus Kia Academy,Dplus Kia Academy,0.8298,0.4886,1,0
+2026-04-29,EWC,,SK Gaming,Karmine Corp,Karmine Corp,0.8297,0.5158,1,0
+2026-07-06,MSI,,T1,FURIA,T1,0.8297,0.5765,1,1
+2026-05-02,LCS,Spring,Dignitas,Cloud9,Cloud9,0.8297,0.4403,1,0
+2026-03-17,FST,,Gen.G,JD Gaming,Gen.G,0.8295,0.4592,1,1
+2026-05-11,CD,Split 1,Estral Esports,Ei Nerd Esports,Estral Esports,0.8294,0.5764,1,1
+2026-05-12,EWC,,DetonatioN FocusMe,Deep Cross Gaming,Deep Cross Gaming,0.8293,0.5705,1,0
+2026-06-07,LPL,Split 2,Top Esports,Team WE,Top Esports,0.8293,0.5999,1,1
+2026-03-31,HLL,Spring,Team Phantasma,ALMO Players,Team Phantasma,0.8292,0.6,1,1
+2026-04-22,LCK,Rounds 1-2,Hanwha Life Esports,Nongshim RedForce,Hanwha Life Esports,0.829,0.5451,1,1
+2026-03-15,LJL,Winter,FENNEL,NOVEX,FENNEL,0.8286,0.577,1,1
+2026-02-03,ROL,Winter,Frites Esports Club,The Bandits,Frites Esports Club,0.8285,0.5518,1,1
+2026-04-19,LCS,Spring,Team Liquid,Dignitas,Team Liquid,0.8281,0.4444,1,1
+2026-02-13,LES,Winter,UCAM Esports,UB Alma Mater,UCAM Esports,0.828,0.6178,1,1
+2026-05-02,LAS,Champ 1,HANJIN BRION Academy,DN SOOPers Academy,DN SOOPers Academy,0.8279,0.6085,1,0
+2026-05-19,AL,Spring,Anubis Gaming,BAAM Esports,Anubis Gaming,0.8279,0.591,1,1
+2026-05-02,LCS,Spring,Dignitas,Cloud9,Cloud9,0.8276,0.4371,1,0
+2026-04-25,LCKC,Rounds 1-2,HANJIN BRION Challengers,T1 Esports Academy,T1 Esports Academy,0.8275,0.4786,1,0
+2026-01-27,ROL,Winter,Frites Esports Club,Senshi eSports,Frites Esports Club,0.8274,0.5989,1,1
+2026-03-01,LCS,Lock-In,Cloud9,LYON,Cloud9,0.8274,0.5391,0,0
+2026-06-28,MSI,,T1,Team Liquid,T1,0.8272,0.5073,1,1
+2025-12-09,KESPA,,Cloud9,DN SOOPers,Cloud9,0.8271,0.5657,1,1
+2026-06-15,ASIA MASTER,,Saigon Warriors,Top Esports Challenger,Saigon Warriors,0.8271,0.5642,0,0
+2026-07-13,PRM,Summer,VfB eSports,Berlin International Gaming,Berlin International Gaming,0.827,0.3866,1,0
+2026-05-12,LRN,Split 1,LYON Academy,SDM Tigres,SDM Tigres,0.8269,0.5787,1,0
+2026-05-05,RL,Spring,Forsaken,LODIS,Forsaken,0.8268,0.5685,0,0
+2026-02-12,AL,Winter,FN Esports,GnG Amazigh,FN Esports,0.8268,0.5669,0,0
+2026-05-14,EWC,,Galions,Shifters,Galions,0.8268,0.4996,1,1
+2026-05-14,EWC,,G2 Esports,Natus Vincere,G2 Esports,0.8268,0.5692,1,1
+2026-04-11,LCP,Split 2,CTBC Flying Oyster,DetonatioN FocusMe,CTBC Flying Oyster,0.8268,0.5729,0,0
+2026-05-17,HM,Spring,eSuba,BRUTE,eSuba,0.8267,0.5271,1,1
+2026-02-25,LPL,Split 1,Bilibili Gaming,Ninjas in Pyjamas,Bilibili Gaming,0.8266,0.5864,1,1
+2026-04-25,LAS,Champ 1,HANJIN BRION Academy,Gen.G Scholars,Gen.G Scholars,0.8262,0.4275,0,1
+2026-02-15,HW,,BRUTE,CITA Kaizen,BRUTE,0.8262,0.6116,1,1
+2026-06-14,EM,Spring,Solary,UCAM Esports,Solary,0.8261,0.5142,1,1
+2026-05-03,LPL,Split 2,LNG Esports,ThunderTalk Gaming,LNG Esports,0.8261,0.5551,1,1
+2026-04-28,ROL,Spring,Frites Esports Club,The Bandits,Frites Esports Club,0.826,0.591,1,1
+2026-05-09,LPL,Split 2,Team WE,Top Esports,Top Esports,0.826,0.4239,1,0
+2026-03-13,EM,Winter,HMBLE,3BL Esports,HMBLE,0.8259,0.5872,1,1
+2026-07-07,PRM,Summer,ROSSMANN Centaurs,Berlin International Gaming,Berlin International Gaming,0.8242,0.51,1,0
+2026-05-12,PRM,Spring,ROSSMANN Centaurs,Unicorns of Love Sexy Edition,Unicorns of Love Sexy Edition,0.8242,0.4775,1,0
+2025-12-06,KESPA,,Gen.G,Vietnam (National Team),Gen.G,0.8239,0.5386,0,0
+2026-06-07,EWC,,RED Canids,Leviatan,RED Canids,0.8238,0.5869,1,1
+2026-02-11,LPL,Split 1,LNG Esports,Team WE,LNG Esports,0.8238,0.5264,0,0
+2026-03-11,LRN,Split 1,Fuego,NCG Esports,Fuego,0.8237,0.5276,1,1
+2026-05-27,LJL,Spring,New Meta,DetonatioN FocusMe Academy,New Meta,0.8237,0.6412,1,1
+2026-04-15,RL,Spring,Barcząca Esports,LODIS,Barcząca Esports,0.8237,0.5746,0,0
+2026-05-01,TCL,Spring,Misa Esports,BoostGate Esports,Misa Esports,0.8235,0.4636,1,1
+2026-01-21,LCK,Cup,Dplus Kia,Nongshim RedForce,Dplus Kia,0.8235,0.5765,0,0
+2026-03-28,LAS,Champ 1,T1 Esports Academy Rookies,HANJIN BRION Academy,T1 Esports Academy Rookies,0.8234,0.4667,1,1
+2026-07-01,HLL,Summer,Team Phantasma,Zerolag Esports,Team Phantasma,0.8234,0.5567,1,1
+2026-04-19,LCS,Spring,LYON,Shopify Rebellion,LYON,0.8233,0.4876,1,1
+2026-06-28,MSI,,T1,Team Liquid,T1,0.8231,0.5065,1,1
+2026-05-21,LCK,Rounds 1-2,BNK FEARX,Hanwha Life Esports,Hanwha Life Esports,0.8229,0.5244,1,0
+2026-04-27,PRM,Spring,Unicorns of Love Sexy Edition,Kaufland Hangry Knights,Unicorns of Love Sexy Edition,0.8229,0.5891,1,1
+2026-04-16,HLL,Spring,GOAL,ALMO Players,GOAL,0.8228,0.612,0,0
+2026-04-22,LCK,Rounds 1-2,Hanwha Life Esports,Nongshim RedForce,Hanwha Life Esports,0.8228,0.6006,0,0
+2026-05-04,LCKC,Rounds 1-2,T1 Esports Academy,Hanwha Life Esports Challengers,T1 Esports Academy,0.8227,0.5053,1,1
+2026-04-23,LIT,Spring,HMBLE,GMBLERS Esports,HMBLE,0.8226,0.5419,1,1
+2026-04-30,EWC,,Solary,Fnatic,Solary,0.8225,0.4817,1,1
+2026-04-17,LIT,Spring,HMBLE,Zena Esports,HMBLE,0.8224,0.5039,1,1
+2026-05-13,LES,Spring,Falke Esports,Barça eSports,Barça eSports,0.8223,0.5213,1,0
+2026-05-13,LES,Spring,Movistar KOI Fénix,GIANTX iTero,Movistar KOI Fénix,0.8222,0.6083,1,1
+2026-04-05,LPL,Split 2,Bilibili Gaming,JD Gaming,Bilibili Gaming,0.822,0.497,0,0
+2026-01-16,LCK,Cup,Dplus Kia,DN SOOPers,Dplus Kia,0.8219,0.4916,1,1
+2026-04-05,LAS,Champ 1,DN SOOPers Academy,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8217,0.4948,1,0
+2026-01-26,LCKC,Kickoff,Nongshim Esports Academy,Hanwha Life Esports Challengers,Nongshim Esports Academy,0.8216,0.534,1,1
+2026-05-25,LCKC,Rounds 1-2,T1 Esports Academy,BNK FEARX Youth,T1 Esports Academy,0.8216,0.5715,1,1
+2026-07-01,PRM,Summer,ROSSMANN Centaurs,Eintracht Spandau,Eintracht Spandau,0.8215,0.4807,0,1
+2026-01-31,LCK,Cup,T1,Dplus Kia,T1,0.8214,0.5607,1,1
+2026-02-24,LPL,Split 1,Anyone's Legend,Team WE,Anyone's Legend,0.8214,0.4844,1,1
+2026-04-08,RL,Spring,devils.one inStreamly,Forsaken,Forsaken,0.8213,0.579,1,0
+2026-04-16,NACL,Spring,Conviction,Apex Mission Impossible,Conviction,0.8211,0.4129,1,1
+2026-03-24,LRN,Split 1,SDM Tigres,Icon Esports,SDM Tigres,0.8211,0.5307,1,1
+2026-04-18,LJL,,V3 Esports,VARREL YOUTH,VARREL YOUTH,0.8211,0.5251,0,1
+2026-04-18,LPL,Split 2,Invictus Gaming,Bilibili Gaming,Bilibili Gaming,0.821,0.5209,1,0
+2026-05-15,LCKC,Rounds 1-2,Gen.G Global Academy,Kiwoom DRX Challengers,Kiwoom DRX Challengers,0.821,0.5604,1,0
+2026-03-31,LRS,Split 1,Volticons,Seven Dark,Volticons,0.821,0.5899,1,1
+2026-04-22,AL,Spring,Dragons Esports,3BL Esports,Dragons Esports,0.8209,0.5376,1,1
+2026-06-10,EM,Spring,Solary,Bomba Team,Solary,0.8206,0.613,1,1
+2026-01-27,HLL,Winter,Team Phantasma,Gamespace Mediterranean College Esports,Team Phantasma,0.8206,0.5744,1,1
+2026-01-22,LCK,Cup,Gen.G,BNK FEARX,Gen.G,0.8205,0.5478,1,1
+2026-05-11,CD,Split 1,Estral Esports,Ei Nerd Esports,Estral Esports,0.8203,0.6292,1,1
+2026-04-10,LIT,Spring,StoneHenge Esports,HMBLE,HMBLE,0.8201,0.424,1,0
+2026-04-08,PRM,Spring,Eintracht Spandau,VfB eSports,Eintracht Spandau,0.8199,0.5108,1,1
+2026-04-18,LPL,Split 2,Invictus Gaming,Bilibili Gaming,Bilibili Gaming,0.8197,0.4968,0,1
+2026-03-11,LRN,Split 1,LYON Academy,Polar Squad Esports,Polar Squad Esports,0.8197,0.5106,1,0
+2026-01-20,LPL,Split 1,Bilibili Gaming,Invictus Gaming,Bilibili Gaming,0.8197,0.5797,1,1
+2026-04-09,LFL,,Ici Japon Corp. Esport,Galions,Galions,0.8196,0.5015,0,1
+2026-06-05,TCL,Spring,Misa Esports,PCIFIC Esports,Misa Esports,0.8196,0.4914,1,1
+2026-04-18,LAS,Champ 1,Hanwha Life Esports Academy,Nongshim RedForce Academy,Hanwha Life Esports Academy,0.8194,0.4982,1,1
+2026-02-19,NLC,Winter,Ruddy Corporation,Arctic Pandas,Arctic Pandas,0.8193,0.4876,1,0
+2026-01-22,LIT,Winter,HMBLE,Axolotl,HMBLE,0.8192,0.5577,1,1
+2025-12-06,KESPA,,Hanwha Life Esports,BNK FEARX,Hanwha Life Esports,0.8191,0.5509,1,1
+2026-05-16,LAS,Champ 1,Gen.G Scholars,Dplus Kia Academy,Dplus Kia Academy,0.8191,0.5522,1,0
+2026-05-14,LJL,Spring,Arneb,FENNEL,FENNEL,0.819,0.6188,0,1
+2026-05-03,LCK,Rounds 1-2,KT Rolster,HANJIN BRION,KT Rolster,0.819,0.4571,0,0
+2026-05-27,LJL,Spring,New Meta,DetonatioN FocusMe Academy,New Meta,0.8188,0.639,1,1
+2026-05-09,LEC,Spring,G2 Esports,GiantX,G2 Esports,0.8187,0.465,1,1
+2026-05-14,EWC,,Galions,Shifters,Galions,0.8186,0.5615,1,1
+2026-07-12,LRN,Split 2,3v Team,Kits Esports,3v Team,0.8178,0.5368,0,0
+2026-07-08,LRS,Split 2,Volticons,ZEN Esports,Volticons,0.8177,0.5802,1,1
+2025-10-03,LCP,,Chiefs Esports Club,Deep Cross Gaming,Deep Cross Gaming,0.8177,0.4408,1,0
+2026-03-25,EM,Winter,Solary,Unicorns of Love Sexy Edition,Solary,0.8176,0.6528,0,0
+2026-04-04,LAS,Champ 1,Nongshim RedForce Academy,Dplus Kia Academy,Dplus Kia Academy,0.8175,0.4355,0,1
+2026-06-08,EM,Spring,Frites Esports Club,FN Esports,Frites Esports Club,0.8174,0.547,1,1
+2026-03-03,LJL,Winter,RAYN Clocks,Uwinks,RAYN Clocks,0.8174,0.6211,1,1
+2026-05-28,PRM,Spring,Berlin International Gaming,E WIE EINFACH E-SPORTS,Berlin International Gaming,0.8174,0.5558,1,1
+2026-04-19,LAS,Champ 1,Nongshim RedForce Academy,Dplus Kia Academy,Dplus Kia Academy,0.8173,0.4444,1,0
+2026-04-08,RL,Spring,Bomba Team,LODIS,Bomba Team,0.8172,0.506,1,1
+2026-04-15,EBL,Spring,Lupus Esports,Partizan Sangal,Partizan Sangal,0.8172,0.4337,1,0
+2026-02-05,LPL,Split 1,ThunderTalk Gaming,Ninjas in Pyjamas,Ninjas in Pyjamas,0.8172,0.5842,1,0
+2026-05-18,CD,Split 1,Estral Esports,RED Academy,Estral Esports,0.8171,0.5606,1,1
+2026-05-14,NACL,Spring,Conviction,Dorado Gaming,Conviction,0.8168,0.651,1,1
+2026-05-17,HM,Spring,Onion Team,CITA Kaizen,CITA Kaizen,0.8165,0.5016,1,0
+2026-03-29,LAS,Champ 1,HANJIN BRION Academy,DN SOOPers Academy,DN SOOPers Academy,0.8165,0.5763,1,0
+2026-04-14,LRN,Split 1,Polar Squad Esports,SDM Tigres,SDM Tigres,0.8165,0.4993,1,0
+2026-05-10,LAS,Champ 1,Gen.G Scholars,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8165,0.4065,0,1
+2026-05-02,LAS,Champ 1,DN SOOPers Academy,HANJIN BRION Academy,DN SOOPers Academy,0.8165,0.4519,0,0
+2026-05-10,LAS,Champ 1,Gen.G Scholars,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8164,0.451,0,1
+2026-04-17,PRM,Spring,Eintracht Frankfurt,G2 NORD,G2 NORD,0.8164,0.5331,1,0
+2026-05-09,LAS,Champ 1,KT Rolster Academy,Dplus Kia Academy,Dplus Kia Academy,0.8164,0.4915,1,0
+2026-05-16,LAS,Champ 1,Dplus Kia Academy,Gen.G Scholars,Dplus Kia Academy,0.8162,0.562,1,1
+2026-03-04,EBL,Winter,Partizan Sangal,Lupus Esports,Partizan Sangal,0.8162,0.5731,1,1
+2026-03-03,LPL,Split 1,Anyone's Legend,Invictus Gaming,Anyone's Legend,0.8161,0.4919,1,1
+2026-06-09,LRN,Split 1,G3V E-sports,Fuego,Fuego,0.8161,0.5097,1,0
+2026-06-11,VCS,Summer,Saigon Warriors,SN CyberCore Esports,Saigon Warriors,0.816,0.5369,1,1
+2026-03-31,LRS,Split 1,9z Globant,Malvinas Gaming,Malvinas Gaming,0.8159,0.4361,1,0
+2026-05-01,NACL,Spring,Supernova,Blue Otter,Supernova,0.8158,0.6106,1,1
+2026-05-23,LPL,Split 2,LNG Esports,Team WE,LNG Esports,0.8157,0.5663,0,0
+2026-05-14,LES,Spring,LUA Gaming,UCAM Esports,UCAM Esports,0.8157,0.5812,1,0
+2026-02-13,LFL,,Galions,Vitality.Bee,Galions,0.8156,0.5454,0,0
+2026-05-06,HLL,Spring,Gamespace Mediterranean College Esports,WLGaming Esports,WLGaming Esports,0.8156,0.4169,1,0
+2026-05-10,LCP,Split 2,Deep Cross Gaming,DetonatioN FocusMe,Deep Cross Gaming,0.8155,0.4885,1,1
+2026-05-17,HM,Spring,Onion Team,CITA Kaizen,CITA Kaizen,0.8152,0.4415,1,0
+2026-02-12,TCL,Kickoff,Bushido Wildcats,Dark Passage,Bushido Wildcats,0.8152,0.5648,1,1
+2026-04-22,LFL,,Galions,Joblife,Galions,0.8151,0.6032,1,1
+2026-02-24,HW,,eSuba,Priority,eSuba,0.8149,0.6197,1,1
+2026-01-26,LEC,Versus,G2 Esports,Team Heretics,G2 Esports,0.8148,0.5465,1,1
+2026-05-25,LCKC,Rounds 1-2,T1 Esports Academy,BNK FEARX Youth,T1 Esports Academy,0.8147,0.5368,0,0
+2026-02-24,AL,Winter,FN Esports,BAAM Esports,FN Esports,0.8145,0.5607,1,1
+2026-03-24,LRS,Split 1,Malvinas Gaming,Seven Dark,Malvinas Gaming,0.8145,0.6205,1,1
+2026-07-06,MSI,,Bilibili Gaming,LYON,Bilibili Gaming,0.8143,0.5861,1,1
+2026-06-08,ASIA MASTER,,Saigon Dino,Weibo Gaming Youth Team,Saigon Dino,0.8142,0.6123,0,0
+2026-05-30,LCK,Rounds 1-2,BNK FEARX,T1,T1,0.8142,0.4052,1,0
+2026-05-26,RL,Spring,Bomba Team,Anonymo Esports,Bomba Team,0.814,0.5311,1,1
+2026-04-18,LCK,Rounds 1-2,KT Rolster,DN SOOPers,KT Rolster,0.8139,0.5648,1,1
+2025-12-07,KESPA,,Dplus Kia,HANJIN BRION,Dplus Kia,0.8139,0.5497,1,1
+2026-03-11,LRS,Split 1,Golden Lions,9z Globant,Golden Lions,0.8138,0.5423,0,0
+2026-03-11,EM,Winter,3BL Esports,French Flair,French Flair,0.8137,0.5117,1,0
+2026-04-30,LCKC,Rounds 1-2,Gen.G Global Academy,Dplus Kia Challengers,Dplus Kia Challengers,0.8136,0.52,1,0
+2026-03-06,EBL,Winter,Partizan Sangal,Lupus Esports,Partizan Sangal,0.8135,0.5068,1,1
+2026-01-30,AL,Winter,Dragons Esports,NextGeneration Esports,Dragons Esports,0.8133,0.5618,1,1
+2026-01-15,ROL,Winter,Dynasty,Frites Esports Club,Frites Esports Club,0.8133,0.58,1,0
+2026-02-01,LCP,Split 1,Ground Zero Gaming,DetonatioN FocusMe,Ground Zero Gaming,0.8133,0.5959,1,1
+2026-04-25,LCS,Spring,FlyQuest,Dignitas,FlyQuest,0.8132,0.5205,1,1
+2026-04-07,HLL,Spring,Team Phantasma,Gamespace Mediterranean College Esports,Team Phantasma,0.8132,0.4806,0,0
+2026-04-13,CBLOL,Split 1,FURIA,paiN Gaming,FURIA,0.8131,0.4333,0,0
+2026-04-13,LCKC,Rounds 1-2,KT Rolster Challengers,HANJIN BRION Challengers,KT Rolster Challengers,0.8131,0.5617,1,1
+2026-04-05,LAS,Champ 1,Nongshim RedForce Academy,Dplus Kia Academy,Dplus Kia Academy,0.813,0.4439,1,0
+2025-12-07,KESPA,,Japan (National Team),T1,T1,0.8129,0.5047,1,0
+2026-01-22,AL,Winter,One More Esports,Dragons Esports,Dragons Esports,0.8129,0.5455,1,0
+2026-05-21,LJL,Spring,FENNEL,Uwinks,FENNEL,0.8126,0.5849,1,1
+2026-04-25,LPL,Split 2,JD Gaming,Team WE,JD Gaming,0.8126,0.517,1,1
+2026-05-15,LJL,Spring,Rising Gaming,DetonatioN FocusMe Academy,Rising Gaming,0.8126,0.5502,1,1
+2026-04-27,PRM,Spring,Kaufland Hangry Knights,Unicorns of Love Sexy Edition,Unicorns of Love Sexy Edition,0.8124,0.5685,0,1
+2026-02-20,TCL,Kickoff,Bushido Wildcats,SU Esports,Bushido Wildcats,0.8124,0.5738,0,0
+2026-04-23,LES,Spring,Movistar KOI Fénix,LUA Gaming,Movistar KOI Fénix,0.8123,0.5938,1,1
+2026-05-15,LCKC,Rounds 1-2,Nongshim Esports Academy,Hanwha Life Esports Challengers,Nongshim Esports Academy,0.8121,0.481,0,0
+2026-04-18,LEC,Spring,SK Gaming,G2 Esports,G2 Esports,0.8119,0.47,1,0
+2026-07-03,MSI,,G2 Esports,Top Esports,G2 Esports,0.8117,0.6474,1,1
+2026-04-16,AL,Spring,FN Esports,3BL Esports,FN Esports,0.8116,0.4569,1,1
+2026-06-14,EM,Spring,Solary,UCAM Esports,Solary,0.8116,0.5437,1,1
+2026-04-12,LPL,Split 2,Weibo Gaming,Bilibili Gaming,Bilibili Gaming,0.8115,0.4979,1,0
+2026-05-02,LEC,Spring,SK Gaming,Team Vitality,Team Vitality,0.8113,0.5523,1,0
+2026-04-19,LCK,Rounds 1-2,T1,Kiwoom DRX,T1,0.8112,0.5381,1,1
+2025-10-05,LTA N,,Luminosity Gaming,SDM Tigres,Luminosity Gaming,0.8111,0.5162,1,1
+2026-05-21,RL,Spring,Forsaken,DOCISK,Forsaken,0.8111,0.5718,1,1
+2026-05-21,TCL,Spring,Ozarox Esports,Misa Esports,Misa Esports,0.8107,0.5942,1,0
+2026-02-13,AL,Winter,BAAM Esports,One More Esports,BAAM Esports,0.8106,0.5923,1,1
+2026-04-25,LCK,Rounds 1-2,HANJIN BRION,T1,T1,0.8105,0.4201,1,0
+2026-04-30,LPL,Split 2,EDward Gaming,Ultra Prime,EDward Gaming,0.8105,0.5613,0,0
+2026-03-07,AC,,Cloud9,Sentinels,Cloud9,0.8104,0.5282,0,0
+2026-05-29,LCK,Rounds 1-2,Dplus Kia,Kiwoom DRX,Dplus Kia,0.8103,0.6182,0,0
+2026-02-14,LCP,Split 1,Team Secret Whales,Fukuoka SoftBank HAWKS gaming,Team Secret Whales,0.8103,0.5412,1,1
+2026-04-15,LFL,,Esprit Shōnen,Solary,Solary,0.8102,0.5658,1,0
+2026-04-16,EWC,,Team Liquid,Shopify Rebellion,Team Liquid,0.8099,0.5702,1,1
+2026-06-08,EM,Spring,Verdant,Ruddy Corporation,Verdant,0.8098,0.4476,1,1
+2026-03-28,LAS,Champ 1,HANJIN BRION Academy,Hanwha Life Esports Academy,Hanwha Life Esports Academy,0.8098,0.5487,1,0
+2026-05-09,LCP,Split 2,Team Secret Whales,MVK Esports,Team Secret Whales,0.8097,0.5609,1,1
+2026-07-11,LRN,Split 2,LYON Academy,Fuego,Fuego,0.8097,0.4391,1,0
+2026-04-10,LFL,,Galions,Vitality.Bee,Galions,0.8096,0.5489,0,0
+2026-05-07,EBL,Spring,Magaza Esports,Washed Gaming,Magaza Esports,0.8096,0.5857,1,1
+2026-05-26,ROL,Spring,Frites Esports Club,The Bandits,Frites Esports Club,0.8096,0.5166,1,1
+2026-04-24,LCK,Rounds 1-2,Kiwoom DRX,Hanwha Life Esports,Hanwha Life Esports,0.8096,0.5073,1,0
+2026-04-29,LES,Spring,Falke Esports,Team Heretics Academy,Team Heretics Academy,0.8095,0.5507,1,0
+2026-05-23,LPL,Split 2,LNG Esports,Team WE,LNG Esports,0.8095,0.4448,0,0
+2026-05-03,LCK,Rounds 1-2,BNK FEARX,DN SOOPers,BNK FEARX,0.8094,0.5591,1,1
+2026-05-21,LFL,,TLN Pirates,Vitality.Bee,TLN Pirates,0.8093,0.5801,0,0
+2026-02-12,TCL,Kickoff,Dark Passage,Bushido Wildcats,Bushido Wildcats,0.8092,0.4844,1,0
+2026-05-03,LCP,Split 2,Team Secret Whales,CTBC Flying Oyster,Team Secret Whales,0.8092,0.6032,1,1
+2026-04-21,LRS,Split 1,Seven Dark,Golden Lions,Golden Lions,0.8092,0.5067,1,0
+2026-03-24,VCS,Spring,Saigon Dino,MVK Esports Academy,MVK Esports Academy,0.8091,0.4161,1,0
+2026-06-11,VCS,Summer,Saigon Warriors,SN CyberCore Esports,Saigon Warriors,0.8089,0.4945,1,1
+2026-07-01,LRS,Split 2,Volticons,Docta Esports,Volticons,0.8088,0.568,0,0
+2026-04-26,LPL,Split 2,Ultra Prime,LGD Gaming,LGD Gaming,0.8088,0.5122,0,1
+2026-05-10,LCP,Split 2,DetonatioN FocusMe,Deep Cross Gaming,Deep Cross Gaming,0.8087,0.6059,1,0
+2026-02-04,CCWS,,Berlin International Gaming,Eintracht Frankfurt,Berlin International Gaming,0.8087,0.5783,1,1
+2026-02-24,LPL,Split 1,Team WE,Anyone's Legend,Anyone's Legend,0.8086,0.5788,1,0
+2026-05-25,NLC,Spring,Verdant,Lund Esports Organization,Verdant,0.8086,0.5786,1,1
+2026-05-03,LCK,Rounds 1-2,BNK FEARX,DN SOOPers,BNK FEARX,0.8084,0.5718,1,1
+2026-02-22,LCS,Lock-In,Cloud9,Sentinels,Cloud9,0.8084,0.5445,1,1
+2026-07-07,HLL,Summer,The ParadOx Invaders,WLGaming Esports,WLGaming Esports,0.8082,0.4859,0,1
+2026-03-30,LCKC,Rounds 1-2,HANJIN BRION Challengers,Nongshim Esports Academy,Nongshim Esports Academy,0.8081,0.4831,1,0
+2026-05-29,HM,Spring,Bohemian Guardians,eSuba,eSuba,0.808,0.4437,1,0
+2026-02-01,LJL,,UEC eSports PlusPlus,L Guide Gaming,L Guide Gaming,0.808,0.4763,1,0
+2026-06-09,LRN,Split 1,G3V E-sports,Fuego,Fuego,0.8079,0.57,1,0
+2026-05-14,ROL,Spring,The Bandits,Myth Esports,The Bandits,0.8078,0.491,1,1
+2026-04-22,HLL,Spring,ALMO Players,WLGaming Esports,WLGaming Esports,0.8074,0.4683,1,0
+2026-05-02,LAS,Champ 1,HANJIN BRION Academy,DN SOOPers Academy,DN SOOPers Academy,0.8073,0.5225,1,0
+2026-07-09,PRM,Summer,Berlin International Gaming,TeamOrangeGaming,Berlin International Gaming,0.8072,0.5026,1,1
+2026-04-11,LEC,Spring,Movistar KOI,SK Gaming,Movistar KOI,0.8071,0.5233,1,1
+2026-04-09,LIT,Spring,EKO Esports,HMBLE,HMBLE,0.8071,0.5049,1,0
+2026-04-23,LFL,,Galions,Esprit Shōnen,Galions,0.8071,0.5757,1,1
+2026-03-14,VCS,Spring,Ngựa Hí Esports,MVK Esports Academy,MVK Esports Academy,0.8071,0.5065,1,0
+2026-04-21,LRN,Split 1,Zeu5 Esports,Fuego,Fuego,0.8068,0.4806,1,0
+2026-04-03,PRM,Spring,Unicorns of Love Sexy Edition,Eintracht Frankfurt,Unicorns of Love Sexy Edition,0.8067,0.551,1,1
+2026-04-12,LCS,Spring,Cloud9,Sentinels,Cloud9,0.8067,0.4399,0,0
+2026-04-04,LAS,Champ 1,Dplus Kia Academy,Nongshim RedForce Academy,Dplus Kia Academy,0.8066,0.4993,1,1
+2026-01-21,LFL,,Solary,Yumeea,Solary,0.8066,0.6317,1,1
+2026-04-18,HM,Spring,eSuba,EXILE esports,eSuba,0.8065,0.4466,1,1
+2026-04-22,LPL,Split 2,Weibo Gaming,Team WE,Weibo Gaming,0.8065,0.5846,1,1
+2026-04-24,AL,Spring,Anubis Gaming,JSK Esports,Anubis Gaming,0.8063,0.5602,1,1
+2026-04-27,HC,Spring,Ethereal Enigmas,Rugby Club Havířov,Ethereal Enigmas,0.8062,0.5885,1,1
+2026-04-16,AL,Spring,FN Esports,3BL Esports,FN Esports,0.806,0.512,0,0
+2026-04-04,LAS,Champ 1,HANJIN BRION Academy,Dplus Kia Academy,Dplus Kia Academy,0.806,0.4314,1,0
+2026-05-03,LCS,Spring,Shopify Rebellion,FlyQuest,FlyQuest,0.8059,0.5662,0,1
+2026-04-02,LIT,Spring,HMBLE,Colossal Gaming,HMBLE,0.8059,0.5418,1,1
+2026-05-04,LEC,Spring,Movistar KOI,Shifters,Movistar KOI,0.8056,0.5603,1,1
+2026-05-13,LES,Spring,Falke Esports,Barça eSports,Barça eSports,0.8053,0.4976,1,0
+2025-10-08,LTA N,,Luminosity Gaming,Disguised,Luminosity Gaming,0.8053,0.5911,0,0
+2026-07-09,LRS,Split 2,Golden Lions,Seven Dark,Golden Lions,0.8052,0.4634,1,1
+2026-05-21,LPLOL,Spring,Otter Side,GTZ Esports,Otter Side,0.8052,0.5602,1,1
+2026-04-03,LCK,Rounds 1-2,Gen.G,KT Rolster,Gen.G,0.8051,0.4793,1,1
+2026-04-22,AL,Spring,One More Esports,FN Esports,FN Esports,0.8047,0.4723,1,0
+2026-03-31,CD,Split 1,Estral Esports,7REX,Estral Esports,0.8047,0.5892,1,1
+2026-02-28,CD,,Nerd's Gangster's Carecas,STAINED,Nerd's Gangster's Carecas,0.8046,0.515,0,0
+2026-05-07,LES,Spring,UB Alma Mater,UCAM Esports,UCAM Esports,0.8045,0.3788,1,0
+2026-04-12,LJL,,V3 Esports,New Meta,New Meta,0.8042,0.501,1,0
+2026-04-10,AL,Spring,FN Esports,GnG Amazigh,FN Esports,0.8042,0.5451,0,0
+2026-04-25,LCP,Split 2,DetonatioN FocusMe,GAM Esports,GAM Esports,0.8038,0.4778,0,1
+2026-04-29,EWC,,SK Gaming,Karmine Corp,Karmine Corp,0.8035,0.4938,1,0
+2026-04-13,CBLOL,Split 1,FURIA,paiN Gaming,FURIA,0.8032,0.4688,1,1
+2026-04-23,LFL,,Vitality.Bee,Solary,Solary,0.8031,0.4947,1,0
+2026-04-14,HLL,Spring,Spartans EU,Team Phantasma,Team Phantasma,0.8026,0.495,1,0
+2026-02-19,HLL,Winter,Gamespace Mediterranean College Esports,WLGaming Esports,WLGaming Esports,0.8023,0.5682,1,0
+2026-05-07,LIT,Spring,HMBLE,Colossal Gaming,HMBLE,0.802,0.5193,1,1
+2026-01-29,LCK,Cup,BNK FEARX,DN SOOPers,BNK FEARX,0.8019,0.4931,0,0
+2026-06-01,LEC,Spring,Karmine Corp,GiantX,Karmine Corp,0.8019,0.5562,1,1
+2026-05-28,LJL,Spring,Rising Gaming,RAYN Clocks,Rising Gaming,0.8018,0.6084,1,1
+2026-01-15,LPL,Split 1,Anyone's Legend,Invictus Gaming,Anyone's Legend,0.8018,0.5244,1,1
+2026-05-19,LRN,Split 1,Zeu5 Esports,SDM Tigres,SDM Tigres,0.8015,0.566,1,0
+2026-04-17,PRM,Spring,Unicorns of Love Sexy Edition,E WIE EINFACH E-SPORTS,Unicorns of Love Sexy Edition,0.8014,0.6389,0,0
+2026-03-21,LAS,Champ 1,DN SOOPers Academy,T1 Esports Academy Rookies,T1 Esports Academy Rookies,0.8014,0.5146,1,0
+2026-02-19,HLL,Winter,WLGaming Esports,Gamespace Mediterranean College Esports,WLGaming Esports,0.8013,0.5835,1,1
+2026-05-23,LCK,Rounds 1-2,Nongshim RedForce,Hanwha Life Esports,Hanwha Life Esports,0.8012,0.4494,1,0
+2026-05-12,LRN,Split 1,SDM Tigres,LYON Academy,SDM Tigres,0.8011,0.4978,1,1
+2026-04-22,LCK,Rounds 1-2,Kiwoom DRX,KT Rolster,KT Rolster,0.8011,0.5404,1,0
+2026-04-22,NACL,Spring,Conviction,Winthrop University,Conviction,0.8011,0.5551,0,0
+2026-05-22,TCL,Spring,SU Esports,PCIFIC Esports,SU Esports,0.8009,0.6358,1,1
+2026-02-18,LFL,,Solary,French Flair,Solary,0.8005,0.605,0,0
+2026-04-22,LPL,Split 2,Weibo Gaming,Team WE,Weibo Gaming,0.8005,0.579,1,1
+2026-05-15,LJL,Spring,Rising Gaming,DetonatioN FocusMe Academy,Rising Gaming,0.8004,0.48,1,1
+2026-05-03,LCK,Rounds 1-2,HANJIN BRION,KT Rolster,KT Rolster,0.8002,0.4486,0,1
