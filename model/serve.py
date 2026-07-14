@@ -18,16 +18,20 @@ def load(name):
 champ_stats = load("champ_stats.json")
 synergy = load("synergy.json")
 counters = load("counters.json")
-counters_full = load("counters_full.json")  
-player_stats = load("player_stats.json")    
-teams = load("teams.json")                
+counters_full = load("counters_full.json")
+player_stats = load("player_stats.json")  
+comfort_tbl = load("comfort.json")         
+teams = load("teams.json")
+pelo = load("pelo.json")
+form_tbl = load("form.json")
+h2h_tbl = load("h2h.json")
 rosters = load("rosters.json")
 roles_map = load("roles.json")
-year_stats = load("year_stats.json")["stats"]
 lr = load("lr_model.json")
-N_DRAFT = lr.get("n_draft", 4)
+N_DRAFT = lr.get("n_draft", 3)
 ELO_BASE = lr.get("elo_base", 1500.0)
 ELO_SPREAD = lr.get("elo_spread", 400.0)
+COMFORT_K = lr.get("comfort_k", 15)
 
 lgbm = lgbm_draft = None
 if os.path.exists(os.path.join(ART, "lgbm.joblib")):
@@ -42,9 +46,8 @@ def norm(name: str) -> str:
     key = re.sub(r"[^a-z]", "", (name or "").lower())
     return ALIASES.get(key, key)
 
-# comfort (smoothed) derived from raw player stats, same k as training
-comfort = {k: (v[0] * v[1] + 0.5 * 15) / (v[1] + 15)
-           for k, v in player_stats.items()}
+def smooth(w, n, k):
+    return (w + 0.5 * k) / (n + k)
 
 ROLE_ORDER = ["top", "jng", "mid", "bot", "sup"]
 
@@ -55,7 +58,7 @@ class DraftIn(BaseModel):
     redTeam: str | None = None
 
 class SlotsIn(BaseModel):
-    blue: list[str | None] = [None] * 5   # champion name per slot (B1..B5)
+    blue: list[str | None] = [None] * 5   
     red: list[str | None] = [None] * 5
     blueTeam: str | None = None
     redTeam: str | None = None
@@ -79,30 +82,57 @@ def assign_roles(champs):
     return out
 
 def side_features(champs, team):
-    wr = np.mean([champ_stats["champ_wr"].get(c, 0.5) for c in champs]) if champs else 0.5
+    """(champ_wr, synergy, comfort, champ_exp, player_elo) for one side."""
+    wr = np.mean([champ_stats["champ_wr"].get(c, 0.5)
+                  for c in champs]) if champs else 0.5
     pairs = [synergy.get(f"{a}|{b}", 0.5)
              for a, b in combinations(sorted(champs), 2)] or [0.5]
     syn = float(np.mean(pairs))
-    prio = np.nanmean([year_stats.get(c, {}).get("prio") or np.nan
-                       for c in champs]) if champs else np.nan
-    comf = 0.5
-    if team in rosters and champs:
-        role_assign = assign_roles(champs)
-        vals = []
-        for i, r in enumerate(ROLE_ORDER):
-            if r in role_assign and rosters[team][i]:
-                key = f"{rosters[team][i].strip().lower()}|{role_assign[r]}"
-                vals.append(comfort.get(key, 0.5))
-        if vals:
-            comf = float(np.mean(vals))
-    return wr, syn, np.nan_to_num(prio), comf
+    comf, cexp, pel = 0.5, 0.0, ELO_BASE
+    ros = rosters.get(team or "")
+    if ros:
+        players = [p.strip().lower() for p in ros if p]
+        if players:
+            pel = float(np.mean([pelo.get(p, ELO_BASE) for p in players]))
+        if champs:
+            role_assign = assign_roles(champs)
+            cv, ev = [], []
+            for i, r in enumerate(ROLE_ORDER):
+                if r in role_assign and ros[i]:
+                    key = f"{ros[i].strip().lower()}|{role_assign[r]}"
+                    w, n = comfort_tbl.get(key, [0.0, 0.0])
+                    cv.append(smooth(w, n, COMFORT_K))
+                    ev.append(np.log1p(n))
+            if cv:
+                comf, cexp = float(np.mean(cv)), float(np.mean(ev))
+    return wr, syn, comf, cexp, pel
 
-def lr_prob(xs, draft_only=False):
-    coef = np.array(lr["coef"])
-    z = lr["intercept"] + xs[:N_DRAFT] @ coef[:N_DRAFT]
-    if not draft_only:
-        z += xs[N_DRAFT:] @ coef[N_DRAFT:]
+def team_form(team):
+    w, n = form_tbl.get(team or "", [0.0, 0.0])
+    return smooth(w, n, 10)
+
+def logit(p, eps=1e-6):
+    p = np.clip(p, eps, 1 - eps)
+    return np.log(p / (1 - p))
+
+def lr_prob(x, draft_only=False):
+    if draft_only:
+        xs = ((x[:N_DRAFT] - np.array(lr["scaler_mean_draft"]))
+              / np.array(lr["scaler_scale_draft"]))
+        z = lr["intercept_draft"] + xs @ np.array(lr["coef_draft"])
+    else:
+        xs = (x - np.array(lr["scaler_mean"])) / np.array(lr["scaler_scale"])
+        z = lr["intercept"] + xs @ np.array(lr["coef"])
     return 1.0 / (1.0 + np.exp(-float(z)))
+
+def ensemble_prob(x, draft_only=False):
+    p_lr = lr_prob(x, draft_only)
+    m = lgbm_draft if draft_only else lgbm
+    if m is None:
+        return p_lr
+    xv = x[:N_DRAFT] if draft_only else x
+    p_gb = float(m.predict_proba(xv.reshape(1, -1))[0, 1])
+    return float(1 / (1 + np.exp(-(logit(p_lr) + logit(p_gb)) / 2)))
 
 @app.get("/teams")
 def list_teams():
@@ -123,8 +153,8 @@ def predict(d: DraftIn):
     if not blue and not red and not d.blueTeam and not d.redTeam:
         return {"draftOnly": 0.5, "withTeam": 0.5, "note": "empty draft"}
 
-    bwr, bsyn, bprio, bcomf = side_features(blue, d.blueTeam)
-    rwr, rsyn, rprio, rcomf = side_features(red, d.redTeam)
+    bwr, bsyn, bcomf, bexp, bpelo = side_features(blue, d.blueTeam)
+    rwr, rsyn, rcomf, rexp, rpelo = side_features(red, d.redTeam)
 
     broles, rroles = assign_roles(blue), assign_roles(red)
     cs = []
@@ -139,24 +169,20 @@ def predict(d: DraftIn):
 
     elo_diff = (teams.get(d.blueTeam or "", ELO_BASE)
                 - teams.get(d.redTeam or "", ELO_BASE)) / ELO_SPREAD
+    h2h_w, h2h_n = h2h_tbl.get(f"{d.blueTeam}|{d.redTeam}", [0.0, 0.0])
 
     x = np.array([bwr - rwr, bsyn - rsyn, counter_score,
-                  bprio - rprio, elo_diff, bcomf - rcomf])
-    xs = (x - np.array(lr["scaler_mean"])) / np.array(lr["scaler_scale"])
-
+                  elo_diff, bcomf - rcomf, (bpelo - rpelo) / ELO_SPREAD,
+                  team_form(d.blueTeam) - team_form(d.redTeam),
+                  smooth(h2h_w, h2h_n, 6) - 0.5, bexp - rexp])
 
     completeness = (len(blue) + len(red)) / 10.0
     shrink = 0.35 + 0.65 * completeness
     def sq(p):
         return round(0.5 + (p - 0.5) * shrink, 4)
 
-    if lgbm is not None and lgbm_draft is not None:
-        p_draft = float(lgbm_draft.predict_proba(
-            x[:N_DRAFT].reshape(1, -1))[0, 1])
-        p_full = float(lgbm.predict_proba(x.reshape(1, -1))[0, 1])
-    else:
-        p_draft = lr_prob(xs, draft_only=True)
-        p_full = lr_prob(xs, draft_only=False)
+    p_draft = ensemble_prob(x, draft_only=True)
+    p_full = ensemble_prob(x, draft_only=False)
 
     return {"draftOnly": sq(p_draft), "withTeam": sq(p_full),
             "features": dict(zip(lr["features"], x.round(4).tolist()))}

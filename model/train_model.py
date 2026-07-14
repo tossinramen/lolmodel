@@ -9,7 +9,6 @@ from itertools import combinations
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, log_loss, roc_auc_score
@@ -23,24 +22,35 @@ except ImportError:
     print("WARNING: lightgbm not installed - run `pip install lightgbm`.")
 
 DATA_DIR = "data"
+UNPROC_DIR = "unprocessed_data"
 OUT_DIR = os.path.join("model", "artifacts")
 TEST_YEAR = 2026
 SMOOTH_GAMES = 25
-MIN_PAIR_GAMES = 8
+COMFORT_K = 15
 ROLES = ["top", "jng", "mid", "bot", "sup"]
-
 
 ELO_BASE = 1500.0
 ELO_K = 24.0
-ELO_SPREAD = 400.0        
-ELO_SEASON_REGRESS = 0.35   
+ELO_SPREAD = 400.0
+ELO_SEASON_REGRESS = 0.35
+PELO_K = 16.0
+PELO_SEASON_REGRESS = 0.20
+
+# exponential-decay half-lives (days) for the sequential tables
+HL_CHAMP = 60      # champion winrate (meta moves fast)
+HL_SYN = 60        # champion-pair synergy
+HL_COMFORT = 720   # player-champion comfort (skill is sticky)
+HL_FORM = 45       # team recent form
+HL_H2H = 365       # head-to-head
+SAMPLE_HL_YEARS = 1.5   # training-sample recency weight
 
 
 FEATURES = [
-    "champ_wr_diff", "synergy_diff", "counter_score", "prio_diff", 
-    "elo_diff", "comfort_diff",                                 
+    "champ_wr_diff", "synergy_diff", "counter_score",          
+    "elo_diff", "comfort_diff", "pelo_diff", "form_diff",      
+    "h2h_diff", "champ_exp_diff",
 ]
-N_DRAFT = 4
+N_DRAFT = 3
 
 ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
            "renataglasc": "renata"}
@@ -65,158 +75,126 @@ def smooth(wins, games, prior=0.5, k=SMOOTH_GAMES):
     return (wins + prior * k) / (games + k)
 
 
+class Decayed:
+    __slots__ = ("hl_days", "w", "n", "t")
+
+    def __init__(self, half_life_days):
+        self.hl_days = half_life_days
+        self.w = defaultdict(float)
+        self.n = defaultdict(float)
+        self.t = {}
+
+    def peek(self, key, now, k=SMOOTH_GAMES):
+        last = self.t.get(key)
+        if last is None:
+            return smooth(0.0, 0.0, k=k), 0.0
+        f = 0.5 ** ((now - last).days / self.hl_days)
+        w, n = self.w[key] * f, self.n[key] * f
+        return smooth(w, n, k=k), n
+
+    def update(self, key, win, now):
+        last = self.t.get(key)
+        if last is not None:
+            f = 0.5 ** ((now - last).days / self.hl_days)
+            self.w[key] *= f
+            self.n[key] *= f
+        self.t[key] = now
+        self.w[key] += win
+        self.n[key] += 1.0
+
+    def snapshot(self, now, min_n=0.0):
+        out = {}
+        for key, last in self.t.items():
+            f = 0.5 ** ((now - last).days / self.hl_days)
+            w, n = self.w[key] * f, self.n[key] * f
+            if n >= min_n:
+                out[key] = [round(w, 4), round(n, 4)]
+        return out
+
+
+def load_game_meta():
+    meta = {}
+    for f in sorted(glob.glob(os.path.join(UNPROC_DIR, "lol_data_*.csv"))):
+        try:
+            df = pd.read_csv(f, usecols=["gameid", "date"],
+                             low_memory=False).drop_duplicates("gameid")
+        except ValueError:
+            continue
+        for gid, dt in zip(df["gameid"], df["date"]):
+            if isinstance(dt, str):
+                meta[str(gid)] = dt
+    return meta
 
 def load_matches():
     files = sorted(glob.glob(os.path.join(DATA_DIR, "lol_data_*.csv")))
     if not files:
         sys.exit(f"No match files found in {DATA_DIR}/ - run from LOLMODEL root.")
+    meta = load_game_meta()
     games = []
     for f in files:
         print(f"  reading {f}")
         df = pd.read_csv(f, low_memory=False)
-        for _, row in df.iterrows():
-            lg = row.get("league")
-            if not isinstance(lg, str):
-                lg = row.get("player1_league")
-            g = {"gameid": row.get("gameid"), "year": int(row["year"]),
-                 "patch": row.get("patch"),
-                 "league": lg.strip().upper() if isinstance(lg, str) else None,
-                 "blue": {}, "red": {},
-                 "blue_team": None, "red_team": None, "blue_win": None}
+        n = len(df)
+        lg = df["league"] if "league" in df else df.get("player1_league")
+        leagues = (lg.astype(str).str.strip().str.upper().values
+                   if lg is not None else [None] * n)
+        dates = (df["date"].values if "date" in df else [None] * n)
+        cols = {}
+        for i in range(1, 11):
+            cols[i] = {
+                "side": df[f"player{i}_side"].astype(str).str.lower().values,
+                "pos": df[f"player{i}_position"].astype(str).str.lower().values,
+                "champ": [norm(c) for c in df[f"player{i}_champion"].values],
+                "player": df[f"player{i}_playername"].astype(str)
+                            .str.strip().str.lower().values,
+                "team": df[f"player{i}_teamname"].values,
+                "result": pd.to_numeric(df[f"player{i}_result"],
+                                        errors="coerce").values,
+            }
+        gid_col = df["gameid"].astype(str).values
+        yr_col = df["year"].astype(int).values
+        patch_col = df["patch"].values
+        for r in range(n):
+            g = {"gameid": gid_col[r], "year": int(yr_col[r]),
+                 "patch": patch_col[r], "league": leagues[r],
+                 "blue": {}, "red": {}, "blue_team": None, "red_team": None,
+                 "blue_win": None}
             ok = True
             for i in range(1, 11):
-                side = str(row.get(f"player{i}_side", "")).lower()
-                posn = str(row.get(f"player{i}_position", "")).lower()
-                champ = norm(row.get(f"player{i}_champion"))
-                if side not in ("blue", "red") or posn not in ROLES or not champ:
+                c = cols[i]
+                sd, po, ch = c["side"][r], c["pos"][r], c["champ"][r]
+                if sd not in ("blue", "red") or po not in ROLES or not ch:
                     ok = False
                     break
-                g[side][posn] = {"champ": champ,
-                                 "player": str(row.get(f"player{i}_playername", ""))}
-                g[f"{side}_team"] = row.get(f"player{i}_teamname")
-                if side == "blue":
-                    g["blue_win"] = int(row.get(f"player{i}_result", 0))
-            if ok and len(g["blue"]) == 5 and len(g["red"]) == 5:
-                games.append(g)
-    games.sort(key=lambda g: (g["year"], str(g["patch"]), str(g["gameid"])))
-    print(f"  loaded {len(games)} complete games")
+                g[sd][po] = {"champ": ch, "player": c["player"][r]}
+                g[f"{sd}_team"] = c["team"][r]
+                if sd == "blue":
+                    g["blue_win"] = int(c["result"][r])
+            if not (ok and len(g["blue"]) == 5 and len(g["red"]) == 5):
+                continue
+            dt = dates[r] if isinstance(dates[r], str) else meta.get(g["gameid"])
+            try:
+                g["date"] = pd.Timestamp(dt) if isinstance(dt, str) else None
+            except ValueError:
+                g["date"] = None
+            games.append(g)
+
+    n_dated = sum(1 for g in games if g["date"] is not None)
+    print(f"  loaded {len(games)} complete games ({n_dated} with true dates)")
+    games.sort(key=lambda g: (
+        g["date"] if g["date"] is not None
+        else pd.Timestamp(f"{g['year']}-01-01"),
+        str(g["gameid"])))
+    # undated games fall back to Jan 1 of their year; fill with a sensible
+    # timestamp so the decay math still works
+    prev = None
+    for g in games:
+        if g["date"] is None:
+            g["date"] = prev if prev is not None \
+                else pd.Timestamp(f"{g['year']}-01-01")
+        prev = g["date"]
     return games
 
-def build_champ_tables(train_games):
-    wins, cnt = defaultdict(float), defaultdict(int)
-    pair_w, pair_n = defaultdict(float), defaultdict(int)
-    role_cnt = defaultdict(lambda: defaultdict(int))
-    n_games = len(train_games)
-
-    for g in train_games:
-        for side, win in (("blue", g["blue_win"]), ("red", 1 - g["blue_win"])):
-            champs = []
-            for r, info in g[side].items():
-                c = info["champ"]
-                champs.append(c)
-                wins[c] += win
-                cnt[c] += 1
-                role_cnt[c][r] += 1
-            for a, b in combinations(sorted(champs), 2):
-                pair_w[(a, b)] += win
-                pair_n[(a, b)] += 1
-
-    champ_wr = {c: smooth(wins[c], cnt[c]) for c in cnt}
-    champ_presence = {c: cnt[c] / (2 * n_games) for c in cnt}
-    synergy = {f"{a}|{b}": smooth(pair_w[(a, b)], pair_n[(a, b)])
-               for (a, b) in pair_n if pair_n[(a, b)] >= MIN_PAIR_GAMES}
-    roles = {c: max(rc, key=rc.get) for c, rc in role_cnt.items()}
-    return champ_wr, champ_presence, synergy, roles, cnt
-
-def build_elo_seq(games, region_aware=True, base=ELO_BASE, K=ELO_K,
-                  spread=ELO_SPREAD, season_regress=ELO_SEASON_REGRESS):
-    """Point-in-time Elo per team BEFORE each game.
-
-    region_aware=True:
-      - a team's region is the first league it is seen in (a domestic
-        league for almost all teams, since internationals come later)
-      - a NEW team seeds at the current mean rating of its region
-      - at each season boundary a team regresses toward its REGION mean
-        (rosters change, but an LCK roster is still probably LCK-level)
-    region_aware=False: seed at `base`, regress toward `base`.
-
-    Returns (per_game, final): per_game[i] = (blue_elo, red_elo) computed
-    strictly before games[i]; final = {team: rating} for serve time.
-    """
-    rating, region_of, last_year = {}, {}, {}
-    members = defaultdict(set)
-
-    def region_mean(reg):
-        vals = [rating[t] for t in members.get(reg, ()) if t in rating]
-        return float(np.mean(vals)) if vals else base
-
-    def get(team, reg, year):
-        if team not in rating:
-            if region_aware and reg:
-                rating[team] = region_mean(reg)
-                region_of[team] = reg
-                members[reg].add(team)
-            else:
-                rating[team] = base
-            last_year[team] = year
-            return rating[team]
-        if year != last_year[team]:
-            tgt = (region_mean(region_of[team])
-                   if region_aware and team in region_of else base)
-            rating[team] += season_regress * (tgt - rating[team])
-            last_year[team] = year
-        return rating[team]
-
-    per_game = []
-    for g in games:
-        bt, rt, yr, reg = g["blue_team"], g["red_team"], g["year"], g.get("league")
-        rb, rr = get(bt, reg, yr), get(rt, reg, yr)
-        per_game.append((rb, rr))
-        exp_b = 1.0 / (1.0 + 10.0 ** ((rr - rb) / spread))
-        s = g["blue_win"]
-        rating[bt] = rb + K * (s - exp_b)
-        rating[rt] = rr + K * ((1 - s) - (1 - exp_b))
-    return per_game, dict(rating)
-
-def build_comfort_seq(games, k=15):
-    """Expanding, time-ordered per-(player, champ) winrate BEFORE each game."""
-    w, n = defaultdict(float), defaultdict(int)
-
-    def key(slot):
-        return f"{slot['player'].strip().lower()}|{slot['champ']}"
-
-    per_game = []
-    for g in games:
-        pair = []
-        for side in ("blue", "red"):
-            vals = [smooth(w[key(g[side][r])], n[key(g[side][r])], k=k)
-                    for r in g[side]]
-            pair.append(float(np.mean(vals)))
-        per_game.append(tuple(pair))
-        
-        for side, win in (("blue", g["blue_win"]), ("red", 1 - g["blue_win"])):
-            for r in g[side]:
-                kk = key(g[side][r])
-                w[kk] += win
-                n[kk] += 1
-
-    final_smoothed = {kk: smooth(w[kk], n[kk], k=k) for kk in n}
-    final_raw = {kk: [round(w[kk] / n[kk], 4), int(n[kk])] for kk in n}
-    return per_game, final_smoothed, final_raw
-
-def build_rosters(games, year=TEST_YEAR):
-    rosters = {}
-    for g in games:
-        if g["year"] != year:
-            continue
-        for side in ("blue", "red"):
-            team = g[f"{side}_team"]
-            if not isinstance(team, str):
-                continue
-            rosters.setdefault(team, {})
-            for r, info in g[side].items():
-                rosters[team][r] = info["player"]
-    return {t: [d.get(r, "") for r in ROLES] for t, d in rosters.items()}
 
 def load_counters():
     """Returns (simple, full): simple['a|b']=wr, full['a|b']=[wr, gd15, matches]."""
@@ -240,62 +218,161 @@ def load_counters():
         break
     return simple, full
 
-def load_champ_year_stats():
-    stats = defaultdict(dict)
-    for f in glob.glob(os.path.join(DATA_DIR, "lol_champions_*_cleaned.csv")):
-        year = int(re.search(r"(\d{4})", f).group(1))
-        df = pd.read_csv(f)
-        for _, r in df.iterrows():
-            c = norm(r["Champion"])
-            stats[year][c] = {
-                "prio": pct(r.get("PrioScore")),
-                "wr": pct(r.get("Winrate")),
-                "gd15": pd.to_numeric(r.get("GD@15"), errors="coerce"),
-                "xpd15": pd.to_numeric(r.get("XPD@15"), errors="coerce"),
-            }
-    return stats
+
+def build_rosters(games, year=TEST_YEAR):
+    rosters = {}
+    for g in games:
+        if g["year"] != year:
+            continue
+        for side in ("blue", "red"):
+            team = g[f"{side}_team"]
+            if not isinstance(team, str):
+                continue
+            rosters.setdefault(team, {})
+            for r, info in g[side].items():
+                rosters[team][r] = info["player"]
+    return {t: [d.get(r, "") for r in ROLES] for t, d in rosters.items()}
 
 
+def build_features(games, counters, region_aware=True):
+    """Single chronological pass. Every feature for game i is computed from
+    games strictly before i (point-in-time, no leakage), with exponential
+    time decay so recent games count more. Returns (X, y, snapshots)."""
+    champ_dec = Decayed(HL_CHAMP)
+    syn_dec = Decayed(HL_SYN)
+    comf_dec = Decayed(HL_COMFORT)
+    form_dec = Decayed(HL_FORM)
+    h2h_dec = Decayed(HL_H2H)
+    comf_raw_w, comf_raw_n = defaultdict(float), defaultdict(int)
 
-def featurize(g, T, elo_pair=None, comfort_pair=None):
-    def side_vals(side):
-        champs = {r: g[side][r]["champ"] for r in g[side]}
-        wr = np.mean([T["champ_wr"].get(c, 0.5) for c in champs.values()])
-        pairs = [T["synergy"].get(f"{a}|{b}", 0.5)
-                 for a, b in combinations(sorted(champs.values()), 2)]
-        syn = np.mean(pairs)
-      
-        ys = T["year_stats"].get(g["year"] - 1, {})
-        prio = np.nanmean([ys.get(c, {}).get("prio", np.nan)
-                           for c in champs.values()])
-        comf = np.mean([T["comfort"].get(
-            f"{g[side][r]['player'].strip().lower()}|{champs[r]}", 0.5)
-            for r in champs])
-        return wr, syn, prio, comf
+    elo, region_of, last_year = {}, {}, {}
+    members = defaultdict(set)
+    pelo, plast = {}, {}
+    role_cnt = defaultdict(lambda: defaultdict(int))
+    presence_cnt = defaultdict(int)
 
-    bwr, bsyn, bprio, bcomf = side_vals("blue")
-    rwr, rsyn, rprio, rcomf = side_vals("red")
-    if comfort_pair is not None:           
-        bcomf, rcomf = comfort_pair
+    def region_mean(reg):
+        vals = [elo[t] for t in members.get(reg, ()) if t in elo]
+        return float(np.mean(vals)) if vals else ELO_BASE
 
-    cs = []
-    for r in ROLES:
-        if r in g["blue"] and r in g["red"]:
-            a, b = g["blue"][r]["champ"], g["red"][r]["champ"]
-            if f"{a}|{b}" in T["counters"]:
-                cs.append(T["counters"][f"{a}|{b}"] - 0.5)
-            elif f"{b}|{a}" in T["counters"]:
-                cs.append(0.5 - T["counters"][f"{b}|{a}"])
-    counter_score = np.mean(cs) if cs else 0.0
+    def elo_get(team, reg, year):
+        if team not in elo:
+            elo[team] = region_mean(reg) if (region_aware and reg) else ELO_BASE
+            region_of[team] = reg
+            members[reg].add(team)
+            last_year[team] = year
+            return elo[team]
+        if year != last_year[team]:
+            tgt = (region_mean(region_of[team])
+                   if region_aware and region_of.get(team) else ELO_BASE)
+            elo[team] += ELO_SEASON_REGRESS * (tgt - elo[team])
+            last_year[team] = year
+        return elo[team]
 
-    if elo_pair is not None:              
-        elo_diff = (elo_pair[0] - elo_pair[1]) / ELO_SPREAD
-    else:                                
-        elo_diff = (T["teams"].get(g["blue_team"], ELO_BASE)
-                    - T["teams"].get(g["red_team"], ELO_BASE)) / ELO_SPREAD
+    def pelo_get(p, year):
+        if p not in pelo:
+            pelo[p], plast[p] = ELO_BASE, year
+            return ELO_BASE
+        if year != plast[p]:
+            pelo[p] += PELO_SEASON_REGRESS * (ELO_BASE - pelo[p])
+            plast[p] = year
+        return pelo[p]
 
-    return [bwr - rwr, bsyn - rsyn, counter_score,
-            np.nan_to_num(bprio - rprio), elo_diff, bcomf - rcomf]
+    X = np.zeros((len(games), len(FEATURES)))
+    y = np.zeros(len(games), dtype=int)
+    for gi, g in enumerate(games):
+        now, yr = g["date"], g["year"]
+        bt, rt = g["blue_team"], g["red_team"]
+        y[gi] = g["blue_win"]
+
+        vals = {}
+        for side in ("blue", "red"):
+            champs = {r: g[side][r]["champ"] for r in g[side]}
+            clist = sorted(champs.values())
+            wr = np.mean([champ_dec.peek(c, now)[0] for c in clist])
+            syn = np.mean([syn_dec.peek(f"{a}|{b}", now, k=10)[0]
+                           for a, b in combinations(clist, 2)])
+            cd, cn = zip(*[comf_dec.peek(
+                f"{g[side][r]['player']}|{champs[r]}", now, k=COMFORT_K)
+                for r in champs])
+            pel = np.mean([pelo_get(g[side][r]["player"], yr) for r in champs])
+            vals[side] = (wr, syn, float(np.mean(cd)),
+                          float(np.mean(np.log1p(cn))), pel)
+
+        cs = []
+        for role in ROLES:
+            a, b = g["blue"][role]["champ"], g["red"][role]["champ"]
+            if f"{a}|{b}" in counters:
+                cs.append(counters[f"{a}|{b}"] - 0.5)
+            elif f"{b}|{a}" in counters:
+                cs.append(0.5 - counters[f"{b}|{a}"])
+
+        rb = elo_get(bt, g["league"], yr)
+        rr = elo_get(rt, g["league"], yr)
+        b, r_ = vals["blue"], vals["red"]
+        X[gi] = [
+            b[0] - r_[0],                                   # champ_wr_diff
+            b[1] - r_[1],                                   # synergy_diff
+            float(np.mean(cs)) if cs else 0.0,              # counter_score
+            (rb - rr) / ELO_SPREAD,                         # elo_diff
+            b[2] - r_[2],                                   # comfort_diff
+            (b[4] - r_[4]) / ELO_SPREAD,                    # pelo_diff
+            (form_dec.peek(bt, now, k=10)[0]
+             - form_dec.peek(rt, now, k=10)[0]),            # form_diff
+            h2h_dec.peek(f"{bt}|{rt}", now, k=6)[0] - 0.5,  # h2h_diff
+            b[3] - r_[3],                                   # champ_exp_diff
+        ]
+
+
+        s = g["blue_win"]
+        exp_b = 1.0 / (1.0 + 10.0 ** ((rr - rb) / ELO_SPREAD))
+        elo[bt] = rb + ELO_K * (s - exp_b)
+        elo[rt] = rr + ELO_K * ((1 - s) - (1 - exp_b))
+        pb = np.mean([pelo[g["blue"][r]["player"]] for r in g["blue"]])
+        pr = np.mean([pelo[g["red"][r]["player"]] for r in g["red"]])
+        exp_pb = 1.0 / (1.0 + 10.0 ** ((pr - pb) / ELO_SPREAD))
+        for r in g["blue"]:
+            pelo[g["blue"][r]["player"]] += PELO_K * (s - exp_pb)
+        for r in g["red"]:
+            pelo[g["red"][r]["player"]] += PELO_K * ((1 - s) - (1 - exp_pb))
+
+        form_dec.update(bt, s, now)
+        form_dec.update(rt, 1 - s, now)
+        h2h_dec.update(f"{bt}|{rt}", s, now)
+        h2h_dec.update(f"{rt}|{bt}", 1 - s, now)
+        for side, win in (("blue", s), ("red", 1 - s)):
+            champs = [g[side][r]["champ"] for r in g[side]]
+            for c in champs:
+                champ_dec.update(c, win, now)
+                presence_cnt[c] += 1
+            for a, bb in combinations(sorted(champs), 2):
+                syn_dec.update(f"{a}|{bb}", win, now)
+            for r in g[side]:
+                kk = f"{g[side][r]['player']}|{g[side][r]['champ']}"
+                comf_dec.update(kk, win, now)
+                comf_raw_w[kk] += win
+                comf_raw_n[kk] += 1
+                role_cnt[g[side][r]["champ"]][r] += 1
+
+    now = games[-1]["date"]
+    snapshots = {
+        "champ": champ_dec.snapshot(now),
+        "synergy": syn_dec.snapshot(now, min_n=2.0),
+        "comfort": comf_dec.snapshot(now),
+        "form": form_dec.snapshot(now),
+        "h2h": h2h_dec.snapshot(now, min_n=0.5),
+        "teams": {t: round(v, 2) for t, v in elo.items()},
+        "pelo": {p: round(v, 2) for p, v in pelo.items()},
+        "roles": {c: max(rc, key=rc.get) for c, rc in role_cnt.items()},
+        "presence": {c: presence_cnt[c] / (2 * len(games))
+                     for c in presence_cnt},
+        "counts": dict(presence_cnt),
+        "player_raw": {kk: [round(comf_raw_w[kk] / comf_raw_n[kk], 4),
+                            int(comf_raw_n[kk])] for kk in comf_raw_n},
+        "snapshot_date": str(now),
+    }
+    return X, y, snapshots
+
 
 def make_lgbm():
     return lgb.LGBMClassifier(
@@ -303,6 +380,39 @@ def make_lgbm():
         max_depth=4, subsample=0.8, colsample_bytree=0.9,
         reg_lambda=1.0, random_state=42, verbose=-1)
 
+def sample_weights(years, ref_year):
+    return 0.5 ** ((ref_year - years) / SAMPLE_HL_YEARS)
+
+def fit_models(X, y, yrs, cols=None):
+    """Fit LR + LGBM on (X, y) with recency sample weights."""
+    if cols is not None:
+        X = X[:, cols]
+    sw = sample_weights(yrs, yrs.max())
+    scaler = StandardScaler().fit(X)
+    lr = LogisticRegression(C=1.0, max_iter=2000).fit(
+        scaler.transform(X), y, sample_weight=sw)
+    lgbm = None
+    if HAS_LGBM:
+        cut = int(len(X) * 0.85)
+        lgbm = make_lgbm()
+        lgbm.fit(X[:cut], y[:cut], sample_weight=sw[:cut],
+                 eval_set=[(X[cut:], y[cut:])],
+                 callbacks=[lgb.early_stopping(100, verbose=False)])
+    return scaler, lr, lgbm
+
+def predict_ens(scaler, lr, lgbm, X, cols=None):
+    """Average LR and LGBM in logit space."""
+    if cols is not None:
+        X = X[:, cols]
+    p_lr = lr.predict_proba(scaler.transform(X))[:, 1]
+    if lgbm is None:
+        return p_lr, p_lr, p_lr
+    p_gb = lgbm.predict_proba(X)[:, 1]
+    eps = 1e-6
+    z = (np.log(np.clip(p_lr, eps, 1 - eps) / np.clip(1 - p_lr, eps, 1 - eps))
+         + np.log(np.clip(p_gb, eps, 1 - eps)
+                  / np.clip(1 - p_gb, eps, 1 - eps))) / 2
+    return p_lr, p_gb, 1 / (1 + np.exp(-z))
 
 
 def main():
@@ -310,276 +420,162 @@ def main():
     print("Loading data...")
     games = load_matches()
     counters, counters_full = load_counters()
-    year_stats = load_champ_year_stats()
 
-    n_league = sum(1 for g in games if g.get("league"))
-    print(f"  league info found on {n_league}/{len(games)} games"
-          + ("" if n_league else
-             " (no 'league' column -> both Elo variants will be identical)"))
-
-    train = [g for g in games if g["year"] < TEST_YEAR]
-    test = [g for g in games if g["year"] >= TEST_YEAR]
-    print(f"  train: {len(train)} games (<{TEST_YEAR}), test: {len(test)} games")
-
-    champ_wr, presence, synergy, roles, champ_cnt = build_champ_tables(train)
-    comfort_seq, comfort_final, player_raw = build_comfort_seq(games)
-    rosters = build_rosters(games)
-
-    T = {"champ_wr": champ_wr, "presence": presence, "synergy": synergy,
-         "counters": counters, "year_stats": year_stats,
-         "comfort": comfort_final}
-
-    def build_xy(elo_seq):
-        X, y, Xt, yt = [], [], [], []
-        for g, ep, cf in zip(games, elo_seq, comfort_seq):
-            row = featurize(g, T, elo_pair=ep, comfort_pair=cf)
-            if g["year"] < TEST_YEAR:
-                X.append(row); y.append(g["blue_win"])
-            else:
-                Xt.append(row); yt.append(g["blue_win"])
-        return tuple(map(np.asarray, (X, y, Xt, yt)))
-
-    def fit_lr_lgbm(X, y):
-        scaler = StandardScaler().fit(X)
-        lr_m = LogisticRegression(C=1.0, max_iter=2000).fit(
-            scaler.transform(X), y)
-        lgbm_m = None
-        if HAS_LGBM:
-            cut = int(len(X) * 0.85)
-            lgbm_m = make_lgbm()
-            lgbm_m.fit(X[:cut], y[:cut], eval_set=[(X[cut:], y[cut:])],
-                       callbacks=[lgb.early_stopping(100, verbose=False)])
-        return scaler, lr_m, lgbm_m
-
-    elo_variants = {
-        "plain":        build_elo_seq(games, region_aware=False),
-        "region-aware": build_elo_seq(games, region_aware=True),
-    }
-    variant_rows, variant_score, trained = [], {}, {}
-    for vname, (seq, final) in elo_variants.items():
-        Xv, yv, Xtv, ytv = build_xy(seq)
-        scaler_v, lr_v, lgbm_v = fit_lr_lgbm(Xv, yv)
-        trained[vname] = (Xv, yv, Xtv, ytv, scaler_v, lr_v, lgbm_v)
-        if len(ytv) == 0:
-            continue
-        rows = [("LogReg", lr_v.predict_proba(scaler_v.transform(Xtv))[:, 1])]
-        if lgbm_v is not None:
-            rows.append(("LightGBM", lgbm_v.predict_proba(Xtv)[:, 1]))
-        for mname, p in rows:
-            variant_rows.append(
-                f"  {vname:<14}{mname:<10}"
-                f"AUC={roc_auc_score(ytv, p):.3f}  "
-                f"acc={accuracy_score(ytv, p > 0.5):.3f}  "
-                f"logloss={log_loss(ytv, p):.3f}")
-        variant_score[vname] = roc_auc_score(ytv, rows[-1][1])
-
-    best_variant = (max(variant_score, key=variant_score.get)
-                    if variant_score else "region-aware")
-    elo_seq, elo_final = elo_variants[best_variant]
-    X, y, Xt, yt, scaler, lr, lgbm = trained[best_variant]
-    Xs, Xts = scaler.transform(X), scaler.transform(Xt)
-
-  
-    lr_draft = LogisticRegression(C=1.0, max_iter=2000).fit(Xs[:, :N_DRAFT], y)
-    gbm = HistGradientBoostingClassifier(
-        max_depth=3, learning_rate=0.05, max_iter=400,
-        validation_fraction=0.15, random_state=42).fit(X, y)
-    lgbm_draft = None
-    if HAS_LGBM:
-        cut = int(len(X) * 0.85)
-        lgbm_draft = make_lgbm()
-        lgbm_draft.fit(X[:cut, :N_DRAFT], y[:cut],
-                       eval_set=[(X[cut:, :N_DRAFT], y[cut:])],
-                       callbacks=[lgb.early_stopping(100, verbose=False)])
-
-    def scores(p):
-        return (roc_auc_score(yt, p), accuracy_score(yt, p > 0.5), log_loss(yt, p))
+    yrs_all = np.array([g["year"] for g in games])
+    tr_mask = yrs_all < TEST_YEAR
+    te_mask = yrs_all >= TEST_YEAR
+    print(f"  train: {tr_mask.sum()} games (<{TEST_YEAR}), "
+          f"test: {te_mask.sum()} games")
 
     lines = []
     lines.append("=" * 70)
     lines.append("DRAFT WIN-PROBABILITY - MODEL COMPARISON & FEATURE REPORT")
-    lines.append(f"Train: years < {TEST_YEAR} ({len(y)} games)   "
-                 f"Test: {TEST_YEAR} ({len(yt)} games)")
-    lines.append(f"Blue-side base winrate in train: {y.mean():.3f}")
+    lines.append(f"Train: years < {TEST_YEAR} ({tr_mask.sum()} games)   "
+                 f"Test: {TEST_YEAR} ({te_mask.sum()} games)")
+    lines.append("All sequential features are point-in-time with exponential")
+    lines.append(f"time decay (champ/syn {HL_CHAMP}d, comfort {HL_COMFORT}d, "
+                 f"form {HL_FORM}d, h2h {HL_H2H}d half-life).")
     lines.append("=" * 70)
     lines.append("")
-    lines.append("ELO VARIANT COMPARISON on the 2026 holdout")
+
+    def scores(yt, p):
+        return (roc_auc_score(yt, p), accuracy_score(yt, p > 0.5),
+                log_loss(yt, p))
+
+
+    lines.append(f"ELO VARIANT COMPARISON on the {TEST_YEAR} holdout")
     lines.append("(region-aware: new teams seed at their region's mean rating")
     lines.append(" and regress toward it between seasons; plain: 1500 for all)")
     lines.append("-" * 70)
-    lines.extend(variant_rows or ["  (no holdout games)"])
-    lines.append(f"  -> using '{best_variant}' Elo below and in exported artifacts")
+    variant_data, variant_score = {}, {}
+    for vname, ra in (("plain", False), ("region-aware", True)):
+        Xv, yv, snap_v = build_features(games, counters, region_aware=ra)
+        variant_data[vname] = (Xv, yv, snap_v)
+        if te_mask.sum() == 0:
+            continue
+        sc_v, lr_v, gb_v = fit_models(Xv[tr_mask], yv[tr_mask],
+                                      yrs_all[tr_mask])
+        _, _, p_ens = predict_ens(sc_v, lr_v, gb_v, Xv[te_mask])
+        a, ac, ll = scores(yv[te_mask], p_ens)
+        lines.append(f"  {vname:<14}Ensemble  AUC={a:.3f}  acc={ac:.3f}  "
+                     f"logloss={ll:.3f}")
+        variant_score[vname] = a
+    best_variant = (max(variant_score, key=variant_score.get)
+                    if variant_score else "region-aware")
+    lines.append(f"  -> using '{best_variant}' Elo below and in exported "
+                 f"artifacts")
     lines.append("")
-    lines.append("MODEL COMPARISON (full model: draft + team features)")
-    lines.append("-" * 70)
 
-    model_probs = {}
-    if len(yt) > 0:
-        model_probs["LogReg (old)"] = lr.predict_proba(Xts)[:, 1]
-        model_probs["HistGBM"] = gbm.predict_proba(Xt)[:, 1]
-        if lgbm is not None:
-            model_probs["LightGBM"] = lgbm.predict_proba(Xt)[:, 1]
-        for name, p in model_probs.items():
-            auc, acc, ll = scores(p)
-            lines.append(f"  {name:<14} AUC={auc:.3f}  acc={acc:.3f}  "
+    X, y, snapshots = variant_data[best_variant]
+    Xtr, ytr, ytr_yrs = X[tr_mask], y[tr_mask], yrs_all[tr_mask]
+    Xte, yte = X[te_mask], y[te_mask]
+    rosters = build_rosters(games)
+
+    scaler, lr, lgbm = fit_models(Xtr, ytr, ytr_yrs)
+    draft_cols = list(range(N_DRAFT))
+    scaler_d, lr_d, lgbm_d = fit_models(Xtr, ytr, ytr_yrs, cols=draft_cols)
+
+    if len(yte) > 0:
+        p_lr, p_gb, p_ens = predict_ens(scaler, lr, lgbm, Xte)
+        p_lr_d, p_gb_d, p_ens_d = predict_ens(scaler_d, lr_d, lgbm_d, Xte,
+                                              cols=draft_cols)
+
+        lines.append("MODEL COMPARISON (full model: draft + team features)")
+        lines.append("-" * 70)
+        for name, p in (("LogReg", p_lr), ("LightGBM", p_gb),
+                        ("Ensemble", p_ens)):
+            a, ac, ll = scores(yte, p)
+            lines.append(f"  {name:<14} AUC={a:.3f}  acc={ac:.3f}  "
                          f"logloss={ll:.3f}")
-        best_name = max(model_probs, key=lambda k: scores(model_probs[k])[0])
-        lines.append(f"  -> Best on {TEST_YEAR} holdout: {best_name}")
-    lines.append("")
+        lines.append("  -> Ensemble (LR+LGBM logit average) is exported")
+        lines.append("")
 
-  
-    if len(yt) > 0:
         lines.append(f"BACKTEST {TEST_YEAR}: PURELY DRAFT vs DRAFT + TEAM")
         lines.append("(% of games where the favored side actually won)")
         lines.append("-" * 70)
         lines.append(f"  {'model':<10}{'features':<14}{'acc':>8}{'AUC':>8}"
                      f"{'logloss':>10}")
-        p_lr_d = lr_draft.predict_proba(Xts[:, :N_DRAFT])[:, 1]
-        p_lr_f = model_probs["LogReg (old)"]
-        rows = [("LogReg", "draft only", p_lr_d),
-                ("LogReg", "draft+team", p_lr_f)]
-        p_lgbm_d = p_lgbm_f = None
-        if lgbm is not None:
-            p_lgbm_d = lgbm_draft.predict_proba(Xt[:, :N_DRAFT])[:, 1]
-            p_lgbm_f = model_probs["LightGBM"]
-            rows += [("LightGBM", "draft only", p_lgbm_d),
-                     ("LightGBM", "draft+team", p_lgbm_f)]
-        for m, f, p in rows:
-            auc, acc, ll = scores(p)
-            lines.append(f"  {m:<10}{f:<14}{acc:>7.1%}{auc:>8.3f}{ll:>10.3f}")
-        if p_lgbm_d is not None:
-            gain_pts = (accuracy_score(yt, p_lgbm_f > 0.5)
-                        - accuracy_score(yt, p_lgbm_d > 0.5)) * 100
-            lines.append(f"  -> team information adds {gain_pts:+.1f} accuracy "
-                         f"points (LightGBM)")
+        for m, f, p in (("Ensemble", "draft only", p_ens_d),
+                        ("Ensemble", "draft+team", p_ens)):
+            a, ac, ll = scores(yte, p)
+            lines.append(f"  {m:<10}{f:<14}{ac:>7.1%}{a:>8.3f}{ll:>10.3f}")
+        gain = (accuracy_score(yte, p_ens > 0.5)
+                - accuracy_score(yte, p_ens_d > 0.5)) * 100
+        lines.append(f"  -> team information adds {gain:+.1f} accuracy points")
         lines.append("")
 
-   
-        lines.append("TEAM WEIGHT SWEEP")
-        lines.append("(w scales the team contribution in logit space AFTER")
-        lines.append(" training: 0.0 = team ignored, 1.0 = the weight the model")
-        lines.append(" learned from training data, 2.0 = team influence doubled.")
-        lines.append(" Diagnostic only - don't hard-code the best w, that would")
-        lines.append(" be tuning on the test set.)")
+        # ---- feature importance ------------------------------------------
+        imp_model = lgbm if lgbm is not None else lr
+        perm = permutation_importance(imp_model, Xte, yte, n_repeats=15,
+                                      scoring="roc_auc", random_state=42)
+        coefs = lr.coef_[0]
+        gain_imp = (lgbm.booster_.feature_importance("gain")
+                    if lgbm is not None else np.zeros(len(FEATURES)))
+        gain_imp = gain_imp / (gain_imp.sum() or 1)
+        order = np.argsort(-perm.importances_mean)
+        lines.append("FEATURE IMPORTANCE - sorted highest to lowest")
+        lines.append(f"(perm = AUC lost when the feature is shuffled on the "
+                     f"{TEST_YEAR} test set)")
         lines.append("-" * 70)
-        header = f"  {'w':>5}{'LR acc':>9}{'LR AUC':>9}"
-        if p_lgbm_d is not None:
-            header += f"{'LGBM acc':>10}{'LGBM AUC':>10}"
-        lines.append(header)
-
-        eps = 1e-6
-        z_draft_part = lr.intercept_[0] + Xts[:, :N_DRAFT] @ lr.coef_[0][:N_DRAFT]
-        z_team_part = Xts[:, N_DRAFT:] @ lr.coef_[0][N_DRAFT:]
-        if p_lgbm_d is not None:
-            ld = np.log(np.clip(p_lgbm_d, eps, 1-eps)
-                        / np.clip(1-p_lgbm_d, eps, 1-eps))
-            lf = np.log(np.clip(p_lgbm_f, eps, 1-eps)
-                        / np.clip(1-p_lgbm_f, eps, 1-eps))
-
-        weights = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9,
-                   1.0, 1.25, 1.5, 2.0]
-        best_w, best_acc = None, -1
-        for w in weights:
-            p_lr_w = 1 / (1 + np.exp(-(z_draft_part + w * z_team_part)))
-            auc_l, acc_l, _ = scores(p_lr_w)
-            row = f"  {w:>5.2f}{acc_l:>8.1%}{auc_l:>9.3f}"
-            if p_lgbm_d is not None:
-                p_g_w = 1 / (1 + np.exp(-(ld + w * (lf - ld))))
-                auc_g, acc_g, _ = scores(p_g_w)
-                row += f"{acc_g:>9.1%}{auc_g:>10.3f}"
-                if acc_g > best_acc:
-                    best_acc, best_w = acc_g, w
-            else:
-                if acc_l > best_acc:
-                    best_acc, best_w = acc_l, w
-            lines.append(row)
-        lines.append(f"  -> best weight on {TEST_YEAR}: w={best_w:.2f} "
-                     f"(acc={best_acc:.1%})")
-        lines.append("  If best w is ~1.0 the learned team weighting is already")
-        lines.append("  near-optimal for the holdout year.")
+        lines.append(f"  {'feature':<16}{'perm_imp':>10}{'+/-':>8}"
+                     f"{'lgbm_gain%':>12}{'lr_coef':>10}")
+        for i in order:
+            lines.append(f"  {FEATURES[i]:<16}{perm.importances_mean[i]:>10.4f}"
+                         f"{perm.importances_std[i]:>8.4f}"
+                         f"{100*gain_imp[i]:>11.1f}%{coefs[i]:>10.3f}")
         lines.append("")
 
 
-    imp_model = lgbm if lgbm is not None else gbm
-    if len(yt) > 50:
-        perm = permutation_importance(imp_model, Xt, yt, n_repeats=30,
-                                      scoring="roc_auc", random_state=42)
-    else:
-        perm = permutation_importance(imp_model, X, y, n_repeats=10,
-                                      scoring="roc_auc", random_state=42)
-    coefs = lr.coef_[0]
-    gain = (lgbm.booster_.feature_importance("gain")
-            if lgbm is not None else np.zeros(len(FEATURES)))
-    gain = gain / (gain.sum() or 1)
-
-    order = np.argsort(-perm.importances_mean)
-    lines.append("FEATURE IMPORTANCE - sorted highest to lowest")
-    lines.append("(perm = AUC lost when the feature is shuffled on the 2026")
-    lines.append(" test set; NEGATIVE perm means the feature actively HURTS)")
-    lines.append("-" * 70)
-    lines.append(f"  {'feature':<16}{'perm_imp':>10}{'+/-':>8}"
-                 f"{'lgbm_gain%':>12}{'lr_coef':>10}")
-    for i in order:
-        lines.append(f"  {FEATURES[i]:<16}{perm.importances_mean[i]:>10.4f}"
-                     f"{perm.importances_std[i]:>8.4f}"
-                     f"{100*gain[i]:>11.1f}%{coefs[i]:>10.3f}")
-    lines.append("")
-
-    keep = [FEATURES[i] for i in order
-            if perm.importances_mean[i] - perm.importances_std[i] > 0]
-    drop = [FEATURES[i] for i in order if perm.importances_mean[i] < 0]
-    weak = [FEATURES[i] for i in order
-            if FEATURES[i] not in keep and FEATURES[i] not in drop]
-    lines.append(f"KEEP (clearly useful):        {', '.join(keep) or 'none'}")
-    lines.append(f"WEAK (noise, low impact):     {', '.join(weak) or 'none'}")
-    lines.append(f"REMOVE (negative impact):     {', '.join(drop) or 'none'}")
-    lines.append("")
-    lines.append("DATA WORTH ADDING")
-    lines.append("-" * 70)
-    lines.append(" 1. Patch-level champion stats (season averages hide meta shifts)")
-    lines.append(" 2. Recency decay on comfort/synergy counters")
-    lines.append(" 3. Champion class composition (AD/AP split, engage, frontline)")
-    lines.append(" 4. Per-patch solo-queue winrates as priors for rare pro picks")
-    lines.append(" 5. Best-of series context (game number, side selection)")
+    scaler, lr, lgbm = fit_models(X, y, yrs_all)
+    scaler_d, lr_d, lgbm_d = fit_models(X, y, yrs_all, cols=draft_cols)
+    lines.append("Exported models are refit on ALL games (train + test) so")
+    lines.append("serving uses every game played to date.")
 
     report_txt = "\n".join(lines)
     print("\n" + report_txt)
     with open(os.path.join(OUT_DIR, "feature_report.txt"), "w") as f:
         f.write(report_txt)
 
-
-    teams_2026 = {t: elo_final.get(t, ELO_BASE) for t in rosters}
-    json.dump({"champ_wr": champ_wr, "presence": presence,
-               "counts": champ_cnt},
+    # ---- artifacts --------------------------------------------------------
+    champ_wr = {c: round(smooth(w, n), 4)
+                for c, (w, n) in snapshots["champ"].items()}
+    json.dump({"champ_wr": champ_wr, "presence": snapshots["presence"],
+               "counts": snapshots["counts"]},
               open(os.path.join(OUT_DIR, "champ_stats.json"), "w"))
-    json.dump(synergy, open(os.path.join(OUT_DIR, "synergy.json"), "w"))
+    json.dump({k: round(smooth(w, n, k=10), 4)
+               for k, (w, n) in snapshots["synergy"].items()},
+              open(os.path.join(OUT_DIR, "synergy.json"), "w"))
     json.dump(counters, open(os.path.join(OUT_DIR, "counters.json"), "w"))
     json.dump(counters_full,
               open(os.path.join(OUT_DIR, "counters_full.json"), "w"))
-    json.dump(player_raw,
+    json.dump(snapshots["player_raw"],
               open(os.path.join(OUT_DIR, "player_stats.json"), "w"))
-    json.dump(teams_2026, open(os.path.join(OUT_DIR, "teams.json"), "w"))
+    json.dump(snapshots["comfort"],
+              open(os.path.join(OUT_DIR, "comfort.json"), "w"))
+    teams_now = {t: snapshots["teams"].get(t, ELO_BASE) for t in rosters}
+    json.dump(teams_now, open(os.path.join(OUT_DIR, "teams.json"), "w"))
+    json.dump(snapshots["pelo"], open(os.path.join(OUT_DIR, "pelo.json"), "w"))
+    json.dump(snapshots["form"], open(os.path.join(OUT_DIR, "form.json"), "w"))
+    json.dump(snapshots["h2h"], open(os.path.join(OUT_DIR, "h2h.json"), "w"))
     json.dump(rosters, open(os.path.join(OUT_DIR, "rosters.json"), "w"))
-    json.dump(roles, open(os.path.join(OUT_DIR, "roles.json"), "w"))
-
-    latest = (TEST_YEAR - 1 if (TEST_YEAR - 1) in year_stats
-              else (max(year_stats) if year_stats else None))
-    json.dump({"year": latest, "stats": {
-        c: {k: (None if pd.isna(v) else v) for k, v in d.items()}
-        for c, d in year_stats.get(latest, {}).items()}},
-        open(os.path.join(OUT_DIR, "year_stats.json"), "w"))
+    json.dump(snapshots["roles"], open(os.path.join(OUT_DIR, "roles.json"), "w"))
     json.dump({"features": FEATURES, "n_draft": N_DRAFT,
                "elo_base": ELO_BASE, "elo_spread": ELO_SPREAD,
                "elo_variant": best_variant,
+               "comfort_k": COMFORT_K,
+               "snapshot_date": snapshots["snapshot_date"],
                "coef": lr.coef_[0].tolist(),
                "intercept": float(lr.intercept_[0]),
                "scaler_mean": scaler.mean_.tolist(),
-               "scaler_scale": scaler.scale_.tolist()},
+               "scaler_scale": scaler.scale_.tolist(),
+               "coef_draft": lr_d.coef_[0].tolist(),
+               "intercept_draft": float(lr_d.intercept_[0]),
+               "scaler_mean_draft": scaler_d.mean_.tolist(),
+               "scaler_scale_draft": scaler_d.scale_.tolist()},
               open(os.path.join(OUT_DIR, "lr_model.json"), "w"))
-    joblib.dump(gbm, os.path.join(OUT_DIR, "gbm.joblib"))
     if lgbm is not None:
         joblib.dump(lgbm, os.path.join(OUT_DIR, "lgbm.joblib"))
-        joblib.dump(lgbm_draft, os.path.join(OUT_DIR, "lgbm_draft.joblib"))
+        joblib.dump(lgbm_d, os.path.join(OUT_DIR, "lgbm_draft.joblib"))
     print(f"\nArtifacts written to {OUT_DIR}/")
 
 if __name__ == "__main__":

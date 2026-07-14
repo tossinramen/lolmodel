@@ -10,7 +10,7 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 YEARS = ["2026"]
 
 COLUMNS_TO_KEEP = [
-    "gameid", "league", "year", "split", "patch", "participantid", "side", "position", 
+    "gameid", "league", "year", "split", "playoffs", "date", "game", "patch", "participantid", "side", "position",
     "playername", "teamname", "champion", "pick1", "pick2", "pick3", "pick4", "pick5", 
     "gamelength", "result", "kills", "deaths", "assists", "teamkills", "teamdeaths", 
     "team kpm", "ckpm", "firstdragon", "dragons", "elders", "firstherald", 
@@ -48,7 +48,8 @@ def clean_and_flatten():
         cols = [c for c in COLUMNS_TO_KEEP if c in df.columns]
         df = df[cols]
 
-        game_meta_cols = ["gameid", "league", "year", "split", "patch", "gamelength"]
+        game_meta_cols = ["gameid", "league", "year", "split", "playoffs",
+                          "date", "game", "patch", "gamelength"]
         valid_meta_cols = [c for c in game_meta_cols if c in df.columns]
         game_metadata = df[df["participantid"] == 100][valid_meta_cols].drop_duplicates(subset=["gameid"])
 
