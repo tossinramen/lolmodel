@@ -1,10 +1,3 @@
-"""Side-by-side calibration: draft-only vs draft+team (the 'with team
-strength' bar on the draft page) on 2026, with MSI and LCK Rounds 1-2
-subsets. Also exports every 2026 game where the full model gave the
-favorite >= 80% to high_confidence_2026.csv.
-
-Run from repo root:  python model/calibration_compare.py
-"""
 import csv
 import os
 import sys

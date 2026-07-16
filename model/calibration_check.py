@@ -1,9 +1,3 @@
-"""Calibration check on the 2026 holdout: when the model says the favorite
-has X% to win, does the favorite actually win X% of the time?
-
-Run from repo root:  python model/calibration_check.py
-(Reuses train_model's point-in-time feature builder; takes a few minutes.)
-"""
 import numpy as np
 
 from train_model import (TEST_YEAR, build_features, fit_models, load_counters,
@@ -23,7 +17,7 @@ def main():
     _, _, p = predict_ens(scaler, lr, lgbm, X[te])
     yt = y[te]
 
-    fav_p = np.maximum(p, 1 - p)               # confidence in the favorite
+    fav_p = np.maximum(p, 1 - p)            
     fav_won = (p > 0.5) == (yt == 1)
 
     print(f"\nCALIBRATION ON {TEST_YEAR} ({te.sum()} games)")

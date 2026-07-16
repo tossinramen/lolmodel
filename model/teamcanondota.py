@@ -71,8 +71,7 @@ def build_team_aliases(games):
             if (a, b) in checked:
                 continue
             checked.add((a, b))
-            # two distinct official orgs are never the same team, even if
-            # nickname-keyed cores overlap (stand-ins, generic names)
+           
             if a in OFFICIAL_SET and b in OFFICIAL_SET:
                 continue
             if len(core[a] & core[b]) >= MIN_SHARED:
@@ -88,7 +87,7 @@ def build_team_aliases(games):
             continue
         official = [t for t in members if t in OFFICIAL_SET]
         if len(official) > 1:
-            # transitive merge chained two real orgs together - too risky
+            
             continue
         canon = official[0] if official else max(members,
                                                  key=lambda t: n_games[t])
