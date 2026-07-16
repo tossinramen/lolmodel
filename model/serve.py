@@ -1,6 +1,9 @@
 import json
 import os
 import re
+import time
+import urllib.request
+import uuid
 from itertools import combinations
 
 import joblib
@@ -55,6 +58,33 @@ ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
 def norm(name: str) -> str:
     key = re.sub(r"[^a-z]", "", (name or "").lower())
     return ALIASES.get(key, key)
+
+
+def _tkey(s):
+    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+
+
+TEAM_BY_KEY = {_tkey(t): t for t in teams}
+
+
+def resolve_team(name):
+    """Map external team names (lolesports, Polymarket) onto artifact keys.
+
+    Exact -> normalized -> unique substring. Returns the input unchanged if
+    nothing matches, so lookups fall back to defaults as before."""
+    if not name or name in teams:
+        return name
+    k = _tkey(name)
+    if k in TEAM_BY_KEY:
+        return TEAM_BY_KEY[k]
+    if k:
+        cands = [t for kk, t in TEAM_BY_KEY.items()
+                 if len(kk) >= 3 and (k in kk or kk in k)]
+        if len(cands) == 1:
+            return cands[0]
+        if cands:
+            return min(cands, key=lambda t: abs(len(_tkey(t)) - len(k)))
+    return name
 
 def smooth(w, n, k):
     return (w + 0.5 * k) / (n + k)
