@@ -39,6 +39,16 @@ if os.path.exists(os.path.join(ART, "lgbm.joblib")):
 if os.path.exists(os.path.join(ART, "lgbm_draft.joblib")):
     lgbm_draft = joblib.load(os.path.join(ART, "lgbm_draft.joblib"))
 
+# kills / game-length projections (train with model/train_projections.py)
+pace = kills_model = length_model = None
+if os.path.exists(os.path.join(ART, "pace.json")):
+    pace = load("pace.json")
+    kills_model = joblib.load(os.path.join(ART, "lgbm_kills.joblib"))
+    length_model = joblib.load(os.path.join(ART, "lgbm_length.joblib"))
+team_league = (load("team_league.json")
+               if os.path.exists(os.path.join(ART, "team_league.json"))
+               else {})
+
 ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
            "renataglasc": "renata"}
 
@@ -134,6 +144,42 @@ def ensemble_prob(x, draft_only=False):
     p_gb = float(m.predict_proba(xv.reshape(1, -1))[0, 1])
     return float(1 / (1 + np.exp(-(logit(p_lr) + logit(p_gb)) / 2)))
 
+def project(blue, red, blue_team, red_team):
+    """Projected kills per side + game length from the pace regressors."""
+    if pace is None:
+        return {}
+    lg = (team_league.get(blue_team or "")
+          or team_league.get(red_team or "") or "")
+    lk = pace["league_k"].get(lg, pace["global_k"])
+    ll = pace["league_len"].get(lg, pace["global_len"])
+
+    def champ_mean(tbl, champs, dflt):
+        vals = [tbl.get(c, dflt) for c in champs]
+        return float(np.mean(vals)) if vals else dflt
+
+    bck = champ_mean(pace["champ_k"], blue, lk / 2)
+    rck = champ_mean(pace["champ_k"], red, lk / 2)
+    bkf = pace["team_kf"].get(blue_team or "", lk / 2)
+    bka = pace["team_ka"].get(blue_team or "", lk / 2)
+    rkf = pace["team_kf"].get(red_team or "", lk / 2)
+    rka = pace["team_ka"].get(red_team or "", lk / 2)
+    xb = [bck, rck, bkf, bka, rkf, rka, lk, 1.0]
+    xr = [rck, bck, rkf, rka, bkf, bka, lk, 0.0]
+    bk = float(kills_model.predict(np.array([xb]))[0])
+    rk = float(kills_model.predict(np.array([xr]))[0])
+
+    xl = [champ_mean(pace["champ_len"], blue, ll),
+          champ_mean(pace["champ_len"], red, ll),
+          pace["team_len"].get(blue_team or "", ll),
+          pace["team_len"].get(red_team or "", ll), ll]
+    dur = float(length_model.predict(np.array([xl]))[0])
+
+    return {"expDuration": round(dur, 2),
+            "expKills": round(bk + rk, 1),
+            "expBlueKills": round(bk, 1),
+            "expRedKills": round(rk, 1)}
+
+
 @app.get("/teams")
 def list_teams():
     return sorted(teams.keys())
@@ -185,7 +231,8 @@ def predict(d: DraftIn):
     p_full = ensemble_prob(x, draft_only=False)
 
     return {"draftOnly": sq(p_draft), "withTeam": sq(p_full),
-            "features": dict(zip(lr["features"], x.round(4).tolist()))}
+            "features": dict(zip(lr["features"], x.round(4).tolist())),
+            **project(blue, red, d.blueTeam, d.redTeam)}
 
 @app.post("/slotstats")
 def slotstats(d: SlotsIn):

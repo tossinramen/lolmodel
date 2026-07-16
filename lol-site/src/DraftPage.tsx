@@ -564,26 +564,38 @@ const filteredChampions = useMemo(() => {
       />
 
       {(expDuration != null || expKills != null) && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '36px', padding: '7px 20px', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '11px', letterSpacing: '1.5px' }}>
-          {expDuration != null && (
-            <span style={{ color: C.textMid }}>
-              EXPECTED GAME LENGTH{' '}
-              <span style={{ color: C.goldBright, fontWeight: 700, letterSpacing: '0.5px' }}>{fmtMinutes(expDuration)}</span>
-            </span>
-          )}
-          {expKills != null && (
-            <span style={{ color: C.textMid }}>
-              EXPECTED KILLS{' '}
-              <span style={{ color: C.goldBright, fontWeight: 700, letterSpacing: '0.5px' }}>{expKills.total.toFixed(1)}</span>
-              {expKills.blue != null && expKills.red != null && (
-                <span style={{ letterSpacing: '0.5px' }}>
-                  {' '}(<span style={{ color: C.blueBright, fontWeight: 700 }}>{expKills.blue.toFixed(1)}</span>
-                  {' – '}
-                  <span style={{ color: C.redBright, fontWeight: 700 }}>{expKills.red.toFixed(1)}</span>)
-                </span>
-              )}
-            </span>
-          )}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 48px', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '11px', letterSpacing: '1.5px' }}>
+          <span style={{ color: C.textMid, width: '330px' }}>
+            {expKills?.blue != null && (
+              <>
+                PROJ. KILLS{' '}
+                <span style={{ color: C.blueBright, fontWeight: 700, fontSize: '13px', letterSpacing: '0.5px' }}>{expKills.blue.toFixed(1)}</span>
+              </>
+            )}
+          </span>
+          <span style={{ color: C.textMid, textAlign: 'center' }}>
+            {expDuration != null && (
+              <>
+                PROJ. GAME TIME{' '}
+                <span style={{ color: C.goldBright, fontWeight: 700, fontSize: '13px', letterSpacing: '0.5px' }}>{fmtMinutes(expDuration)}</span>
+              </>
+            )}
+            {expDuration != null && expKills != null && <span style={{ color: C.textDim }}>{'  ·  '}</span>}
+            {expKills != null && (
+              <>
+                TOTAL KILLS{' '}
+                <span style={{ color: C.goldBright, fontWeight: 700, fontSize: '13px', letterSpacing: '0.5px' }}>{expKills.total.toFixed(1)}</span>
+              </>
+            )}
+          </span>
+          <span style={{ color: C.textMid, width: '330px', textAlign: 'right' }}>
+            {expKills?.red != null && (
+              <>
+                <span style={{ color: C.redBright, fontWeight: 700, fontSize: '13px', letterSpacing: '0.5px' }}>{expKills.red.toFixed(1)}</span>
+                {' '}PROJ. KILLS
+              </>
+            )}
+          </span>
         </div>
       )}
 

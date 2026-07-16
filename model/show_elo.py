@@ -2,10 +2,17 @@
 
 Usage (from repo root):
     python model/show_elo.py              # rating table + Elo-gap effect curves
+    python model/show_elo.py LCK          # only teams from one league
     python model/show_elo.py T1 GenG      # head-to-head team-only breakdown
 
 Team names in head-to-head mode are matched case-insensitively as
 substrings, so "python model/show_elo.py t1 gen" works.
+
+NOTE ON CROSS-REGION COMPARISONS: Elo and pelo are earned almost entirely
+inside a team's own league - regions only meet at MSI/EWC/Worlds. A 1790
+in the LFL is NOT the same strength as a 1790 in the LCK; an ERL team can
+farm weak local opponents to a huge rating. Ratings are only directly
+comparable within a league, which is why the table shows one.
 """
 import json
 import os
@@ -62,6 +69,36 @@ def ens_prob(x):
     return 1.0 / (1.0 + np.exp(-z))
 
 
+def team_leagues():
+    """team -> league, cached in artifacts/team_league.json."""
+    cache = os.path.join(ART, "team_league.json")
+    if os.path.exists(cache):
+        with open(cache) as f:
+            return json.load(f)
+    import pandas as pd
+    from collections import Counter, defaultdict
+    csv = os.path.join("data", "lol_data_2026_cleaned.csv")
+    out = {}
+    if os.path.exists(csv):
+        df = pd.read_csv(csv, usecols=["league", "player1_teamname",
+                                       "player6_teamname"], low_memory=False)
+        cnt = defaultdict(Counter)
+        # international events would otherwise mask a team's home league
+        intl = {"MSI", "EWC", "FST", "CCWS", "ASIA MASTER"}
+        for lg, t1, t6 in zip(df["league"], df["player1_teamname"],
+                              df["player6_teamname"]):
+            lg = str(lg).strip().upper()
+            for t in (t1, t6):
+                if isinstance(t, str):
+                    cnt[t][lg] += 1
+        for t, c in cnt.items():
+            home = [(n, lg) for lg, n in c.items() if lg not in intl]
+            out[t] = max(home)[1] if home else c.most_common(1)[0][0]
+        with open(cache, "w") as f:
+            json.dump(out, f)
+    return out
+
+
 def roster_pelo(team):
     ros = [p.strip().lower() for p in rosters.get(team, []) if p]
     if not ros:
@@ -85,22 +122,32 @@ def effect_table(feat, gaps, scale_by_spread=True):
         print(f"  {g:>6}  {lr_prob(x):>8.1%}  {p:>9.1%}  {p - base:>+7.1%}")
 
 
-def main_table():
-    print(f"CURRENT TEAM RATINGS  (snapshot: {lr.get('snapshot_date', '?')})")
-    print(f"{'#':>3}  {'team':<28}{'team elo':>9}{'avg pelo':>10}"
-          f"{'form':>7}")
-    print("-" * 60)
+def main_table(league=None):
+    lg_map = team_leagues()
+    title = f" - {league} ONLY" if league else ""
+    print(f"CURRENT TEAM RATINGS{title}  "
+          f"(snapshot: {lr.get('snapshot_date', '?')})")
+    print(f"{'#':>3}  {'team':<28}{'league':<8}{'team elo':>9}"
+          f"{'avg pelo':>10}{'form':>7}")
+    print("-" * 68)
     rows = []
     for t, e in teams.items():
+        lg = lg_map.get(t, "?")
+        if league and lg != league:
+            continue
         rp = roster_pelo(t)
-        rows.append((t, e, rp, form_wr(t)))
-    rows.sort(key=lambda r: -(r[2] if r[2] is not None else 0))
-    for i, (t, e, rp, fw) in enumerate(rows, 1):
+        rows.append((t, lg, e, rp, form_wr(t)))
+    rows.sort(key=lambda r: -(r[3] if r[3] is not None else 0))
+    for i, (t, lg, e, rp, fw) in enumerate(rows, 1):
         rps = f"{rp:9.1f}" if rp is not None else "        -"
-        print(f"{i:>3}  {t:<28}{e:>9.1f} {rps}{fw:>7.1%}")
+        print(f"{i:>3}  {t:<28}{lg:<8}{e:>9.1f} {rps}{fw:>7.1%}")
 
     print("\n(sorted by avg pelo - the model's strongest feature; team elo")
     print(" barely matters: perm importance 0.0027 vs 0.0350 for pelo)")
+    print("\nRatings are earned WITHIN a league - regions rarely play each")
+    print("other, so an ERL/minor-league rating is inflated relative to")
+    print("LCK/LPL. Compare teams within one league, e.g.:")
+    print("    python model/show_elo.py LCK")
 
     print("\nEFFECT OF A TEAM-ELO GAP (all other features even, blue ahead)")
     effect_table("elo_diff", [0, 25, 50, 100, 150, 200, 300])
@@ -169,5 +216,13 @@ def matchup(a, b):
 if __name__ == "__main__":
     if len(sys.argv) == 3:
         matchup(sys.argv[1], sys.argv[2])
+    elif len(sys.argv) == 2:
+        arg = sys.argv[1].strip().upper()
+        if arg in set(team_leagues().values()):
+            main_table(league=arg)
+        else:
+            sys.exit(f"'{sys.argv[1]}' is not a league in the data. "
+                     "Use 0 args for all teams or 2 team names for a "
+                     "head-to-head.")
     else:
         main_table()
