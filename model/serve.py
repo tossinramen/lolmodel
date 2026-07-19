@@ -36,18 +36,27 @@ ELO_BASE = lr.get("elo_base", 1500.0)
 ELO_SPREAD = lr.get("elo_spread", 400.0)
 COMFORT_K = lr.get("comfort_k", 15)
 
-lgbm = lgbm_draft = None
-if os.path.exists(os.path.join(ART, "lgbm.joblib")):
-    lgbm = joblib.load(os.path.join(ART, "lgbm.joblib"))
-if os.path.exists(os.path.join(ART, "lgbm_draft.joblib")):
-    lgbm_draft = joblib.load(os.path.join(ART, "lgbm_draft.joblib"))
+def load_joblib(name):
+    """Optional model artifact: missing file or unloadable pickle (e.g. a
+    lib-version mismatch on a serverless host) degrades to the LR model."""
+    path = os.path.join(ART, name)
+    if not os.path.exists(path):
+        return None
+    try:
+        return joblib.load(path)
+    except Exception:
+        return None
+
+lgbm = load_joblib("lgbm.joblib")
+lgbm_draft = load_joblib("lgbm_draft.joblib")
 
 # kills / game-length projections (train with model/train_projections.py)
 pace = kills_model = length_model = None
 if os.path.exists(os.path.join(ART, "pace.json")):
-    pace = load("pace.json")
-    kills_model = joblib.load(os.path.join(ART, "lgbm_kills.joblib"))
-    length_model = joblib.load(os.path.join(ART, "lgbm_length.joblib"))
+    kills_model = load_joblib("lgbm_kills.joblib")
+    length_model = load_joblib("lgbm_length.joblib")
+    if kills_model is not None and length_model is not None:
+        pace = load("pace.json")
 team_league = (load("team_league.json")
                if os.path.exists(os.path.join(ART, "team_league.json"))
                else {})
@@ -301,7 +310,11 @@ def slotstats(d: SlotsIn):
 # --------------------------------------------------------------------------
 GAMMA = "https://gamma-api.polymarket.com"
 POLY_TAGS = {"lol": "league-of-legends", "dota": "dota-2"}
-TRADES_PATH = os.path.join(os.path.dirname(__file__), "paper_trades.json")
+# On Vercel the project dir is read-only; /tmp is the only writable path
+# (ephemeral — paper trades reset between cold starts there).
+TRADES_PATH = os.environ.get("TRADES_PATH") or (
+    "/tmp/paper_trades.json" if os.environ.get("VERCEL")
+    else os.path.join(os.path.dirname(__file__), "paper_trades.json"))
 UNIT_USD = 100.0
 _poly_cache: dict = {}
 

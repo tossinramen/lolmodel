@@ -1,0 +1,15 @@
+# Big data / training-only dirs — not needed to serve predictions
+unprocessed_data
+data
+dota-data
+dota_model
+scripts
+model/live-lol-esports-main
+**/__pycache__
+*.pyc
+*.csv
+file.txt
+
+# Frontend build inputs handled by Vercel itself
+lol-site/node_modules
+lol-site/dist

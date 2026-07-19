@@ -1,0 +1,8 @@
+{
+  "installCommand": "cd lol-site && npm install",
+  "buildCommand": "cd lol-site && npm run build",
+  "outputDirectory": "lol-site/dist",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" }
+  ]
+}

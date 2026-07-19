@@ -1,6 +1,9 @@
 
 
-export const API = 'http://localhost:8000';
+// Local dev talks to serve.py directly; deployed builds hit the same-origin
+// /api functions (override either with VITE_API_URL).
+export const API = import.meta.env.VITE_API_URL
+  || (import.meta.env.DEV ? 'http://localhost:8000' : '/api');
 export const PLACEHOLDER = '/assets/roles/ChampionSquare.png';
 export const GOLD_ICON = 'https://ddragon.leagueoflegends.com/cdn/5.5.1/img/ui/gold.png';
 export const ROLE_LABELS = ['TOP', 'JNG', 'MID', 'BOT', 'SUP'];
