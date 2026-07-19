@@ -72,6 +72,12 @@ The draft-only model uses `champ_wr_diff`, `synergy_diff`, `counter_score`. Proj
 | `GET /teams` | teams that played in 2026 |
 | `GET /roster?team=X` | latest 2026 lineup `[top, jng, mid, bot, sup]` |
 | `GET /roles` | champion → primary pro role (used by the Sort Roles button) |
+| `GET /poly/markets?game=lol\|dota` | Polymarket esports markets (proxied + cached; `isMatch` flags head-to-head markets) |
+| `POST /paper/trade` | record a paper trade (deduped per market + game) |
+| `GET /paper/trades` | ledger + P&L summary; auto-settles trades whose market resolved |
+| `POST /paper/settle` | manually settle a trade `{id, result: won\|lost\|void}` |
+
+Team names from external sources (lolesports, Polymarket) are fuzzy-resolved onto the artifact team names, so LIVE and DRAFT produce the same probabilities for the same matchup.
 
 ## Site features
 
@@ -83,6 +89,13 @@ The draft-only model uses `champ_wr_diff`, `synergy_diff`, `counter_score`. Proj
 - Pro pick order (B1 → R1 R2 → B2 B3 → R3 → R4 → B4 B5 → R5): the next slot pulses gold and left-clicking a champion auto-places it there. Right-click a champion to select it for manual placement (bans or a specific slot). Click a filled slot (or right-click) to remove.
 - **⇅ SORT ROLES** button rearranges both sides into standard role order — never locked, so off-role picks can be fixed by hand.
 
+- Kelly stake helper under SORT ROLES: odds auto-fill from Polymarket as soon as both teams are selected (prefers the open per-game winner market, refreshes every 60s; a small POLY/GAME-N tag shows the source). Typing your own decimal odds overrides the auto-fill until a team changes. Recommends BET/SKIP with a half-Kelly stake (1u = 1% bankroll, capped at 5u) from the WITH TEAM probability.
+
+**Poly page** (`/poly`)
+- Polymarket esports markets (LEAGUE / DOTA 2 toggle) with live prices; click any outcome to paper-bet 1u ($100).
+- Auto paper-trading while the page is open: scans live LoL games every 90s; when a full draft is in and the model's edge vs the market price is ≥4%, it half-Kelly wagers on the per-game winner market (falls back to the series market). Trades are recorded server-side in `model/paper_trades.json` with a P&L ledger, auto-settled when markets resolve.
+
 **Live page** (`/live`)
 - Live + upcoming pro matches from the lolesports API, grouped by league, with a league sidebar.
 - Live matches are clickable: shows the current game's full draft (champs, roles, players) and TahModel's win probability for it, both draft-only and with team strength.
+- Under the bars: the Polymarket price for that exact game ("Game N Winner" market) and a Kelly BET/SKIP readout comparing it to the model's probability.

@@ -1,0 +1,20 @@
+{
+ "trades": [
+  {
+   "id": "8ffdb4db77",
+   "ts": "2026-07-16 17:18:18",
+   "marketId": "2951330",
+   "game": "lol",
+   "title": "LoL: 3v Team vs Fuego - Game 1 Winner",
+   "side": "Fuego",
+   "price": 0.51,
+   "modelProb": 0.51,
+   "edge": 0.0,
+   "stakeU": 1.0,
+   "auto": false,
+   "matchId": null,
+   "note": "manual",
+   "status": "void"
+  }
+ ]
+}

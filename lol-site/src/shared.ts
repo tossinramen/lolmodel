@@ -52,6 +52,64 @@ export function normChamp(name: string): string {
   return ALIASES[key] ?? key;
 }
 
+/* ---- Polymarket helpers (used by Draft, Live and Poly pages) ---- */
+
+export interface PolyMarket {
+  marketId: string;
+  eventTitle: string;
+  question: string;
+  outcomes: string[];
+  prices: number[];
+  isMatch: boolean;
+  gameStartTime?: string | null;
+  endDate?: string | null;
+  volume?: number | null;
+}
+
+export const tkey = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export const teamsAlike = (a: string, b: string) => {
+  const x = tkey(a); const y = tkey(b);
+  return x.length >= 3 && y.length >= 3 && (x.includes(y) || y.includes(x));
+};
+
+/** Best head-to-head market for a matchup: exact "Game N Winner" if gameN is
+ *  known, else the lowest-numbered open per-game market, else the series. */
+export function findH2HMarket(
+  markets: PolyMarket[], a: string, b: string, gameN?: number | null,
+): PolyMarket | null {
+  const cands = markets.filter((m) => m.isMatch
+    && !/handicap/i.test(m.question)
+    && m.outcomes.some((o) => teamsAlike(o, a))
+    && m.outcomes.some((o) => teamsAlike(o, b)));
+  if (cands.length === 0) return null;
+  if (gameN != null) {
+    const exact = cands.find((m) => new RegExp(`game ${gameN} winner`, 'i').test(m.question));
+    if (exact) return exact;
+  }
+  const perGame = cands
+    .map((m) => ({ m, n: Number((/game (\d+) winner/i.exec(m.question) || [])[1] ?? NaN) }))
+    .filter((x) => Number.isFinite(x.n))
+    .sort((x, y) => x.n - y.n);
+  if (perGame.length) return perGame[0].m;
+  return cands.find((m) => !/game \d+ winner/i.test(m.question)) ?? cands[0];
+}
+
+export function marketTag(m: PolyMarket): string {
+  const g = /game (\d+) winner/i.exec(m.question);
+  if (g) return `GAME ${g[1]}`;
+  const bo = /\((BO\d)\)/i.exec(m.question);
+  return bo ? `SERIES ${bo[1].toUpperCase()}` : 'SERIES';
+}
+
+/** Half-Kelly stake for buying a binary outcome at `price` believing `p`.
+ *  Returns EV per $1 (`edge`) and units (1u = 1% bankroll, capped). */
+export function kellyFromPrice(p: number, price: number, cap = 5) {
+  const edge = price > 0 ? p / price - 1 : 0;
+  const f = price < 1 ? (p - price) / (1 - price) : 0;
+  return { edge, units: Math.min((Math.max(f, 0) * 100) / 2, cap) };
+}
+
 export const GLOBAL_CSS = `
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }

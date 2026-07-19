@@ -1,6 +1,8 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { API, C, ROLE_LABELS } from './shared';
-import type { Champion } from './shared';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  API, C, ROLE_LABELS, findH2HMarket, teamsAlike, kellyFromPrice, marketTag,
+} from './shared';
+import type { Champion, PolyMarket } from './shared';
 
 const LOLESPORTS = 'https://esports-api.lolesports.com/persisted/gw';
 const FEED = 'https://feed.lolesports.com/livestats/v1';
@@ -50,11 +52,32 @@ interface LiveStats {
   blue: TeamStats;
   red: TeamStats;
   players: Record<number, PlayerStats>;
+  gameState?: string;
+}
+
+/* In-game win probability: model prior blended with the live game state.
+   The prior's weight fades as the game progresses (total gold ~ game time);
+   gold lead dominates, objectives add on top. */
+function logit(p: number): number {
+  const q = Math.max(1e-4, Math.min(1 - 1e-4, p));
+  return Math.log(q / (1 - q));
+}
+function liveWinProb(prior: number, s: LiveStats): number {
+  const totalGold = s.blue.totalGold + s.red.totalGold;
+  const zState =
+    (s.blue.totalGold - s.red.totalGold) / (0.028 * totalGold + 2600) +
+    0.12 * (s.blue.towers - s.red.towers) +
+    0.30 * (s.blue.inhibitors - s.red.inhibitors) +
+    0.35 * (s.blue.barons - s.red.barons) +
+    0.08 * (s.blue.dragons.length - s.red.dragons.length) +
+    0.015 * (s.blue.totalKills - s.red.totalKills);
+  const wPrior = Math.min(1, Math.max(0.15, 1 - totalGold / 160000));
+  return 1 / (1 + Math.exp(-(wPrior * logit(prior) + zState)));
 }
 
 const ROLE_SORT: Record<string, number> = { top: 0, jungle: 1, mid: 2, bottom: 3, support: 4 };
 
-const LEAGUE_FILTERS = ['ALL', 'Internationals', 'LCK', 'LPL', 'LEC', 'LCS', 'Other'];
+const LEAGUE_FILTERS = ['ALL', 'Internationals', 'LCK', 'LPL', 'LEC', 'LCS', 'LCP', 'Other'];
 function leagueBucket(name: string): string {
   const n = name.toLowerCase();
   if (['msi', 'mid-season', 'world', 'ewc', 'esports world cup', 'first stand'].some((k) => n.includes(k))) return 'Internationals';
@@ -62,8 +85,24 @@ function leagueBucket(name: string): string {
   if (n.includes('lpl')) return 'LPL';
   if (n.includes('lec')) return 'LEC';
   if (n.includes('lcs') || n.includes('lta')) return 'LCS';
+  if (n.includes('lcp')) return 'LCP';
   return 'Other';
 }
+
+/* Tier-1 leagues always sort to the top of the page:
+   EWC / internationals, then LCK, LPL, LCS, LEC, LCP. */
+function leaguePriority(name: string): number {
+  const n = name.toLowerCase();
+  if (/challengers|academy|hitpoint/.test(n)) return 99;
+  if (['esports world cup', 'ewc', 'msi', 'mid-season', 'world', 'first stand'].some((k) => n.includes(k))) return 0;
+  if (n.includes('lck')) return 1;
+  if (n.includes('lpl')) return 2;
+  if (n.includes('lcs') || n.includes('lta north')) return 3;
+  if (n.includes('lec')) return 4;
+  if (n.includes('lcp')) return 5;
+  return 99;
+}
+const isTier1 = (name: string) => leaguePriority(name) < 99;
 
 function fmtTime(iso: string): { day: string; time: string } {
   const d = new Date(iso);
@@ -87,8 +126,8 @@ function dayKey(iso: string): string {
 const fmtK = (g?: number | null) => (g == null ? '—' : `${(g / 1000).toFixed(1)}k`);
 
 
-function feedStartingTime(): string {
-  const d = new Date(Date.now() - 60_000); 
+function feedStartingTime(delaySec = 60): string {
+  const d = new Date(Date.now() - delaySec * 1000);
   d.setMilliseconds(0);
   d.setSeconds(d.getSeconds() - (d.getSeconds() % 10));
   return d.toISOString();
@@ -144,6 +183,7 @@ export default function LivePage({ active }: { active: boolean }) {
   const [loaded, setLoaded] = useState(false);
   const [gameId, setGameId] = useState<string | null>(null);
   const [stats, setStats] = useState<LiveStats | null>(null);
+  const [poly, setPoly] = useState<{ mkt: PolyMarket; blueIdx: number } | null>(null);
 
   useEffect(() => {
     fetch('https://ddragon.leagueoflegends.com/api/versions.json')
@@ -190,14 +230,20 @@ export default function LivePage({ active }: { active: boolean }) {
   }, [active, loaded]);
 
 
+  const feedDelay = useRef(60);
+
   const loadStats = useCallback((gid: string) => {
-    const ts = feedStartingTime();
+    const ts = feedStartingTime(feedDelay.current);
     Promise.all([
       fetch(`${FEED}/window/${gid}?startingTime=${ts}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch(`${FEED}/details/${gid}?startingTime=${ts}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]).then(([win, det]) => {
       const frame = win?.frames?.[win.frames.length - 1];
-      if (!frame) return;
+      if (!frame) {
+        // Feed lags realtime by a variable amount — back off and retry.
+        feedDelay.current = Math.min(feedDelay.current + 15, 300);
+        return;
+      }
       const detFrame = det?.frames?.[det.frames.length - 1];
 
       const players: Record<number, PlayerStats> = {};
@@ -235,15 +281,20 @@ export default function LivePage({ active }: { active: boolean }) {
         totalGold: t?.totalGold ?? 0,
       });
 
-      setStats({ blue: teamOf(frame.blueTeam), red: teamOf(frame.redTeam), players });
+      setStats({
+        blue: teamOf(frame.blueTeam),
+        red: teamOf(frame.redTeam),
+        players,
+        gameState: frame.gameState,
+      });
     }).catch(() => {});
   }, []);
 
-  
+
   useEffect(() => {
     if (!gameId) return;
     loadStats(gameId);
-    const t = window.setInterval(() => loadStats(gameId), 10000);
+    const t = window.setInterval(() => loadStats(gameId), 5000);
     return () => window.clearInterval(t);
   }, [gameId, loadStats]);
 
@@ -253,6 +304,8 @@ export default function LivePage({ active }: { active: boolean }) {
     setProb(null);
     setStats(null);
     setGameId(null);
+    setPoly(null);
+    feedDelay.current = 60;
     setDraftLoading(true);
 
     fetch(`${LOLESPORTS}/getEventDetails?hl=en-US&id=${ev.match!.id}`, { headers: HEADERS })
@@ -290,7 +343,22 @@ export default function LivePage({ active }: { active: boolean }) {
           red: mkSide(meta.redTeamMetadata),
         };
         setDraft(ld);
-        setGameId(game.id); 
+        setGameId(game.id);
+
+        // Polymarket odds for THIS game (prefers the "Game N Winner" market)
+        const gameN = (game as any).number ?? (games.indexOf(game) + 1);
+        fetch(`${API}/poly/markets?game=lol`)
+          .then((r) => r.json())
+          .then((pm) => {
+            const mkt = findH2HMarket((pm.markets ?? []) as PolyMarket[],
+              ld.blueTeam, ld.redTeam, gameN);
+            if (mkt) {
+              const bi = Math.max(
+                mkt.outcomes.findIndex((o) => teamsAlike(o, ld.blueTeam)), 0);
+              setPoly({ mkt, blueIdx: bi });
+            }
+          })
+          .catch(() => {});
 
         return fetch(`${API}/predict`, {
           method: 'POST',
@@ -321,6 +389,7 @@ export default function LivePage({ active }: { active: boolean }) {
     setProb(null);
     setStats(null);
     setGameId(null);
+    setPoly(null);
   };
 
   const leagues = LEAGUE_FILTERS;
@@ -335,8 +404,22 @@ export default function LivePage({ active }: { active: boolean }) {
       (leagueFilter === 'ALL' || leagueBucket(e.league.name) === leagueFilter) &&
       (dayFilter === 'ALL' || dayKey(e.startTime) === dayFilter),
   );
-  const liveNow = filtered.filter((e) => e.state === 'inProgress');
-  const upcoming = filtered.filter((e) => e.state !== 'inProgress');
+  // Tier-1 leagues pin to the top of the page (live first, then by league rank),
+  // even when lower-tier matches are live.
+  const tier1 = filtered
+    .filter((e) => isTier1(e.league.name))
+    .sort((a, b) => {
+      const la = a.state === 'inProgress' ? 0 : 1;
+      const lb = b.state === 'inProgress' ? 0 : 1;
+      if (la !== lb) return la - lb;
+      const pa = leaguePriority(a.league.name);
+      const pb = leaguePriority(b.league.name);
+      if (pa !== pb) return pa - pb;
+      return new Date(a.startTime).getTime() - new Date(b.startTime).getTime();
+    });
+  const rest = filtered.filter((e) => !isTier1(e.league.name));
+  const liveNow = rest.filter((e) => e.state === 'inProgress');
+  const upcoming = rest.filter((e) => e.state !== 'inProgress');
 
   const groupByLeague = (list: LolEvent[]) => {
     const m = new Map<string, LolEvent[]>();
@@ -414,6 +497,8 @@ export default function LivePage({ active }: { active: boolean }) {
   if (selected) {
     const pd = prob ? prob.draftOnly * 100 : null;
     const pt = prob ? prob.withTeam * 100 : null;
+    const prior = prob?.withTeam ?? prob?.draftOnly ?? 0.5;
+    const liveP = stats ? liveWinProb(prior, stats) * 100 : null;
 
     /* ---- team objectives strip ---- */
     const objCell = (label: string, value: string | number, title?: string) => (
@@ -442,9 +527,9 @@ export default function LivePage({ active }: { active: boolean }) {
     const goldDiff = stats ? stats.blue.totalGold - stats.red.totalGold : 0;
 
 
-    const statCell = (label: string, value: string, width: string) => (
+    const statCell = (label: string, value: string, width: string, color: string = C.goldBright) => (
       <div style={{ width, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
-        <span style={{ fontSize: '12px', fontWeight: 700, color: C.goldBright, whiteSpace: 'nowrap' }}>{value}</span>
+        <span style={{ fontSize: '12px', fontWeight: 700, color, whiteSpace: 'nowrap' }}>{value}</span>
         <span style={{ fontSize: '7px', letterSpacing: '1.5px', color: C.textDim, fontWeight: 700 }}>{label}</span>
       </div>
     );
@@ -496,6 +581,7 @@ export default function LivePage({ active }: { active: boolean }) {
         <span style={{ width: '58px', flexShrink: 0, textAlign: 'center', fontSize: '8px', letterSpacing: '2px', color: C.textDim, fontWeight: 700 }}>K/D/A</span>
         <span style={{ width: '34px', flexShrink: 0, textAlign: 'center', fontSize: '8px', letterSpacing: '2px', color: C.textDim, fontWeight: 700 }}>CS</span>
         <span style={{ width: '40px', flexShrink: 0, textAlign: 'center', fontSize: '8px', letterSpacing: '2px', color: C.textDim, fontWeight: 700 }}>GOLD</span>
+        <span style={{ width: '44px', flexShrink: 0, textAlign: 'center', fontSize: '8px', letterSpacing: '2px', color: C.textDim, fontWeight: 700 }}>+/-</span>
         <span style={{ width: '86px', flexShrink: 0, textAlign: 'center', fontSize: '8px', letterSpacing: '2px', color: C.textDim, fontWeight: 700 }}>HEALTH</span>
       </div>
     );
@@ -513,6 +599,11 @@ export default function LivePage({ active }: { active: boolean }) {
           {(list ?? []).map((pl, i) => {
             const ps = stats?.players[pl.participantId];
             const kda = ps && ps.kills != null ? `${ps.kills}/${ps.deaths}/${ps.assists}` : '—';
+            const oppList = side === 'blue' ? draft?.red : draft?.blue;
+            const opp = stats?.players[oppList?.[i]?.participantId ?? -1];
+            const gd = ps?.totalGold != null && opp?.totalGold != null ? ps.totalGold - opp.totalGold : null;
+            const gdStr = gd == null ? '—' : `${gd > 0 ? '+' : ''}${(gd / 1000).toFixed(1)}k`;
+            const gdColor = gd == null || gd === 0 ? C.textMid : gd > 0 ? '#2ecc71' : C.redBright;
             return (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', flexDirection: side === 'blue' ? 'row' : 'row-reverse', backgroundColor: C.bgPanel, border: `1px solid ${C.border}`, borderLeft: side === 'blue' ? `3px solid ${accent}` : undefined, borderRight: side === 'red' ? `3px solid ${accent}` : undefined, borderRadius: '3px', padding: '8px 12px' }}>
                 <div style={{ position: 'relative', width: '46px', height: '46px', borderRadius: '2px', overflow: 'hidden', border: `1px solid ${deep}`, flexShrink: 0 }}>
@@ -537,6 +628,7 @@ export default function LivePage({ active }: { active: boolean }) {
                     {statCell('K/D/A', kda, '58px')}
                     {statCell('CS', ps?.creepScore != null ? String(ps.creepScore) : '—', '34px')}
                     {statCell('GOLD', fmtK(ps?.totalGold), '40px')}
+                    {statCell('+/-', gdStr, '44px', gdColor)}
                     {healthBar(ps)}
                   </>
                 )}
@@ -558,6 +650,27 @@ export default function LivePage({ active }: { active: boolean }) {
         <div style={{ textAlign: 'center', fontFamily: 'Georgia, serif', color: C.gold, letterSpacing: '3px', fontSize: '14px' }}>
           {selected.league.name} — LIVE DRAFT
         </div>
+
+        {/* Live win probability — pregame model prior blended with the game state */}
+        {liveP !== null && draft && (
+          <div style={{ maxWidth: '1200px', width: '100%', margin: '0 auto' }}>
+            <WinBar
+              prob={liveP}
+              leftLabel={draft.blueTeam.toUpperCase()}
+              rightLabel={draft.redTeam.toUpperCase()}
+              centerLabel={
+                stats?.gameState === 'finished' ? 'LIVE WIN PROBABILITY — GAME OVER'
+                : stats?.gameState === 'paused' ? 'LIVE WIN PROBABILITY — PAUSED'
+                : 'LIVE WIN PROBABILITY'
+              }
+            />
+          </div>
+        )}
+        {!draftLoading && draft && !stats && (
+          <div style={{ textAlign: 'center', color: C.textDim, fontSize: '10px', letterSpacing: '2px', fontWeight: 700 }}>
+            CONNECTING TO LIVE STATS FEED…
+          </div>
+        )}
 
         {pd !== null && draft && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxWidth: '1200px', width: '100%', margin: '0 auto' }}>
@@ -587,6 +700,35 @@ export default function LivePage({ active }: { active: boolean }) {
                 )}
               </div>
             )}
+            {prob && poly && (() => {
+              const pBlue = prob.withTeam;
+              const sides = [
+                { label: draft.blueTeam, color: C.blueBright, price: poly.mkt.prices[poly.blueIdx], p: pBlue },
+                { label: draft.redTeam, color: C.redBright, price: poly.mkt.prices[1 - poly.blueIdx], p: 1 - pBlue },
+              ].map((s) => ({ ...s, ...kellyFromPrice(s.p, s.price) }))
+                .sort((a, b) => b.edge - a.edge);
+              const best = sides[0];
+              const play = best.edge >= 0.02 && best.units >= 0.1;
+              return (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '24px', padding: '6px 0', fontSize: '11px', letterSpacing: '1.5px', color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
+                  <span>
+                    POLY {marketTag(poly.mkt)}{' '}
+                    <span style={{ color: C.blueBright, fontWeight: 700 }}>{Math.round(poly.mkt.prices[poly.blueIdx] * 100)}¢</span>
+                    <span style={{ color: C.textDim }}> / </span>
+                    <span style={{ color: C.redBright, fontWeight: 700 }}>{Math.round(poly.mkt.prices[1 - poly.blueIdx] * 100)}¢</span>
+                  </span>
+                  {play ? (
+                    <span>
+                      KELLY: BET <span style={{ color: best.color, fontWeight: 700 }}>{best.label.toUpperCase()}</span>{' '}
+                      <span style={{ color: C.gold, fontWeight: 700 }}>{best.units.toFixed(1)}u</span>
+                      {' '}· edge +{(best.edge * 100).toFixed(1)}%
+                    </span>
+                  ) : (
+                    <span style={{ color: C.textDim }}>KELLY: SKIP · best edge {(best.edge * 100).toFixed(1)}%</span>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -666,6 +808,20 @@ export default function LivePage({ active }: { active: boolean }) {
           </div>
         )}
         {error && <div style={{ color: C.redBright, fontSize: '12px' }}>{error}</div>}
+
+        {!loading && tier1.length > 0 && (
+          <>
+            <div style={{ fontSize: '11px', letterSpacing: '3px', color: C.gold, fontWeight: 700, borderBottom: `1px solid ${C.border}`, paddingBottom: '6px' }}>TIER 1</div>
+            {groupByLeague(tier1).map(([lg, evs]) => (
+              <div key={`t1-${lg}`} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ color: C.gold, fontSize: '12px', fontWeight: 700, letterSpacing: '2px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: C.gold }} />{lg.toUpperCase()}
+                </div>
+                {evs.map(matchRow)}
+              </div>
+            ))}
+          </>
+        )}
 
         {!loading && liveNow.length > 0 && (
           <>

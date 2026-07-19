@@ -216,7 +216,7 @@ def list_teams():
 
 @app.get("/roster")
 def roster(team: str = Query(...)):
-    return rosters.get(team, ["", "", "", "", ""])
+    return rosters.get(resolve_team(team) or "", ["", "", "", "", ""])
 
 @app.get("/roles")
 def roles():
@@ -229,8 +229,9 @@ def predict(d: DraftIn):
     if not blue and not red and not d.blueTeam and not d.redTeam:
         return {"draftOnly": 0.5, "withTeam": 0.5, "note": "empty draft"}
 
-    bwr, bsyn, bcomf, bexp, bpelo = side_features(blue, d.blueTeam)
-    rwr, rsyn, rcomf, rexp, rpelo = side_features(red, d.redTeam)
+    bt, rt = resolve_team(d.blueTeam), resolve_team(d.redTeam)
+    bwr, bsyn, bcomf, bexp, bpelo = side_features(blue, bt)
+    rwr, rsyn, rcomf, rexp, rpelo = side_features(red, rt)
 
     broles, rroles = assign_roles(blue), assign_roles(red)
     cs = []
@@ -243,13 +244,13 @@ def predict(d: DraftIn):
                 cs.append(0.5 - counters[f"{b}|{a}"])
     counter_score = float(np.mean(cs)) if cs else 0.0
 
-    elo_diff = (teams.get(d.blueTeam or "", ELO_BASE)
-                - teams.get(d.redTeam or "", ELO_BASE)) / ELO_SPREAD
-    h2h_w, h2h_n = h2h_tbl.get(f"{d.blueTeam}|{d.redTeam}", [0.0, 0.0])
+    elo_diff = (teams.get(bt or "", ELO_BASE)
+                - teams.get(rt or "", ELO_BASE)) / ELO_SPREAD
+    h2h_w, h2h_n = h2h_tbl.get(f"{bt}|{rt}", [0.0, 0.0])
 
     x = np.array([bwr - rwr, bsyn - rsyn, counter_score,
                   elo_diff, bcomf - rcomf, (bpelo - rpelo) / ELO_SPREAD,
-                  team_form(d.blueTeam) - team_form(d.redTeam),
+                  team_form(bt) - team_form(rt),
                   smooth(h2h_w, h2h_n, 6) - 0.5, bexp - rexp])
 
     completeness = (len(blue) + len(red)) / 10.0
@@ -262,12 +263,13 @@ def predict(d: DraftIn):
 
     return {"draftOnly": sq(p_draft), "withTeam": sq(p_full),
             "features": dict(zip(lr["features"], x.round(4).tolist())),
-            **project(blue, red, d.blueTeam, d.redTeam)}
+            "resolvedTeams": {"blue": bt, "red": rt},
+            **project(blue, red, bt, rt)}
 
 @app.post("/slotstats")
 def slotstats(d: SlotsIn):
     def side(champs, opp_champs, team):
-        ros = rosters.get(team or "", ["", "", "", "", ""])
+        ros = rosters.get(resolve_team(team) or "", ["", "", "", "", ""])
         out = []
         for i in range(5):
             info = {"player": ros[i] or None}
@@ -292,3 +294,191 @@ def slotstats(d: SlotsIn):
 
     return {"blue": side(d.blue, d.red, d.blueTeam),
             "red": side(d.red, d.blue, d.redTeam)}
+
+
+# --------------------------------------------------------------------------
+# Polymarket proxy + paper trading (1u = $100)
+# --------------------------------------------------------------------------
+GAMMA = "https://gamma-api.polymarket.com"
+POLY_TAGS = {"lol": "league-of-legends", "dota": "dota-2"}
+TRADES_PATH = os.path.join(os.path.dirname(__file__), "paper_trades.json")
+UNIT_USD = 100.0
+_poly_cache: dict = {}
+
+
+def _gamma_get(path):
+    req = urllib.request.Request(f"{GAMMA}{path}",
+                                 headers={"User-Agent": "tahmodel-paper"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.load(r)
+
+
+@app.get("/poly/markets")
+def poly_markets(game: str = "lol"):
+    tag = POLY_TAGS.get(game, POLY_TAGS["lol"])
+    now = time.time()
+    if tag in _poly_cache and now - _poly_cache[tag][0] < 30:
+        return _poly_cache[tag][1]
+    try:
+        events = _gamma_get(f"/events?tag_slug={tag}&closed=false&limit=100"
+                            "&order=startDate&ascending=false")
+    except Exception as e:  # network / API failure -> empty, not a 500
+        return {"game": game, "markets": [], "error": str(e)}
+    out = []
+    for ev in events:
+        title = ev.get("title", "")
+        is_match = (title.lower().startswith(("lol:", "dota 2:"))
+                    and "more markets" not in title.lower())
+        for m in ev.get("markets", []):
+            if m.get("closed"):
+                continue
+            try:
+                outcomes = json.loads(m["outcomes"])
+                prices = [float(p) for p in json.loads(m["outcomePrices"])]
+            except (KeyError, ValueError, TypeError):
+                continue
+            question = m.get("question", title)
+            h2h = (is_match and len(outcomes) == 2
+                   and " vs " in question.lower()
+                   and not any(str(o).lower() in ("yes", "no")
+                               for o in outcomes))
+            out.append({
+                "marketId": str(m.get("id")),
+                "eventTitle": title,
+                "question": question,
+                "outcomes": outcomes,
+                "prices": prices,
+                "isMatch": h2h,
+                "gameStartTime": m.get("gameStartTime"),
+                "endDate": m.get("endDate"),
+                "volume": m.get("volume"),
+            })
+    payload = {"game": game, "markets": out, "fetchedAt": now}
+    _poly_cache[tag] = (now, payload)
+    return payload
+
+
+def _load_trades():
+    if os.path.exists(TRADES_PATH):
+        with open(TRADES_PATH) as f:
+            return json.load(f)
+    return {"trades": []}
+
+
+def _save_trades(db):
+    with open(TRADES_PATH, "w") as f:
+        json.dump(db, f, indent=1)
+
+
+def _summary(trades):
+    staked = settled_stake = pnl = 0.0
+    wins = losses = open_n = 0
+    for t in trades:
+        usd = t["stakeU"] * UNIT_USD
+        staked += usd
+        if t["status"] == "won":
+            wins += 1
+            settled_stake += usd
+            pnl += usd * (1.0 / t["price"] - 1.0)
+        elif t["status"] == "lost":
+            losses += 1
+            settled_stake += usd
+            pnl -= usd
+        elif t["status"] == "open":
+            open_n += 1
+    return {"n": len(trades), "open": open_n, "wins": wins,
+            "losses": losses, "stakedUsd": round(staked, 2),
+            "pnlUsd": round(pnl, 2),
+            "roi": round(pnl / settled_stake, 4) if settled_stake else 0.0}
+
+
+class TradeIn(BaseModel):
+    marketId: str
+    game: str = "lol"
+    title: str
+    side: str                      # outcome name the wager is on
+    price: float                   # market prob paid for that outcome
+    modelProb: float               # model's prob for that outcome
+    stakeU: float
+    auto: bool = False
+    matchId: str | None = None     # lolesports game id (dedupe key)
+    note: str | None = None
+
+
+@app.post("/paper/trade")
+def paper_trade(t: TradeIn):
+    if not (0.01 <= t.price <= 0.99) or t.stakeU <= 0 or t.stakeU > 10:
+        return {"ok": False, "reason": "bad price or stake"}
+    db = _load_trades()
+    for tr in db["trades"]:
+        if tr["marketId"] == t.marketId and \
+                (tr.get("matchId") or "") == (t.matchId or ""):
+            return {"ok": False, "reason": "duplicate", "trade": tr}
+    trade = {"id": uuid.uuid4().hex[:10],
+             "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+             "marketId": t.marketId, "game": t.game, "title": t.title,
+             "side": t.side, "price": round(t.price, 4),
+             "modelProb": round(t.modelProb, 4),
+             "edge": round(t.modelProb - t.price, 4),
+             "stakeU": round(t.stakeU, 2), "auto": t.auto,
+             "matchId": t.matchId, "note": t.note, "status": "open"}
+    db["trades"].append(trade)
+    _save_trades(db)
+    return {"ok": True, "trade": trade}
+
+
+class SettleIn(BaseModel):
+    id: str
+    result: str    # "won" | "lost" | "void"
+
+
+@app.post("/paper/settle")
+def paper_settle(s: SettleIn):
+    db = _load_trades()
+    for tr in db["trades"]:
+        if tr["id"] == s.id:
+            tr["status"] = s.result if s.result in ("won", "lost", "void") \
+                else tr["status"]
+            _save_trades(db)
+            return {"ok": True, "trade": tr}
+    return {"ok": False, "reason": "not found"}
+
+
+def _auto_settle(db):
+    """Settle open trades whose Polymarket market has resolved."""
+    changed = False
+    for tr in db["trades"]:
+        if tr["status"] != "open":
+            continue
+        try:
+            m = _gamma_get(f"/markets/{tr['marketId']}")
+        except Exception:
+            continue
+        if not m.get("closed"):
+            continue
+        try:
+            outcomes = json.loads(m["outcomes"])
+            prices = [float(p) for p in json.loads(m["outcomePrices"])]
+        except (KeyError, ValueError, TypeError):
+            continue
+        if tr["side"] not in outcomes:
+            continue
+        p = prices[outcomes.index(tr["side"])]
+        if p >= 0.99:
+            tr["status"] = "won"
+            changed = True
+        elif p <= 0.01:
+            tr["status"] = "lost"
+            changed = True
+    if changed:
+        _save_trades(db)
+
+
+@app.get("/paper/trades")
+def paper_trades(settle: bool = True):
+    db = _load_trades()
+    if settle:
+        _auto_settle(db)
+    trades = sorted(db["trades"], key=lambda t: t["ts"], reverse=True)
+    return {"trades": trades, "summary": _summary(trades),
+            "unitUsd": UNIT_USD}

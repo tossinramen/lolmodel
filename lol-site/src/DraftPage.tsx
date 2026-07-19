@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   API, PLACEHOLDER, GOLD_ICON, ROLE_LABELS, ROLE_KEYS,
-  C, normChamp,
+  C, normChamp, findH2HMarket, teamsAlike, marketTag,
 } from './shared.ts';
-import type { Champion, SlotInfo } from './shared.ts';
+import type { Champion, SlotInfo, PolyMarket } from './shared.ts';
 
 type SlotType = 'bluePick' | 'redPick' | 'blueBan' | 'redBan';
 
@@ -168,6 +168,10 @@ export default function DraftPage() {
   const [slotStats, setSlotStats] = useState<{ blue: SlotInfo[]; red: SlotInfo[] }>({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
   const [rolesMap, setRolesMap] = useState<Record<string, string>>({});
   const [modelOnline, setModelOnline] = useState<boolean>(false);
+  const [blueOdds, setBlueOdds] = useState<string>('');
+  const [redOdds, setRedOdds] = useState<string>('');
+  const [polySrc, setPolySrc] = useState<string>('');
+  const manualOdds = useRef(false);
   const debounceRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -213,7 +217,38 @@ export default function DraftPage() {
       .catch(() => setPlayers(['', '', '', '', '']));
   };
 
-  
+  // auto-fill the Kelly odds from Polymarket whenever both teams are chosen
+  // (refreshes every 60s; typing your own odds stops the auto-fill until a
+  // team changes)
+  useEffect(() => {
+    manualOdds.current = false;
+    if (!blueTeam || !redTeam) { setPolySrc(''); return; }
+    let cancelled = false;
+    const load = () => {
+      fetch(`${API}/poly/markets?game=lol`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (cancelled || manualOdds.current) return;
+          const mkt = findH2HMarket((d.markets ?? []) as PolyMarket[], blueTeam, redTeam);
+          if (!mkt) { setPolySrc('NO POLY MARKET'); return; }
+          const bi = Math.max(mkt.outcomes.findIndex((o) => teamsAlike(o, blueTeam)), 0);
+          const pb = mkt.prices[bi];
+          const pr = mkt.prices[1 - bi];
+          if (pb > 0.01 && pb < 0.99 && pr > 0.01 && pr < 0.99) {
+            setBlueOdds((1 / pb).toFixed(2));
+            setRedOdds((1 / pr).toFixed(2));
+            setPolySrc(`POLY · ${marketTag(mkt)}`);
+          } else {
+            setPolySrc('POLY MARKET RESOLVED');
+          }
+        })
+        .catch(() => { if (!cancelled) setPolySrc(''); });
+    };
+    load();
+    const t = window.setInterval(load, 60000);
+    return () => { cancelled = true; window.clearInterval(t); };
+  }, [blueTeam, redTeam]);
+
   useEffect(() => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     debounceRef.current = window.setTimeout(() => {
@@ -285,6 +320,27 @@ export default function DraftPage() {
   const barDraft = probDraft ?? fallbackProb;
   const barTeam = probTeam ?? barDraft;
   const teamsChosen = Boolean(blueTeam || redTeam);
+
+  // Kelly stake from model prob vs entered decimal odds (1u = 1% bankroll,
+  // half-Kelly, capped at 5u; skip below +2% EV)
+  const kellyRec = useMemo(() => {
+    if (probTeam == null) return null;
+    const p = probTeam / 100;
+    const cands: { label: string; odds: number; prob: number; blue: boolean }[] = [];
+    const oB = parseFloat(blueOdds);
+    const oR = parseFloat(redOdds);
+    if (Number.isFinite(oB) && oB > 1) cands.push({ label: blueTeam || 'BLUE', odds: oB, prob: p, blue: true });
+    if (Number.isFinite(oR) && oR > 1) cands.push({ label: redTeam || 'RED', odds: oR, prob: 1 - p, blue: false });
+    if (cands.length === 0) return null;
+    const evals = cands.map((s) => {
+      const edge = s.prob * s.odds - 1;                       // EV per $1 staked
+      const kelly = edge > 0 ? edge / (s.odds - 1) : 0;       // full-Kelly fraction
+      return { ...s, edge, units: Math.min((kelly * 100) / 2, 5) };
+    }).sort((a, b) => b.edge - a.edge);
+    const best = evals[0];
+    if (best.edge < 0.02 || best.units < 0.1) return { skip: true as const, edge: best.edge };
+    return { skip: false as const, ...best };
+  }, [probTeam, blueOdds, redOdds, blueTeam, redTeam]);
 
   const ddragonBase = `https://ddragon.leagueoflegends.com/cdn/${gameVersion}`;
 
@@ -612,6 +668,36 @@ const filteredChampions = useMemo(() => {
           >
             ⇅ SORT ROLES
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }} title="Enter the sportsbook's decimal odds for each side. Stake = half-Kelly from the WITH TEAM probability; 1u = 1% of bankroll, capped at 5u; skips edges under +2% EV.">
+            <input
+              value={blueOdds}
+              onChange={(e) => { manualOdds.current = true; setPolySrc('MANUAL'); setBlueOdds(e.target.value); }}
+              placeholder="B odds"
+              style={{ width: '52px', padding: '3px 6px', backgroundColor: C.bgSlot, border: `1px solid ${C.blueDeep}`, borderRadius: '2px', color: C.blueBright, fontSize: '11px', outline: 'none', textAlign: 'center' }}
+            />
+            <span style={{ fontSize: '9px', letterSpacing: '1px', color: C.textDim, fontWeight: 700 }}>KELLY</span>
+            <input
+              value={redOdds}
+              onChange={(e) => { manualOdds.current = true; setPolySrc('MANUAL'); setRedOdds(e.target.value); }}
+              placeholder="R odds"
+              style={{ width: '52px', padding: '3px 6px', backgroundColor: C.bgSlot, border: `1px solid ${C.redDeep}`, borderRadius: '2px', color: C.redBright, fontSize: '11px', outline: 'none', textAlign: 'center' }}
+            />
+          </div>
+          {polySrc && (
+            <div style={{ fontSize: '8px', letterSpacing: '1.5px', color: C.textDim, fontWeight: 700 }}>{polySrc}</div>
+          )}
+          {kellyRec && (
+            <div style={{ fontSize: '10px', letterSpacing: '1px', fontWeight: 700, textAlign: 'center', color: kellyRec.skip ? C.textDim : C.goldBright }}>
+              {kellyRec.skip ? (
+                <>SKIP · best edge {(kellyRec.edge * 100).toFixed(1)}%</>
+              ) : (
+                <>
+                  BET <span style={{ color: kellyRec.blue ? C.blueBright : C.redBright }}>{kellyRec.label.toUpperCase()}</span>{' '}
+                  <span style={{ color: C.gold }}>{kellyRec.units.toFixed(1)}u</span> · edge +{(kellyRec.edge * 100).toFixed(1)}%
+                </>
+              )}
+            </div>
+          )}
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
           {redBans.map((champ, idx) => banBox('redBan', champ, idx, 'red'))}
