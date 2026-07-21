@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  API, C, ROLE_LABELS, findH2HMarket, teamsAlike, kellyFromPrice, marketTag,
+  API, C, ROLE_LABELS,
 } from './shared';
-import type { Champion, PolyMarket } from './shared';
+import type { Champion } from './shared';
 
 const LOLESPORTS = 'https://esports-api.lolesports.com/persisted/gw';
 const FEED = 'https://feed.lolesports.com/livestats/v1';
@@ -183,7 +183,6 @@ export default function LivePage({ active }: { active: boolean }) {
   const [loaded, setLoaded] = useState(false);
   const [gameId, setGameId] = useState<string | null>(null);
   const [stats, setStats] = useState<LiveStats | null>(null);
-  const [poly, setPoly] = useState<{ mkt: PolyMarket; blueIdx: number } | null>(null);
 
   useEffect(() => {
     fetch('https://ddragon.leagueoflegends.com/api/versions.json')
@@ -304,7 +303,6 @@ export default function LivePage({ active }: { active: boolean }) {
     setProb(null);
     setStats(null);
     setGameId(null);
-    setPoly(null);
     feedDelay.current = 60;
     setDraftLoading(true);
 
@@ -345,21 +343,6 @@ export default function LivePage({ active }: { active: boolean }) {
         setDraft(ld);
         setGameId(game.id);
 
-        // Polymarket odds for THIS game (prefers the "Game N Winner" market)
-        const gameN = (game as any).number ?? (games.indexOf(game) + 1);
-        fetch(`${API}/poly/markets?game=lol`)
-          .then((r) => r.json())
-          .then((pm) => {
-            const mkt = findH2HMarket((pm.markets ?? []) as PolyMarket[],
-              ld.blueTeam, ld.redTeam, gameN);
-            if (mkt) {
-              const bi = Math.max(
-                mkt.outcomes.findIndex((o) => teamsAlike(o, ld.blueTeam)), 0);
-              setPoly({ mkt, blueIdx: bi });
-            }
-          })
-          .catch(() => {});
-
         return fetch(`${API}/predict`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -389,7 +372,6 @@ export default function LivePage({ active }: { active: boolean }) {
     setProb(null);
     setStats(null);
     setGameId(null);
-    setPoly(null);
   };
 
   const leagues = LEAGUE_FILTERS;
@@ -700,35 +682,6 @@ export default function LivePage({ active }: { active: boolean }) {
                 )}
               </div>
             )}
-            {prob && poly && (() => {
-              const pBlue = prob.withTeam;
-              const sides = [
-                { label: draft.blueTeam, color: C.blueBright, price: poly.mkt.prices[poly.blueIdx], p: pBlue },
-                { label: draft.redTeam, color: C.redBright, price: poly.mkt.prices[1 - poly.blueIdx], p: 1 - pBlue },
-              ].map((s) => ({ ...s, ...kellyFromPrice(s.p, s.price) }))
-                .sort((a, b) => b.edge - a.edge);
-              const best = sides[0];
-              const play = best.edge >= 0.02 && best.units >= 0.1;
-              return (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '24px', padding: '6px 0', fontSize: '11px', letterSpacing: '1.5px', color: C.textMid, borderBottom: `1px solid ${C.border}` }}>
-                  <span>
-                    POLY {marketTag(poly.mkt)}{' '}
-                    <span style={{ color: C.blueBright, fontWeight: 700 }}>{Math.round(poly.mkt.prices[poly.blueIdx] * 100)}¢</span>
-                    <span style={{ color: C.textDim }}> / </span>
-                    <span style={{ color: C.redBright, fontWeight: 700 }}>{Math.round(poly.mkt.prices[1 - poly.blueIdx] * 100)}¢</span>
-                  </span>
-                  {play ? (
-                    <span>
-                      KELLY: BET <span style={{ color: best.color, fontWeight: 700 }}>{best.label.toUpperCase()}</span>{' '}
-                      <span style={{ color: C.gold, fontWeight: 700 }}>{best.units.toFixed(1)}u</span>
-                      {' '}· edge +{(best.edge * 100).toFixed(1)}%
-                    </span>
-                  ) : (
-                    <span style={{ color: C.textDim }}>KELLY: SKIP · best edge {(best.edge * 100).toFixed(1)}%</span>
-                  )}
-                </div>
-              );
-            })()}
           </div>
         )}
 

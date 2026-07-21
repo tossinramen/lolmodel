@@ -3,7 +3,6 @@ import { C, GLOBAL_CSS } from './shared.ts';
 import DraftPage from './DraftPage.tsx';
 import LivePage from './LivePage.tsx';
 import DotaPage from './DotaPage.tsx';
-import PolyPage from './PolyPage.tsx';
 
 
 export default function App() {
@@ -23,8 +22,7 @@ export default function App() {
 
   const isLive = route.startsWith('/live');
   const isDota = route.startsWith('/dota');
-  const isPoly = route.startsWith('/poly');
-  const isDraft = !isLive && !isDota && !isPoly;
+  const isDraft = !isLive && !isDota;
 
   const tab = (label: string, path: string, active: boolean) => (
     <span
@@ -58,7 +56,6 @@ export default function App() {
         <div style={{ display: 'flex', gap: '28px' }}>
           {tab('DRAFT', '/', isDraft)}
           {tab('LIVE', '/live', isLive)}
-          {tab('POLY', '/poly', isPoly)}
           {tab('DOTA', '/dota', isDota)}
         </div>
       </div>
@@ -69,9 +66,6 @@ export default function App() {
       </div>
       <div style={{ flex: 1, minHeight: 0, display: isLive ? 'flex' : 'none', flexDirection: 'column' }}>
         <LivePage active={isLive} />
-      </div>
-      <div style={{ flex: 1, minHeight: 0, display: isPoly ? 'flex' : 'none', flexDirection: 'column' }}>
-        <PolyPage active={isPoly} />
       </div>
       <div style={{ flex: 1, minHeight: 0, display: isDota ? 'flex' : 'none', flexDirection: 'column' }}>
         <DotaPage />
