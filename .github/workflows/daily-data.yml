@@ -5,7 +5,11 @@ name: Daily data refresh
 
 on:
   schedule:
-    - cron: "0 11 * * *"      # 11:00 UTC daily (~7am ET)
+    # 04:00 UTC = midnight ET during EDT (summer), 11pm ET during EST (winter).
+    # GitHub cron is always UTC and does NOT follow daylight saving, so this
+    # drifts by an hour in November. Scheduled runs are best-effort and can be
+    # delayed 5-30min at peak times.
+    - cron: "0 4 * * *"
   workflow_dispatch:           # and on-demand from the Actions tab
 
 permissions:
@@ -76,12 +80,16 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # NOTE: unprocessed_data/ is deliberately NOT committed. The raw export
-          # is ~50MB/day and would add ~18GB/year to the repo. It is re-downloaded
-          # on every run, so nothing is lost.
-          # If repo size becomes a problem, drop the cleaned CSV from this line
-          # too - it is regenerated from the download every run.
-          git add model/artifacts data/lol_data_2026_cleaned.csv
+          # Only the artifacts are committed - they are what serve.py/Vercel need.
+          #
+          # Deliberately NOT committed (git keeps EVERY version forever, so each
+          # daily commit of a big file permanently grows .git):
+          #   unprocessed_data/lol_data_2026_unprocessed.csv  ~50MB/day (~18GB/yr)
+          #   data/lol_data_2026_cleaned.csv                  ~17MB/day (~6GB/yr)
+          # Both are regenerated from the download on every run, so nothing is
+          # lost. Caveat: the copy of the cleaned CSV in the repo goes stale, so
+          # re-run the download + clean_data.py before training locally.
+          git add model/artifacts
 
           if git diff --cached --quiet; then
             echo "No changes to commit (data unchanged since last run)."
