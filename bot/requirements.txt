@@ -1,0 +1,4 @@
+# Kalshi bot dependencies (in addition to the model deps in ../requirements.txt)
+requests==2.32.2
+cryptography==42.0.5
+python-dotenv==1.0.1

@@ -1,1 +1,9 @@
 .vercel
+
+# ---- secrets: NEVER commit these ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kalshi_*_key*
