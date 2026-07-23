@@ -60,20 +60,22 @@ def main():
         print(f"[FAIL] balance: {e}")
         return 1
 
-    # 3) LoL markets visible?
+    # 3) LoL markets visible? (today's slate)
     try:
-        evs = client.list_lol_events(status="open", limit=5).get("events", [])
-        print(f"\n[ OK ] {len(evs)} open League of Legends events "
+        slate = client.lol_slate(within_hours=48)
+        print(f"\n[ OK ] {len(slate)} League of Legends games in the next 48h "
               f"(series {LOL_SERIES}):")
-        for ev in evs[:5]:
-            et = ev.get("event_ticker")
-            det = client.get_event(et).get("markets", [])
-            names = ", ".join(m.get("ticker", "?") for m in det[:4])
-            print(f"       {et}  ->  {len(det)} map markets: {names}")
-        if not evs:
-            print("       (none open right now — try status='unopened' or check later)")
+        for start, et in slate[:6]:
+            mkts = client.event_markets(et)
+            teams = " vs ".join(m.get("yes_sub_title", "?") for m in mkts) or "?"
+            when = start.strftime("%b %d %H:%M UTC")
+            print(f"       {when}  {teams}  ({len(mkts)} markets)")
+        if not slate:
+            print("       (none in the next 48h — try `python bot/list_games.py 168`)")
+        else:
+            print("       -> full slate + prices:  python bot/list_games.py")
     except Exception as e:
-        print(f"[warn] could not list LoL events: {e}")
+        print(f"[warn] could not list LoL games: {e}")
 
     print("\n[DONE] If AUTH WORKS printed above, your credentials are wired correctly.")
     return 0
