@@ -1,0 +1,7 @@
+# Deps for the gol.gg / U.GG scrapers (browser automation).
+# `python -m playwright install --with-deps chromium` is also required.
+pandas==2.2.2
+beautifulsoup4==4.12.3
+lxml==5.2.2
+playwright==1.45.0
+pydoll-python==2.3.1

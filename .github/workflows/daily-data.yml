@@ -1,0 +1,99 @@
+name: Daily data refresh
+
+# Downloads the newest OraclesElixir export, cleans it, retrains both models,
+# and commits the refreshed artifacts so Vercel redeploys with fresh data.
+
+on:
+  schedule:
+    - cron: "0 11 * * *"      # 11:00 UTC daily (~7am ET)
+  workflow_dispatch:           # and on-demand from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install training deps
+        run: pip install -r requirements-train.txt
+
+      - name: Download latest OraclesElixir export
+        env:
+          # Override without editing this file: set a repo variable
+          # OE_DRIVE_FILE_ID if OraclesElixir ever publishes a new file id.
+          DRIVE_FILE_ID: ${{ vars.OE_DRIVE_FILE_ID || '1hnpbrUpBMS1TZI7IovfpKeZfWJH1Aptm' }}
+        run: |
+          set -euo pipefail
+          out=unprocessed_data/lol_data_2026_unprocessed.csv
+          tmp="$(mktemp)"
+          curl -sL --fail --max-time 900 \
+            "https://drive.google.com/uc?export=download&id=${DRIVE_FILE_ID}" -o "$tmp"
+
+          # Drive serves an HTML interstitial (virus-scan confirm) instead of the
+          # file when it feels like it - never let that overwrite real data.
+          if head -c 400 "$tmp" | grep -qi "<html"; then
+            echo "::error::Google Drive returned an HTML page, not the CSV. The link may need confirmation or the file id changed."
+            exit 1
+          fi
+          if ! head -1 "$tmp" | grep -q "gameid"; then
+            echo "::error::Downloaded file is not the OraclesElixir export (no 'gameid' column in the header)."
+            exit 1
+          fi
+          size=$(wc -c < "$tmp")
+          if [ "$size" -lt 10000000 ]; then
+            echo "::error::Download is suspiciously small (${size} bytes) - refusing to overwrite good data."
+            exit 1
+          fi
+
+          mv "$tmp" "$out"
+          echo "Downloaded ${size} bytes -> ${out} ($(wc -l < "$out") lines)"
+
+      - name: Clean data
+        run: python scripts/clean_data.py
+
+      - name: Train win-probability model
+        run: python model/train_model.py
+
+      - name: Train kills / length projections
+        run: python model/train_projections.py
+
+      - name: Commit refreshed artifacts
+        run: |
+          set -euo pipefail
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # NOTE: unprocessed_data/ is deliberately NOT committed. The raw export
+          # is ~50MB/day and would add ~18GB/year to the repo. It is re-downloaded
+          # on every run, so nothing is lost.
+          # If repo size becomes a problem, drop the cleaned CSV from this line
+          # too - it is regenerated from the download every run.
+          git add model/artifacts data/lol_data_2026_cleaned.csv
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit (data unchanged since last run)."
+          else
+            git commit -m "chore: daily data refresh + retrain ($(date -u +%Y-%m-%d))"
+            git push
+            echo "Pushed refreshed artifacts."
+          fi
+
+      - name: Report failure
+        if: failure()
+        run: |
+          echo "::error::DAILY DATA REFRESH FAILED - model artifacts were NOT updated."
+          echo "Check which step failed above. Common causes: Drive link changed,"
+          echo "OraclesElixir schema change, or a training error."

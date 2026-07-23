@@ -1,0 +1,97 @@
+name: Weekly gol.gg scrape
+
+# Refreshes the scraped datasets: gol.gg match list, gol.gg player champion
+# pools, and U.GG champion counters (-> counters_full.json).
+#
+# These are BROWSER-DRIVEN scrapers (playwright / pydoll + Chromium) and are the
+# most fragile part of the pipeline - site HTML changes or bot-blocking will
+# break them. Each scraper runs as its own step and is allowed to fail so the
+# others still produce value; the job fails at the end if any of them failed.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"       # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-golgg
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install scraping deps + Chromium
+        run: |
+          pip install -r requirements-scrape.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Scrape gol.gg match list
+        id: matchlist
+        continue-on-error: true
+        run: python scripts/scrapegol.py
+
+      - name: Be polite between scrapers
+        run: sleep 30
+
+      - name: Scrape gol.gg player champion pools
+        id: players
+        continue-on-error: true
+        run: python scripts/player_champions.py
+
+      - name: Be polite between scrapers
+        run: sleep 30
+
+      - name: Scrape champion counters (U.GG)
+        id: counters
+        continue-on-error: true
+        run: python scripts/champion_counters.py
+
+      - name: Regenerate counters_full.json
+        id: countersjson
+        if: steps.counters.outcome == 'success'
+        continue-on-error: true
+        run: python scripts/counterscsv_to_json.py
+
+      - name: Commit whatever refreshed successfully
+        run: |
+          set -euo pipefail
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- \
+            data/champion_counters.csv \
+            data/player_champions.csv \
+            data/lol_data_2026.csv \
+            model/artifacts/counters_full.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No scraped data changed."
+          else
+            git commit -m "chore: weekly scrape refresh ($(date -u +%Y-%m-%d))"
+            git push
+          fi
+
+      - name: Fail if any scraper broke
+        if: >
+          steps.matchlist.outcome == 'failure' ||
+          steps.players.outcome == 'failure' ||
+          steps.counters.outcome == 'failure' ||
+          steps.countersjson.outcome == 'failure'
+        run: |
+          echo "::error::One or more scrapers failed:"
+          echo "  gol.gg matchlist : ${{ steps.matchlist.outcome }}"
+          echo "  player champions : ${{ steps.players.outcome }}"
+          echo "  U.GG counters    : ${{ steps.counters.outcome }}"
+          echo "  counters -> json : ${{ steps.countersjson.outcome }}"
+          echo "Scrapers break when site HTML changes or bot-blocking kicks in."
+          exit 1

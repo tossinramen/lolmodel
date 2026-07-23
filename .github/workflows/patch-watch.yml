@@ -1,0 +1,82 @@
+name: LoL patch watch
+
+# Counter/matchup data is patch-sensitive, so this watches Riot's Data Dragon
+# for a version bump and tells you when it is time to refresh the counters.
+
+on:
+  schedule:
+    - cron: "30 12 * * *"     # 12:30 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: patch-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare Data Dragon version to last seen
+        id: check
+        run: |
+          set -euo pipefail
+          state=.github/state/last_patch.txt
+          mkdir -p .github/state
+
+          latest=$(curl -sL --fail --max-time 60 \
+            https://ddragon.leagueoflegends.com/api/versions.json \
+            | python -c "import sys,json; print(json.load(sys.stdin)[0])")
+          previous=$(cat "$state" 2>/dev/null || echo "none")
+
+          echo "latest=$latest"     >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+
+          if [ "$latest" != "$previous" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$latest" > "$state"
+            echo "::notice::NEW PATCH $latest (was $previous)"
+            echo "=================================================="
+            echo "   NEW LEAGUE PATCH: $latest   (previous: $previous)"
+            echo "   -> refresh counters: run 'Weekly gol.gg scrape'"
+            echo "=================================================="
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No patch change (still $latest)."
+          fi
+
+      - name: Commit the new patch marker
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/state/last_patch.txt
+          git commit -m "chore: LoL patch ${{ steps.check.outputs.latest }}"
+          git push
+
+      - name: Open a reminder issue
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LATEST: ${{ steps.check.outputs.latest }}
+          PREVIOUS: ${{ steps.check.outputs.previous }}
+        run: |
+          gh issue create \
+            --title "New LoL patch ${LATEST} - refresh counter data" \
+            --body "Data Dragon moved from \`${PREVIOUS}\` to \`${LATEST}\`.
+
+          Champion counter/matchup winrates are patch-sensitive, so they are now stale.
+
+          **To refresh:** run the **Weekly gol.gg scrape** workflow manually from the Actions tab (or locally: \`python scripts/champion_counters.py\` then \`python scripts/counterscsv_to_json.py\`).
+
+          _Opened automatically by the patch-watch workflow._"
+
+      - name: Report failure
+        if: failure()
+        run: echo "::error::PATCH WATCH FAILED - could not check Data Dragon."
