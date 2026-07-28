@@ -27,8 +27,12 @@ COLUMNS_TO_KEEP = [
     "killsat25", "assistsat25", "deathsat25"
 ]
 
+# Leagues to drop entirely (case-insensitive match on the `league` column).
+# KeSPA Cup is a mixed-tier preseason exhibition; excluded from the model.
+EXCLUDE_LEAGUES = {"kespa cup"}
+
 def clean_and_flatten():
-    
+
     if not os.path.exists(DATA_DIR):
         os.makedirs(DATA_DIR)
 
@@ -69,6 +73,14 @@ def clean_and_flatten():
         player_pivot = player_pivot.reset_index()
 
         final_df = pd.merge(game_metadata, player_pivot, on="gameid", how="left")
+
+        if "league" in final_df.columns and EXCLUDE_LEAGUES:
+            before = len(final_df)
+            keep = ~final_df["league"].astype(str).str.strip().str.lower().isin(EXCLUDE_LEAGUES)
+            final_df = final_df[keep]
+            dropped = before - len(final_df)
+            if dropped:
+                print(f"  excluded {dropped} games from leagues {sorted(EXCLUDE_LEAGUES)}")
 
         final_df = final_df.dropna(axis=1, how="all")
 
