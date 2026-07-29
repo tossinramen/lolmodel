@@ -180,7 +180,10 @@ export default function DraftPage() {
       })
       .then((res) => res.json())
       .then((data) => {
-        const champList = Object.values(data.data) as Champion[];
+        // Data Dragon ships "Jade_*" classic duplicates (e.g. Jade_Ahri) that
+        // share a name with the current champion - drop them so no dupes show.
+        const champList = (Object.values(data.data) as Champion[])
+          .filter((c) => !c.id.startsWith('Jade_'));
         champList.sort((a, b) => a.name.localeCompare(b.name));
         setChampions(champList);
         setLoading(false);

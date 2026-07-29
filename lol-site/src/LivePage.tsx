@@ -55,9 +55,7 @@ interface LiveStats {
   gameState?: string;
 }
 
-/* In-game win probability: model prior blended with the live game state.
-   The prior's weight fades as the game progresses (total gold ~ game time);
-   gold lead dominates, objectives add on top. */
+
 function logit(p: number): number {
   const q = Math.max(1e-4, Math.min(1 - 1e-4, p));
   return Math.log(q / (1 - q));
@@ -89,8 +87,7 @@ function leagueBucket(name: string): string {
   return 'Other';
 }
 
-/* Tier-1 leagues always sort to the top of the page:
-   EWC / internationals, then LCK, LPL, LCS, LEC, LCP. */
+
 function leaguePriority(name: string): number {
   const n = name.toLowerCase();
   if (/challengers|academy|hitpoint/.test(n)) return 99;
@@ -194,7 +191,10 @@ export default function LivePage({ active }: { active: boolean }) {
       .then((r) => r.json())
       .then((data) => {
         const names: Record<string, string> = {};
-        (Object.values(data.data) as Champion[]).forEach((c) => { names[c.id] = c.name; });
+        // skip Data Dragon's "Jade_*" classic duplicates
+        (Object.values(data.data) as Champion[])
+          .filter((c) => !c.id.startsWith('Jade_'))
+          .forEach((c) => { names[c.id] = c.name; });
         setChampNames(names);
       })
       .catch(() => {});
@@ -239,7 +239,7 @@ export default function LivePage({ active }: { active: boolean }) {
     ]).then(([win, det]) => {
       const frame = win?.frames?.[win.frames.length - 1];
       if (!frame) {
-        // Feed lags realtime by a variable amount — back off and retry.
+       
         feedDelay.current = Math.min(feedDelay.current + 15, 300);
         return;
       }
