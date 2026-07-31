@@ -7,3 +7,10 @@
 *.pem
 *.key
 kalshi_*_key*
+
+__pycache__/
+*.pyc
+
+# ---- local, regenerated state ----
+bot/proposed_trades.json
+data/player_champions.partial.csv

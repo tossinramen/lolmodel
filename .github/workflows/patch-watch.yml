@@ -1,11 +1,10 @@
 name: LoL patch watch
 
-# Counter/matchup data is patch-sensitive, so this watches Riot's Data Dragon
-# for a version bump and tells you when it is time to refresh the counters.
+
 
 on:
   schedule:
-    - cron: "30 12 * * *"     # 12:30 UTC daily
+    - cron: "30 12 * * *"    
   workflow_dispatch:
 
 permissions:
@@ -20,7 +19,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Compare Data Dragon version to last seen
         id: check

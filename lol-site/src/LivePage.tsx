@@ -316,7 +316,7 @@ export default function LivePage({ active }: { active: boolean }) {
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null);
         if (!win?.gameMetadata) {
-          // fallback: no timestamp (works for finished games / replays)
+       
           win = await fetch(`${FEED}/window/${game.id}`).then((r) => r.json());
         }
         const meta = win.gameMetadata;
@@ -386,8 +386,7 @@ export default function LivePage({ active }: { active: boolean }) {
       (leagueFilter === 'ALL' || leagueBucket(e.league.name) === leagueFilter) &&
       (dayFilter === 'ALL' || dayKey(e.startTime) === dayFilter),
   );
-  // Tier-1 leagues pin to the top of the page (live first, then by league rank),
-  // even when lower-tier matches are live.
+
   const tier1 = filtered
     .filter((e) => isTier1(e.league.name))
     .sort((a, b) => {

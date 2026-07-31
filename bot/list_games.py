@@ -15,6 +15,7 @@ except Exception:
 
 sys.path.insert(0, os.path.dirname(__file__))
 from kalshi_client import KalshiClient, KalshiError  # noqa: E402
+from matcher import price_cents  # noqa: E402
 
 try:
     from zoneinfo import ZoneInfo
@@ -29,12 +30,10 @@ def cents(v):
 
 def implied(mkt):
     """Rough implied win% from the yes side: mid of bid/ask, else last."""
-    bid, ask = mkt.get("yes_bid"), mkt.get("yes_ask")
+    bid, ask = price_cents(mkt, "yes_bid"), price_cents(mkt, "yes_ask")
     if bid is not None and ask is not None:
         return (bid + ask) / 2
-    if mkt.get("last_price") is not None:
-        return mkt["last_price"]
-    return None
+    return price_cents(mkt, "last_price")
 
 
 def main():
@@ -77,8 +76,8 @@ def main():
             p = implied(m)
             pstr = f"~{p:.0f}% implied" if p is not None else "no quotes yet"
             print(f"        {m.get('ticker'):<34} {m.get('yes_sub_title',''):<22}"
-                  f" yes bid {cents(m.get('yes_bid'))} / ask {cents(m.get('yes_ask'))}"
-                  f"   {pstr}")
+                  f" yes bid {cents(price_cents(m, 'yes_bid'))}"
+                  f" / ask {cents(price_cents(m, 'yes_ask'))}   {pstr}")
         print()
     return 0
 

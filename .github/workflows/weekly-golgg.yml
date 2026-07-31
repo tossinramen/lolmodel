@@ -1,21 +1,9 @@
 name: Weekly gol.gg scrape
 
-# Refreshes the scraped datasets: gol.gg match list, gol.gg player champion
-# pools, and U.GG champion counters (-> counters_full.json).
-#
-# These are BROWSER-DRIVEN scrapers (playwright / pydoll + Chromium) and are the
-# most fragile part of the pipeline - site HTML changes or bot-blocking will
-# break them. Each scraper runs as its own step and is allowed to fail so the
-# others still produce value; the job fails at the end if any of them failed.
+
 
 on:
-  # MANUAL ONLY by choice: these scrapers are brittle, so running them by hand
-  # (Actions tab -> Run workflow) means you are watching when they break,
-  # instead of getting silent failure emails weekly. Run it about once a week,
-  # and any time the patch-watch workflow opens a "new patch" issue.
-  # To go back to automatic, uncomment the two lines below.
-  # schedule:
-  #   - cron: "0 6 * * 1"     # Mondays 06:00 UTC
+  
   workflow_dispatch:
 
 permissions:
@@ -30,9 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip

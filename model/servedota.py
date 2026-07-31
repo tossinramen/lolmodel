@@ -207,7 +207,7 @@ def build_features(rad, dire, rt, dt):
 
     comfort_diff = comfort_for(rt, rad) - comfort_for(dt, dire)
 
-    # select exactly the features (and order) the model was trained with
+
     vals = {"hero_wr_diff": rwr - dwr, "presence_diff": rpres - dpres,
             "synergy_diff": rsyn - dsyn, "counter_score": counter_score,
             "soloq_counter_score": soloq_counter, "pub_wr_diff": rpub - dpub,

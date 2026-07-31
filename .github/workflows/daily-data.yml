@@ -1,16 +1,12 @@
 name: Daily data refresh
 
-# Downloads the newest OraclesElixir export, cleans it, retrains both models,
-# and commits the refreshed artifacts so Vercel redeploys with fresh data.
+
 
 on:
   schedule:
-    # 04:00 UTC = midnight ET during EDT (summer), 11pm ET during EST (winter).
-    # GitHub cron is always UTC and does NOT follow daylight saving, so this
-    # drifts by an hour in November. Scheduled runs are best-effort and can be
-    # delayed 5-30min at peak times.
+
     - cron: "0 4 * * *"
-  workflow_dispatch:           # and on-demand from the Actions tab
+  workflow_dispatch:          
 
 permissions:
   contents: write
@@ -24,9 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -36,20 +32,34 @@ jobs:
 
       - name: Download latest OraclesElixir export
         env:
-          # Override without editing this file: set a repo variable
-          # OE_DRIVE_FILE_ID if OraclesElixir ever publishes a new file id.
+
           DRIVE_FILE_ID: ${{ vars.OE_DRIVE_FILE_ID || '1hnpbrUpBMS1TZI7IovfpKeZfWJH1Aptm' }}
         run: |
           set -euo pipefail
           out=unprocessed_data/lol_data_2026_unprocessed.csv
           tmp="$(mktemp)"
-          curl -sL --fail --max-time 900 \
-            "https://drive.google.com/uc?export=download&id=${DRIVE_FILE_ID}" -o "$tmp"
+          cookie="$(mktemp)"
 
-          # Drive serves an HTML interstitial (virus-scan confirm) instead of the
-          # file when it feels like it - never let that overwrite real data.
+          # Large Drive files (>~40MB, which this now is) get a "can't scan for
+          # viruses" HTML interstitial from the old uc?export=download endpoint.
+          # The drive.usercontent.google.com endpoint with confirm=t is what the
+          # "Download anyway" button uses and skips that page.
+          url="https://drive.usercontent.google.com/download?id=${DRIVE_FILE_ID}&export=download&confirm=t"
+          curl -sL -c "$cookie" --fail --max-time 900 "$url" -o "$tmp"
+
+          # Fallback: if Google still returned an HTML confirm form, pull the
+          # dynamic confirm token + uuid out of it and retry with the cookie.
           if head -c 400 "$tmp" | grep -qi "<html"; then
-            echo "::error::Google Drive returned an HTML page, not the CSV. The link may need confirmation or the file id changed."
+            echo "interstitial returned; extracting confirm token and retrying..."
+            confirm=$(sed -rn 's/.*name="confirm"\s+value="([^"]+)".*/\1/p' "$tmp" | head -1)
+            uuid=$(sed -rn 's/.*name="uuid"\s+value="([^"]+)".*/\1/p' "$tmp" | head -1)
+            curl -sL -b "$cookie" --fail --max-time 900 \
+              "https://drive.usercontent.google.com/download?id=${DRIVE_FILE_ID}&export=download&confirm=${confirm}&uuid=${uuid}" -o "$tmp"
+          fi
+
+          # Still HTML? Give up loudly rather than overwrite good data.
+          if head -c 400 "$tmp" | grep -qi "<html"; then
+            echo "::error::Google Drive still returned an HTML page, not the CSV. The file id may have changed, or the file is no longer shared publicly."
             exit 1
           fi
           if ! head -1 "$tmp" | grep -q "gameid"; then

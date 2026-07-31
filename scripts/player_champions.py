@@ -11,6 +11,8 @@ PLAYER_LIST_URL = "https://gol.gg/players/list/season-S16/split-ALL/tournament-A
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__)) if "__file__" in locals() else os.getcwd()
 DATA_DIR = os.path.join(os.path.dirname(SCRIPT_DIR), "data")
 OUTPUT_PATH = os.path.join(DATA_DIR, "player_champions.csv")
+PARTIAL_PATH = os.path.join(DATA_DIR, "player_champions.partial.csv")
+CHECKPOINT_EVERY = 25
 
 os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -88,9 +90,20 @@ async def scrape_player_champions(page, player_id, player_name):
         print(f" -> Error profiling player {player_name} (ID: {player_id}): {e}")
         return []
 
+def load_partial():
+    """Resume support: reload a checkpointed run so a crash never costs the whole scrape."""
+    if not os.path.exists(PARTIAL_PATH):
+        return [], set()
+    df = pd.read_csv(PARTIAL_PATH, dtype={"Player ID": str})
+    rows = df.to_dict("records")
+    done = set(df["Player ID"].astype(str))
+    print(f"Resuming: {len(rows)} rows already collected for {len(done)} players.")
+    return rows, done
+
+
 async def main():
-    all_player_data = []
-    
+    all_player_data, done_ids = load_partial()
+
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
         context = await browser.new_context(
@@ -107,22 +120,31 @@ async def main():
             return
 
        
-        for player in players_list:
+        todo = [pl for pl in players_list if pl["id"] not in done_ids]
+        print(f"{len(todo)} players left to scrape ({len(players_list) - len(todo)} already done).", flush=True)
+
+        for i, player in enumerate(todo, 1):
             data = await scrape_player_champions(page, player["id"], player["name"])
             if data:
                 all_player_data.extend(data)
                 print(f" -> Collected {len(data)} champions.")
             else:
                 print(f" -> No data parsed.")
-            
-           
+            done_ids.add(player["id"])
+
+            if i % CHECKPOINT_EVERY == 0 and all_player_data:
+                pd.DataFrame(all_player_data).to_csv(PARTIAL_PATH, index=False)
+                print(f" -- checkpoint: {i}/{len(todo)} players, {len(all_player_data)} rows saved.", flush=True)
+
             await asyncio.sleep(random.uniform(4.0, 6.5))
-            
+
         await browser.close()
-        
+
     if all_player_data:
         df = pd.DataFrame(all_player_data)
         df.to_csv(OUTPUT_PATH, index=False)
+        if os.path.exists(PARTIAL_PATH):
+            os.remove(PARTIAL_PATH)
         print(f"\nSUCCESS: Data generation completed. {len(all_player_data)} total entries saved to {OUTPUT_PATH}")
     else:
         print("\nNo rows generated.")
