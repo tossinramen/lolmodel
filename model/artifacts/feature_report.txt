@@ -32,7 +32,7 @@ FEATURE IMPORTANCE - sorted highest to lowest
 (perm = AUC lost when the feature is shuffled on the 2026 test set)
 ----------------------------------------------------------------------
   feature           perm_imp     +/-  lgbm_gain%   lr_coef
-  pelo_diff           0.0314  0.0034       34.4%     0.236
+  pelo_diff           0.0314  0.0034       34.4%     0.235
   champ_exp_diff      0.0183  0.0018        6.8%     0.200
   form_diff           0.0155  0.0022       25.8%     0.358
   champ_wr_diff       0.0088  0.0012        7.2%     0.165
