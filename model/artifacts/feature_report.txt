@@ -16,7 +16,7 @@ ELO VARIANT COMPARISON on the 2026 holdout
 MODEL COMPARISON (full model: draft + team features)
 ----------------------------------------------------------------------
   LogReg         AUC=0.725  acc=0.662  logloss=0.611
-  LightGBM       AUC=0.723  acc=0.664  logloss=0.612
+  LightGBM       AUC=0.724  acc=0.665  logloss=0.612
   Ensemble       AUC=0.725  acc=0.665  logloss=0.611
   -> Ensemble (LR+LGBM logit average) is exported
 
@@ -32,15 +32,15 @@ FEATURE IMPORTANCE - sorted highest to lowest
 (perm = AUC lost when the feature is shuffled on the 2026 test set)
 ----------------------------------------------------------------------
   feature           perm_imp     +/-  lgbm_gain%   lr_coef
-  pelo_diff           0.0314  0.0034       34.4%     0.235
-  champ_exp_diff      0.0183  0.0018        6.8%     0.200
-  form_diff           0.0155  0.0022       25.8%     0.358
-  champ_wr_diff       0.0088  0.0012        7.2%     0.165
-  h2h_diff            0.0048  0.0012        4.8%     0.119
-  elo_diff            0.0030  0.0009       14.2%     0.086
-  synergy_diff        0.0015  0.0007        3.2%     0.056
-  counter_score       0.0011  0.0002        1.9%     0.042
-  comfort_diff        0.0001  0.0003        1.8%    -0.020
+  pelo_diff           0.0337  0.0035       34.7%     0.235
+  champ_exp_diff      0.0174  0.0017        6.6%     0.200
+  form_diff           0.0136  0.0021       26.9%     0.358
+  champ_wr_diff       0.0085  0.0013        7.2%     0.165
+  h2h_diff            0.0047  0.0012        4.6%     0.119
+  elo_diff            0.0027  0.0010       13.7%     0.086
+  synergy_diff        0.0015  0.0006        3.1%     0.056
+  counter_score       0.0009  0.0002        1.6%     0.042
+  comfort_diff       -0.0000  0.0003        1.5%    -0.020
 
 Exported models are refit on ALL games (train + test) so
 serving uses every game played to date.
