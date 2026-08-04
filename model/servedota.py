@@ -64,10 +64,10 @@ try:
         lgbm = joblib.load(os.path.join(ART, "lgbm.joblib"))
     if os.path.exists(os.path.join(ART, "lgbm_draft.joblib")):
         lgbm_draft = joblib.load(os.path.join(ART, "lgbm_draft.joblib"))
-except Exception as e:  # noqa: BLE001
+except Exception as e:  
     print(f"NOTE: could not load LightGBM models ({e}); using LogReg")
 
-# name -> hero id lookup ("Anti-Mage" -> antimage -> id)
+
 def norm_name(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 

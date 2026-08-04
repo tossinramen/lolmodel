@@ -53,7 +53,7 @@ def load_joblib(name):
 lgbm = load_joblib("lgbm.joblib")
 lgbm_draft = load_joblib("lgbm_draft.joblib")
 
-# kills / game-length projections (train with model/train_projections.py)
+
 pace = kills_model = length_model = None
 if os.path.exists(os.path.join(ART, "pace.json")):
     kills_model = load_joblib("lgbm_kills.joblib")
@@ -342,13 +342,10 @@ def slotstats(d: SlotsIn):
             "red": side(d.red, d.blue, d.redTeam)}
 
 
-# --------------------------------------------------------------------------
-# Polymarket proxy + paper trading (1u = $100)
-# --------------------------------------------------------------------------
+
 GAMMA = "https://gamma-api.polymarket.com"
 POLY_TAGS = {"lol": "league-of-legends", "dota": "dota-2"}
-# On Vercel the project dir is read-only; /tmp is the only writable path
-# (ephemeral — paper trades reset between cold starts there).
+
 TRADES_PATH = os.environ.get("TRADES_PATH") or (
     "/tmp/paper_trades.json" if os.environ.get("VERCEL")
     else os.path.join(os.path.dirname(__file__), "paper_trades.json"))
@@ -372,7 +369,7 @@ def poly_markets(game: str = "lol"):
     try:
         events = _gamma_get(f"/events?tag_slug={tag}&closed=false&limit=100"
                             "&order=startDate&ascending=false")
-    except Exception as e:  # network / API failure -> empty, not a 500
+    except Exception as e: 
         return {"game": game, "markets": [], "error": str(e)}
     out = []
     for ev in events:
@@ -446,12 +443,12 @@ class TradeIn(BaseModel):
     marketId: str
     game: str = "lol"
     title: str
-    side: str                      # outcome name the wager is on
-    price: float                   # market prob paid for that outcome
-    modelProb: float               # model's prob for that outcome
+    side: str                    
+    price: float                
+    modelProb: float           
     stakeU: float
     auto: bool = False
-    matchId: Optional[str] = None   # lolesports game id (dedupe key)
+    matchId: Optional[str] = None   
     note: Optional[str] = None
 
 
@@ -479,7 +476,7 @@ def paper_trade(t: TradeIn):
 
 class SettleIn(BaseModel):
     id: str
-    result: str    # "won" | "lost" | "void"
+    result: str   
 
 
 @app.post("/paper/settle")

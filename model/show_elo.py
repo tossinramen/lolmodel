@@ -83,7 +83,7 @@ def team_leagues():
         df = pd.read_csv(csv, usecols=["league", "player1_teamname",
                                        "player6_teamname"], low_memory=False)
         cnt = defaultdict(Counter)
-        # international events would otherwise mask a team's home league
+       
         intl = {"MSI", "EWC", "FST", "CCWS", "ASIA MASTER"}
         for lg, t1, t6 in zip(df["league"], df["player1_teamname"],
                               df["player6_teamname"]):

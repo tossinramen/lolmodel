@@ -1,13 +1,3 @@
-"""Upset case study on the 2026 holdout.
-
-Answers:
-  1. How many upsets happened (model favorite lost), incl. big upsets?
-  2. How often does the DRAFT flip the pick away from the team-strength
-     favorite, and are those flips smart?
-  3. How much can a draft move the probability at all?
-
-Run from repo root:  python model/upset_study.py
-"""
 import csv
 import sys
 
@@ -20,7 +10,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 EDGE_CSV = "draft_edge_2026.csv"
 
-# features that exist only once champions are locked
+
 DRAFT_IDX = [FEATURES.index(f) for f in
              ("champ_wr_diff", "synergy_diff", "counter_score",
               "comfort_diff", "champ_exp_diff")]
@@ -38,12 +28,12 @@ def main():
     sc, lr, gb = fit_models(X[tr], y[tr], yrs[tr])
     _, _, p_full = predict_ens(sc, lr, gb, X[te])
 
-    dcols = [0, 1, 2]   # champ_wr, synergy, counter = the draft-only model
+    dcols = [0, 1, 2]   
     sc_d, lr_d, gb_d = fit_models(X[tr], y[tr], yrs[tr], cols=dcols)
     _, _, p_draft = predict_ens(sc_d, lr_d, gb_d, X[te], cols=dcols)
 
     X_team = X[te].copy()
-    X_team[:, DRAFT_IDX] = 0.0          # what the model says pre-draft
+    X_team[:, DRAFT_IDX] = 0.0         
     _, _, p_team = predict_ens(sc, lr, gb, X_team)
 
     yt = y[te]
@@ -103,9 +93,9 @@ def main():
         print(f"   big upsets the final model actually called: "
               f"{fav_won[big].sum()} of {big.sum()}")
 
-    # ---- 5) draft edge toward the underdog vs upset rate ------------------
+   
     te_games = [g for g, is_te in zip(games, te) if is_te]
-    dog_blue = ~team_fav_blue                       # underdog side
+    dog_blue = ~team_fav_blue                     
     p_draft_dog = np.where(dog_blue, p_draft, 1 - p_draft)
     upset = ~team_fav_won
 
@@ -122,7 +112,7 @@ def main():
                   f"{upset[m].mean():>11.1%}")
     print(f"   baseline upset rate (all games): {upset.mean():.1%}")
 
-    # ---- CSV: every 2026 game sorted by underdog draft edge ---------------
+   
     order = np.argsort(-p_draft_dog)
     with open(EDGE_CSV, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)

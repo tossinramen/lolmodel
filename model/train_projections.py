@@ -1,14 +1,3 @@
-"""Train point-in-time regressors for projected kills per side and game
-length, exporting artifacts consumed by serve.py:
-
-    artifacts/pace.json            decayed pace tables + feature spec
-    artifacts/lgbm_kills.joblib    side-kills regressor
-    artifacts/lgbm_length.joblib   game-length regressor (minutes)
-
-Same methodology as train_model.py: one chronological pass, every feature
-computed only from games strictly before the current one, exponential
-time decay. Run from repo root:  python model/train_projections.py
-"""
 import glob
 import json
 import os
