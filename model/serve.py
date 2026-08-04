@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -5,6 +7,7 @@ import time
 import urllib.request
 import uuid
 from itertools import combinations
+from typing import Optional
 
 import joblib
 import numpy as np
@@ -103,14 +106,15 @@ ROLE_ORDER = ["top", "jng", "mid", "bot", "sup"]
 class DraftIn(BaseModel):
     blue: list[str] = []
     red: list[str] = []
-    blueTeam: str | None = None
-    redTeam: str | None = None
+    blueTeam: Optional[str] = None
+    redTeam: Optional[str] = None
+    patch: Optional[str] = None
 
 class SlotsIn(BaseModel):
-    blue: list[str | None] = [None] * 5   
-    red: list[str | None] = [None] * 5
-    blueTeam: str | None = None
-    redTeam: str | None = None
+    blue: list[Optional[str]] = [None] * 5
+    red: list[Optional[str]] = [None] * 5
+    blueTeam: Optional[str] = None
+    redTeam: Optional[str] = None
 
 app = FastAPI(title="TahModel API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"],
@@ -130,13 +134,27 @@ def assign_roles(champs):
                     break
     return out
 
-def side_features(champs, team):
-    """(champ_wr, synergy, comfort, champ_exp, player_elo) for one side."""
+def side_features(champs, team, patch=None, league=None):
+    """Draft/team features for one side, ordered by the train artifact names."""
     wr = np.mean([champ_stats["champ_wr"].get(c, 0.5)
                   for c in champs]) if champs else 0.5
     pairs = [synergy.get(f"{a}|{b}", 0.5)
              for a, b in combinations(sorted(champs), 2)] or [0.5]
     syn = float(np.mean(pairs))
+    pk = str(patch or champ_stats.get("latest_patch") or "").strip().lower()
+    lg = str(league or "").strip().upper()
+    patch_wr_tbl = champ_stats.get("patch_champ_wr", {})
+    patch_trend_tbl = champ_stats.get("patch_presence_trend", {})
+    league_patch_tbl = champ_stats.get("league_patch_champ_wr", {})
+    patch_wr = np.mean([patch_wr_tbl.get(f"{pk}|{c}", 0.5)
+                        for c in champs]) if champs else 0.5
+    patch_trend = np.mean([patch_trend_tbl.get(f"{pk}|{c}", 0.0)
+                           for c in champs]) if champs else 0.0
+    league_patch_wr = np.mean([
+        league_patch_tbl.get(f"{lg}|{pk}|{c}",
+                             patch_wr_tbl.get(f"{pk}|{c}", 0.5))
+        for c in champs
+    ]) if champs else 0.5
     comf, cexp, pel = 0.5, 0.0, ELO_BASE
     ros = rosters.get(team or "")
     if ros:
@@ -154,7 +172,7 @@ def side_features(champs, team):
                     ev.append(np.log1p(n))
             if cv:
                 comf, cexp = float(np.mean(cv)), float(np.mean(ev))
-    return wr, syn, comf, cexp, pel
+    return wr, syn, comf, cexp, pel, float(patch_wr), float(patch_trend), float(league_patch_wr)
 
 def team_form(team):
     w, n = form_tbl.get(team or "", [0.0, 0.0])
@@ -180,7 +198,10 @@ def ensemble_prob(x, draft_only=False):
     if m is None:
         return p_lr
     xv = x[:N_DRAFT] if draft_only else x
-    p_gb = float(m.predict_proba(xv.reshape(1, -1))[0, 1])
+    try:
+        p_gb = float(m.predict_proba(xv.reshape(1, -1))[0, 1])
+    except Exception:
+        return p_lr
     return float(1 / (1 + np.exp(-(logit(p_lr) + logit(p_gb)) / 2)))
 
 def project(blue, red, blue_team, red_team):
@@ -239,8 +260,12 @@ def predict(d: DraftIn):
         return {"draftOnly": 0.5, "withTeam": 0.5, "note": "empty draft"}
 
     bt, rt = resolve_team(d.blueTeam), resolve_team(d.redTeam)
-    bwr, bsyn, bcomf, bexp, bpelo = side_features(blue, bt)
-    rwr, rsyn, rcomf, rexp, rpelo = side_features(red, rt)
+    league = team_league.get(bt or "") or team_league.get(rt or "") or ""
+    patch = d.patch or champ_stats.get("latest_patch")
+    bwr, bsyn, bcomf, bexp, bpelo, bpwr, bptr, blpwr = side_features(
+        blue, bt, patch=patch, league=league)
+    rwr, rsyn, rcomf, rexp, rpelo, rpwr, rptr, rlpwr = side_features(
+        red, rt, patch=patch, league=league)
 
     broles, rroles = assign_roles(blue), assign_roles(red)
     cs = []
@@ -257,10 +282,21 @@ def predict(d: DraftIn):
                 - teams.get(rt or "", ELO_BASE)) / ELO_SPREAD
     h2h_w, h2h_n = h2h_tbl.get(f"{bt}|{rt}", [0.0, 0.0])
 
-    x = np.array([bwr - rwr, bsyn - rsyn, counter_score,
-                  elo_diff, bcomf - rcomf, (bpelo - rpelo) / ELO_SPREAD,
-                  team_form(bt) - team_form(rt),
-                  smooth(h2h_w, h2h_n, 6) - 0.5, bexp - rexp])
+    feature_values = {
+        "champ_wr_diff": bwr - rwr,
+        "synergy_diff": bsyn - rsyn,
+        "counter_score": counter_score,
+        "patch_champ_wr_diff": bpwr - rpwr,
+        "patch_presence_trend_diff": bptr - rptr,
+        "league_patch_champ_wr_diff": blpwr - rlpwr,
+        "elo_diff": elo_diff,
+        "comfort_diff": bcomf - rcomf,
+        "pelo_diff": (bpelo - rpelo) / ELO_SPREAD,
+        "form_diff": team_form(bt) - team_form(rt),
+        "h2h_diff": smooth(h2h_w, h2h_n, 6) - 0.5,
+        "champ_exp_diff": bexp - rexp,
+    }
+    x = np.array([feature_values.get(f, 0.0) for f in lr["features"]])
 
     completeness = (len(blue) + len(red)) / 10.0
     shrink = 0.35 + 0.65 * completeness
@@ -272,6 +308,7 @@ def predict(d: DraftIn):
 
     return {"draftOnly": sq(p_draft), "withTeam": sq(p_full),
             "features": dict(zip(lr["features"], x.round(4).tolist())),
+            "patch": patch,
             "resolvedTeams": {"blue": bt, "red": rt},
             **project(blue, red, bt, rt)}
 
@@ -414,8 +451,8 @@ class TradeIn(BaseModel):
     modelProb: float               # model's prob for that outcome
     stakeU: float
     auto: bool = False
-    matchId: str | None = None     # lolesports game id (dedupe key)
-    note: str | None = None
+    matchId: Optional[str] = None   # lolesports game id (dedupe key)
+    note: Optional[str] = None
 
 
 @app.post("/paper/trade")

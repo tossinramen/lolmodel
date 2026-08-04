@@ -4,6 +4,7 @@ per-team markets and current prices. Read-only, no orders.
     python bot/list_games.py           # next 48h (incl. all of today, UTC)
     python bot/list_games.py 24        # next 24h
 """
+import argparse
 import os
 import sys
 
@@ -14,8 +15,9 @@ except Exception:
     pass
 
 sys.path.insert(0, os.path.dirname(__file__))
-from kalshi_client import KalshiClient, KalshiError  # noqa: E402
 from matcher import price_cents  # noqa: E402
+from lolesports_schedule import (fetch_events, format_match_result,  # noqa: E402
+                                 match_kalshi_event)
 
 try:
     from zoneinfo import ZoneInfo
@@ -37,7 +39,15 @@ def implied(mkt):
 
 
 def main():
-    within = int(sys.argv[1]) if len(sys.argv) > 1 else 48
+    ap = argparse.ArgumentParser(description="List Kalshi LoL games and prices")
+    ap.add_argument("within", nargs="?", type=int, default=48,
+                    help="hours ahead to scan")
+    ap.add_argument("--match-schedule", action="store_true",
+                    help="diagnose matching against the LoLEsports schedule")
+    args = ap.parse_args()
+    within = args.within
+    from kalshi_client import KalshiClient, KalshiError  # noqa: E402
+
     try:
         client = KalshiClient()
     except Exception as e:
@@ -54,6 +64,12 @@ def main():
         print(f"No LoL games found in the next {within}h. Markets may not be "
               f"listed yet, or none are scheduled.")
         return 0
+
+    sched_events = []
+    if args.match_schedule:
+        print("Fetching LoLEsports schedule for matching diagnostics...")
+        sched_events = fetch_events()
+        print(f"  loaded {len(sched_events)} LoLEsports schedule events\n")
 
     print(f"League of Legends games on Kalshi — next {within}h "
           f"({len(slate)} games). Times UTC"
@@ -78,6 +94,10 @@ def main():
             print(f"        {m.get('ticker'):<34} {m.get('yes_sub_title',''):<22}"
                   f" yes bid {cents(price_cents(m, 'yes_bid'))}"
                   f" / ask {cents(price_cents(m, 'yes_ask'))}   {pstr}")
+        if args.match_schedule:
+            labels = [m.get("yes_sub_title") or m.get("subtitle") or "" for m in mkts]
+            result = match_kalshi_event(et, start, labels, sched_events)
+            print("      " + format_match_result(result).replace("\n", "\n      "))
         print()
     return 0
 

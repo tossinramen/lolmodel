@@ -28,7 +28,8 @@ import requests
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
-DEMO_BASE = "https://demo-api.kalshi.co/trade-api/v2"
+DEMO_BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+LEGACY_DEMO_BASE = "https://demo-api.kalshi.co/trade-api/v2"
 PROD_BASE = "https://api.elections.kalshi.com/trade-api/v2"
 LOL_SERIES = "KXLOLGAME"
 

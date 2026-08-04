@@ -174,7 +174,8 @@ def _candidates(market, p_yes):
 
 
 def propose_for_event(client, model, event_ticker, start_utc=None,
-                      bankroll=None, min_edge=None):
+                      bankroll=None, min_edge=None, odds_provider=None,
+                      schedule_match=None):
     """Best proposed order for one Kalshi LoL event, or a dict explaining why not.
 
     Returns a dict with 'skip' set when no order is warranted.
@@ -183,6 +184,13 @@ def propose_for_event(client, model, event_ticker, start_utc=None,
     min_edge = MIN_EDGE if min_edge is None else min_edge
     base = {"event_ticker": event_ticker,
             "start_utc": start_utc.isoformat() if start_utc else None}
+    if schedule_match:
+        base["schedule_match"] = schedule_match
+        if schedule_match.get("status") != "matched":
+            return {**base, "skip": (
+                f"schedule match {schedule_match.get('status')}: "
+                f"{schedule_match.get('reason')}"
+            )}
 
     markets = [m for m in client.event_markets(event_ticker)
                if m.get("status") in (None, "active", "initialized", "open")]
@@ -210,13 +218,44 @@ def propose_for_event(client, model, event_ticker, start_utc=None,
                                 (markets[1], resolved[1], 1 - p0)):
         for side, price_cents, p_win in _candidates(market, p_yes):
             edge, units = kelly_from_price(p_win, price_cents / 100.0)
-            cand = {"ticker": market.get("ticker"), "team": team, "side": side,
+            cand = {"source": "kalshi",
+                    "ticker": market.get("ticker"), "team": team, "side": side,
                     "limit_price_cents": price_cents, "p_win": round(p_win, 4),
                     "edge": round(edge, 4), "units": round(units, 3)}
             if best is None or cand["edge"] > best["edge"]:
                 best = cand
 
     if best is None:
+        if odds_provider is not None:
+            best = odds_provider.best_quote(resolved[0], resolved[1], p0,
+                                            start_utc=start_utc)
+            if best is not None:
+                base["best"] = best
+                if best["edge"] < min_edge:
+                    return {**base, "skip": (
+                        f"fallback edge {best['edge']:.1%} below {min_edge:.1%}"
+                    )}
+                stake = bankroll * best["units"] / 100.0
+                if stake <= 0:
+                    return {**base, "skip": "fallback stake is zero"}
+                return {**base,
+                        "action": "ghost",
+                        "source": best.get("source", "fallback"),
+                        "ticker": best["ticker"],
+                        "market_id": best.get("market_id"),
+                        "team": best["team"],
+                        "side": best["side"],
+                        "outcome": best.get("outcome"),
+                        "count": 0,
+                        "limit_price_cents": best["limit_price_cents"],
+                        "cost": round(stake, 2),
+                        "max_payout": round(stake / (best["limit_price_cents"] / 100.0), 2),
+                        "p_win": best["p_win"],
+                        "edge": best["edge"],
+                        "units": best["units"],
+                        "fallback": True,
+                        "fallback_question": best.get("question"),
+                        "fallback_event_title": best.get("event_title")}
         return {**base, "skip": "no quotes on either side"}
     base["best"] = best
     if best["edge"] < min_edge:
@@ -243,14 +282,25 @@ def propose_for_event(client, model, event_ticker, start_utc=None,
 
 
 def propose_orders(client, model=None, within_hours=48, bankroll=None,
-                   min_edge=None, include_skips=False):
+                   min_edge=None, include_skips=False, odds_provider=None,
+                   schedule_matches=None, schedule_required=False):
     """Proposed orders across the near-term Kalshi LoL slate. Places nothing."""
     model = model or ModelAPI()
     out = []
     for start, event_ticker in client.lol_slate(within_hours=within_hours):
         try:
+            sched = (schedule_matches or {}).get(event_ticker)
+            if schedule_required and not sched:
+                p = {"event_ticker": event_ticker,
+                     "start_utc": start.isoformat() if start else None,
+                     "skip": "schedule match required but unavailable"}
+                if include_skips:
+                    out.append(p)
+                continue
             p = propose_for_event(client, model, event_ticker, start,
-                                  bankroll=bankroll, min_edge=min_edge)
+                                  bankroll=bankroll, min_edge=min_edge,
+                                  odds_provider=odds_provider,
+                                  schedule_match=sched)
         except Exception as e:
             p = {"event_ticker": event_ticker, "skip": f"error: {e}"}
         if "skip" not in p or include_skips:

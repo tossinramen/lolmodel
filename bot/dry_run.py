@@ -32,6 +32,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kalshi_client import KalshiClient, KalshiError  # noqa: E402
 from matcher import (BANKROLL, KELLY_FRACTION, MIN_EDGE, MODEL_API_BASE,  # noqa: E402
                      UNSHRINK, ModelAPI, propose_orders)
+from poly_odds import PolyOddsProvider  # noqa: E402
+from lolesports_schedule import build_kalshi_schedule_matches  # noqa: E402
 
 LEDGER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "proposed_trades.json")
@@ -83,15 +85,22 @@ def record(db, proposal):
 
 
 def fmt(p):
-    return (f"BUY {p['count']:>4} {p['side'].upper():<3} @ {p['limit_price_cents']:>2}c  "
+    verb = "GHOST" if p.get("action") == "ghost" else "BUY"
+    source = p.get("source", "kalshi").upper()
+    count = p["count"] if p["count"] else "-"
+    return (f"{verb} {str(count):>4} {p['side'].upper():<3} @ {p['limit_price_cents']:>2}c  "
             f"{p['ticker']:<34} {p['team']:<18} "
-            f"model {p['p_win']:.1%}  edge {p['edge']:+.1%}  "
+            f"{source:<10} model {p['p_win']:.1%}  edge {p['edge']:+.1%}  "
             f"{p['units']:.2f}u  ${p['cost']:.2f} risked")
 
 
-def one_pass(client, model, db, show_skips=False):
+def one_pass(client, model, db, show_skips=False, odds_provider=None,
+             schedule_matches=None, schedule_required=False):
     proposals = propose_orders(client, model, within_hours=WITHIN_HOURS,
-                               include_skips=show_skips)
+                               include_skips=show_skips,
+                               odds_provider=odds_provider,
+                               schedule_matches=schedule_matches,
+                               schedule_required=schedule_required)
     orders = [p for p in proposals if "skip" not in p]
     skips = [p for p in proposals if "skip" in p]
 
@@ -129,6 +138,10 @@ def main():
     ap.add_argument("--loop", action="store_true", help=f"repeat every {POLL_SECONDS}s")
     ap.add_argument("--show-skips", action="store_true", help="explain passed-on games")
     ap.add_argument("--ledger", action="store_true", help="print the ledger and exit")
+    ap.add_argument("--no-poly-fallback", action="store_true",
+                    help="do not use Polymarket odds when Kalshi has no quotes")
+    ap.add_argument("--match-schedule", action="store_true",
+                    help="require a successful LoLEsports schedule match")
     args = ap.parse_args()
 
     db = load_ledger()
@@ -141,6 +154,8 @@ def main():
           f"  kalshi    : {os.environ.get('KALSHI_API_BASE', 'demo (default)')}\n"
           f"  bankroll  : ${BANKROLL:.0f}   min edge {MIN_EDGE:.1%}   "
           f"kelly x{KELLY_FRACTION}   unshrink={'on' if UNSHRINK else 'off'}\n"
+          f"  fallback  : {'off' if args.no_poly_fallback else 'Polymarket for empty Kalshi books'}\n"
+          f"  schedule  : {'required' if args.match_schedule else 'not required'}\n"
           f"  ledger    : {LEDGER_PATH}\n")
 
     try:
@@ -159,9 +174,19 @@ def main():
               f"      or set MODEL_API_BASE to your deployed /api URL")
         return 1
 
+    odds_provider = None if args.no_poly_fallback else PolyOddsProvider()
+    schedule_matches = None
+    if args.match_schedule:
+        slate = client.lol_slate(within_hours=WITHIN_HOURS)
+        print("  loading LoLEsports schedule matches...")
+        schedule_matches = build_kalshi_schedule_matches(client, slate)
+
     while True:
         try:
-            one_pass(client, model, db, show_skips=args.show_skips)
+            one_pass(client, model, db, show_skips=args.show_skips,
+                     odds_provider=odds_provider,
+                     schedule_matches=schedule_matches,
+                     schedule_required=args.match_schedule)
         except KalshiError as e:
             print(f"  ! Kalshi {e.status}: {e.body}")
         except Exception as e:

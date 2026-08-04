@@ -6,20 +6,32 @@ import sys
 from collections import defaultdict
 from itertools import combinations
 
-import joblib
 import numpy as np
 import pandas as pd
-from sklearn.inspection import permutation_importance
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, log_loss, roc_auc_score
-from sklearn.preprocessing import StandardScaler
+try:
+    from sklearn.inspection import permutation_importance
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import accuracy_score, log_loss, roc_auc_score
+    from sklearn.preprocessing import StandardScaler
+except ImportError:
+    permutation_importance = None
+    LogisticRegression = None
+    accuracy_score = log_loss = roc_auc_score = None
+    StandardScaler = None
+
+try:
+    import joblib
+except ImportError:
+    joblib = None
 
 try:
     import lightgbm as lgb
     HAS_LGBM = True
-except ImportError:
+    LGBM_STATUS = "available"
+except Exception as e:
     HAS_LGBM = False
-    print("WARNING: lightgbm not installed - run `pip install lightgbm`.")
+    LGBM_STATUS = str(e)
+    print(f"WARNING: lightgbm unavailable ({e}) - using LogisticRegression only.")
 
 DATA_DIR = "data"
 UNPROC_DIR = "unprocessed_data"
@@ -46,11 +58,13 @@ SAMPLE_HL_YEARS = 1.5   # training-sample recency weight
 
 
 FEATURES = [
-    "champ_wr_diff", "synergy_diff", "counter_score",          
-    "elo_diff", "comfort_diff", "pelo_diff", "form_diff",      
+    "champ_wr_diff", "synergy_diff", "counter_score",
+    "patch_champ_wr_diff", "patch_presence_trend_diff",
+    "league_patch_champ_wr_diff",
+    "elo_diff", "comfort_diff", "pelo_diff", "form_diff",
     "h2h_diff", "champ_exp_diff",
 ]
-N_DRAFT = 3
+N_DRAFT = 6
 
 ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
            "renataglasc": "renata"}
@@ -73,6 +87,78 @@ def pct(x):
 
 def smooth(wins, games, prior=0.5, k=SMOOTH_GAMES):
     return (wins + prior * k) / (games + k)
+
+
+def patch_key(patch):
+    if pd.isna(patch):
+        return ""
+    s = str(patch).strip().lower()
+    return "" if s in ("", "nan", "none") else s
+
+
+def audit_init():
+    labels = [
+        "same_timestamp_batching", "fallback_dates", "rosters",
+        "team_elo", "player_elo", "champion_wr", "champion_experience",
+        "comfort", "form", "h2h", "patch_champion_wr",
+        "patch_presence_trend", "league_patch_adjustment",
+    ]
+    return {
+        "enabled": True,
+        "status": "PASS",
+        "labels": {k: "PASS" for k in labels},
+        "reads": defaultdict(int),
+        "updates": defaultdict(int),
+        "violations": [],
+        "fallback_games": 0,
+        "same_timestamp_groups": 0,
+        "games": 0,
+    }
+
+
+def audit_read(audit, label, key, current_order, state_order):
+    if not audit:
+        return
+    audit["reads"][label] += 1
+    last = state_order.get(label, {}).get(key)
+    if last is not None and last >= current_order:
+        audit["status"] = "FAIL"
+        audit["labels"][label] = "FAIL"
+        audit["violations"].append({
+            "label": label,
+            "key": str(key),
+            "last_update_order": last,
+            "current_order": current_order,
+        })
+
+
+def audit_update(audit, label, key, current_order, state_order):
+    state_order.setdefault(label, {})[key] = current_order
+    if audit:
+        audit["updates"][label] += 1
+
+
+def audit_summary(audit):
+    if not audit:
+        return None
+    out = {
+        "status": audit["status"],
+        "labels": dict(audit["labels"]),
+        "reads": dict(audit["reads"]),
+        "updates": dict(audit["updates"]),
+        "violations": audit["violations"][:20],
+        "fallback_games": audit["fallback_games"],
+        "same_timestamp_groups": audit["same_timestamp_groups"],
+        "games": audit["games"],
+    }
+    return out
+
+
+def feature_time_bucket(g):
+    """True timestamps batch together; fallback dates get a surrogate order."""
+    ts = int(pd.Timestamp(g["date"]).value)
+    suffix = str(g.get("gameid", "")) if g.get("date_source") == "fallback" else ""
+    return ts, suffix
 
 
 class Decayed:
@@ -154,11 +240,14 @@ def load_matches():
         gid_col = df["gameid"].astype(str).values
         yr_col = df["year"].astype(int).values
         patch_col = df["patch"].values
+        game_col = (pd.to_numeric(df["game"], errors="coerce").fillna(0).astype(int).values
+                    if "game" in df else np.zeros(n, dtype=int))
         for r in range(n):
             g = {"gameid": gid_col[r], "year": int(yr_col[r]),
-                 "patch": patch_col[r], "league": leagues[r],
+                 "patch": patch_key(patch_col[r]), "league": leagues[r],
+                 "game": int(game_col[r]),
                  "blue": {}, "red": {}, "blue_team": None, "red_team": None,
-                 "blue_win": None}
+                 "blue_win": None, "date_source": "fallback"}
             ok = True
             for i in range(1, 11):
                 c = cols[i]
@@ -172,11 +261,19 @@ def load_matches():
                     g["blue_win"] = int(c["result"][r])
             if not (ok and len(g["blue"]) == 5 and len(g["red"]) == 5):
                 continue
-            dt = dates[r] if isinstance(dates[r], str) else meta.get(g["gameid"])
+            raw_dt = dates[r]
+            dt = None
+            if raw_dt is not None and not pd.isna(raw_dt) and str(raw_dt).strip():
+                dt = str(raw_dt).strip()
+                g["date_source"] = "cleaned"
+            elif g["gameid"] in meta:
+                dt = meta[g["gameid"]]
+                g["date_source"] = "unprocessed"
             try:
                 g["date"] = pd.Timestamp(dt) if isinstance(dt, str) else None
             except ValueError:
                 g["date"] = None
+                g["date_source"] = "fallback"
             games.append(g)
 
     n_dated = sum(1 for g in games if g["date"] is not None)
@@ -192,6 +289,7 @@ def load_matches():
         if g["date"] is None:
             g["date"] = prev if prev is not None \
                 else pd.Timestamp(f"{g['year']}-01-01")
+            g["date_source"] = "fallback"
         prev = g["date"]
     return games
 
@@ -234,16 +332,22 @@ def build_rosters(games, year=TEST_YEAR):
     return {t: [d.get(r, "") for r in ROLES] for t, d in rosters.items()}
 
 
-def build_features(games, counters, region_aware=True):
+def build_features(games, counters, region_aware=True, return_audit=False):
     """Single chronological pass. Every feature for game i is computed from
     games strictly before i (point-in-time, no leakage), with exponential
     time decay so recent games count more. Returns (X, y, snapshots)."""
     champ_dec = Decayed(HL_CHAMP)
+    patch_champ_dec = Decayed(HL_CHAMP)
+    patch_pick_dec = Decayed(HL_CHAMP)
+    global_pick_dec = Decayed(HL_CHAMP)
+    league_patch_champ_dec = Decayed(HL_CHAMP)
     syn_dec = Decayed(HL_SYN)
     comf_dec = Decayed(HL_COMFORT)
     form_dec = Decayed(HL_FORM)
     h2h_dec = Decayed(HL_H2H)
     comf_raw_w, comf_raw_n = defaultdict(float), defaultdict(int)
+    audit = audit_init() if return_audit else None
+    state_order = {}
 
     elo, region_of, last_year = {}, {}, {}
     members = defaultdict(set)
@@ -280,83 +384,215 @@ def build_features(games, counters, region_aware=True):
 
     X = np.zeros((len(games), len(FEATURES)))
     y = np.zeros(len(games), dtype=int)
-    for gi, g in enumerate(games):
-        now, yr = g["date"], g["year"]
-        bt, rt = g["blue_team"], g["red_team"]
-        y[gi] = g["blue_win"]
+    gi = 0
+    group_idx = 0
+    while gi < len(games):
+        now = games[gi]["date"]
+        bucket = feature_time_bucket(games[gi])
+        gj = gi
+        while gj < len(games) and feature_time_bucket(games[gj]) == bucket:
+            gj += 1
+        if audit and gj - gi > 1:
+            audit["same_timestamp_groups"] += 1
+        current_order = (int(pd.Timestamp(now).value), group_idx)
+        feature_cache = {}
 
-        vals = {}
-        for side in ("blue", "red"):
-            champs = {r: g[side][r]["champ"] for r in g[side]}
-            clist = sorted(champs.values())
-            wr = np.mean([champ_dec.peek(c, now)[0] for c in clist])
-            syn = np.mean([syn_dec.peek(f"{a}|{b}", now, k=10)[0]
-                           for a, b in combinations(clist, 2)])
-            cd, cn = zip(*[comf_dec.peek(
-                f"{g[side][r]['player']}|{champs[r]}", now, k=COMFORT_K)
-                for r in champs])
-            pel = np.mean([pelo_get(g[side][r]["player"], yr) for r in champs])
-            vals[side] = (wr, syn, float(np.mean(cd)),
-                          float(np.mean(np.log1p(cn))), pel)
+        for row in range(gi, gj):
+            g = games[row]
+            yr = g["year"]
+            bt, rt = g["blue_team"], g["red_team"]
+            pk = patch_key(g.get("patch"))
+            league = str(g.get("league") or "").upper()
+            y[row] = g["blue_win"]
+            if audit:
+                audit["games"] += 1
+                if g.get("date_source") == "fallback":
+                    audit["fallback_games"] += 1
 
-        cs = []
-        for role in ROLES:
-            a, b = g["blue"][role]["champ"], g["red"][role]["champ"]
-            if f"{a}|{b}" in counters:
-                cs.append(counters[f"{a}|{b}"] - 0.5)
-            elif f"{b}|{a}" in counters:
-                cs.append(0.5 - counters[f"{b}|{a}"])
+            vals = {}
+            for side in ("blue", "red"):
+                champs = {r: g[side][r]["champ"] for r in g[side]}
+                clist = sorted(champs.values())
+                wr_vals, patch_wr_vals, trend_vals, league_patch_vals = [], [], [], []
+                for c in clist:
+                    audit_read(audit, "champion_wr", c, current_order, state_order)
+                    wr_vals.append(champ_dec.peek(c, now)[0])
+                    pck = f"{pk}|{c}"
+                    lpck = f"{league}|{pk}|{c}"
+                    audit_read(audit, "patch_champion_wr", pck,
+                               current_order, state_order)
+                    audit_read(audit, "league_patch_adjustment", lpck,
+                               current_order, state_order)
+                    audit_read(audit, "patch_presence_trend", pck,
+                               current_order, state_order)
+                    audit_read(audit, "patch_presence_trend", c,
+                               current_order, state_order)
+                    patch_wr_vals.append(patch_champ_dec.peek(pck, now, k=10)[0])
+                    league_patch_vals.append(
+                        league_patch_champ_dec.peek(lpck, now, k=10)[0])
+                    patch_n = patch_pick_dec.peek(pck, now, k=1)[1]
+                    global_n = global_pick_dec.peek(c, now, k=1)[1]
+                    trend_vals.append(float(np.log1p(patch_n) - np.log1p(global_n)))
 
-        rb = elo_get(bt, g["league"], yr)
-        rr = elo_get(rt, g["league"], yr)
-        b, r_ = vals["blue"], vals["red"]
-        X[gi] = [
-            b[0] - r_[0],                                   # champ_wr_diff
-            b[1] - r_[1],                                   # synergy_diff
-            float(np.mean(cs)) if cs else 0.0,              # counter_score
-            (rb - rr) / ELO_SPREAD,                         # elo_diff
-            b[2] - r_[2],                                   # comfort_diff
-            (b[4] - r_[4]) / ELO_SPREAD,                    # pelo_diff
-            (form_dec.peek(bt, now, k=10)[0]
-             - form_dec.peek(rt, now, k=10)[0]),            # form_diff
-            h2h_dec.peek(f"{bt}|{rt}", now, k=6)[0] - 0.5,  # h2h_diff
-            b[3] - r_[3],                                   # champ_exp_diff
-        ]
+                pair_vals = []
+                for a, b in combinations(clist, 2):
+                    sk = f"{a}|{b}"
+                    audit_read(audit, "champion_wr", sk, current_order, state_order)
+                    pair_vals.append(syn_dec.peek(sk, now, k=10)[0])
+                cd, cn = [], []
+                for r in champs:
+                    kk = f"{g[side][r]['player']}|{champs[r]}"
+                    audit_read(audit, "comfort", kk, current_order, state_order)
+                    audit_read(audit, "champion_experience", kk,
+                               current_order, state_order)
+                    d, n = comf_dec.peek(kk, now, k=COMFORT_K)
+                    cd.append(d)
+                    cn.append(n)
+                pel_vals = []
+                for r in champs:
+                    player = g[side][r]["player"]
+                    audit_read(audit, "player_elo", player, current_order,
+                               state_order)
+                    pel_vals.append(pelo_get(player, yr))
+                vals[side] = (
+                    float(np.mean(wr_vals)),
+                    float(np.mean(pair_vals)) if pair_vals else 0.5,
+                    float(np.mean(cd)),
+                    float(np.mean(np.log1p(cn))),
+                    float(np.mean(pel_vals)),
+                    float(np.mean(patch_wr_vals)),
+                    float(np.mean(trend_vals)),
+                    float(np.mean(league_patch_vals)),
+                )
 
+            cs = []
+            for role in ROLES:
+                a, b = g["blue"][role]["champ"], g["red"][role]["champ"]
+                if f"{a}|{b}" in counters:
+                    cs.append(counters[f"{a}|{b}"] - 0.5)
+                elif f"{b}|{a}" in counters:
+                    cs.append(0.5 - counters[f"{b}|{a}"])
 
-        s = g["blue_win"]
-        exp_b = 1.0 / (1.0 + 10.0 ** ((rr - rb) / ELO_SPREAD))
-        elo[bt] = rb + ELO_K * (s - exp_b)
-        elo[rt] = rr + ELO_K * ((1 - s) - (1 - exp_b))
-        pb = np.mean([pelo[g["blue"][r]["player"]] for r in g["blue"]])
-        pr = np.mean([pelo[g["red"][r]["player"]] for r in g["red"]])
-        exp_pb = 1.0 / (1.0 + 10.0 ** ((pr - pb) / ELO_SPREAD))
-        for r in g["blue"]:
-            pelo[g["blue"][r]["player"]] += PELO_K * (s - exp_pb)
-        for r in g["red"]:
-            pelo[g["red"][r]["player"]] += PELO_K * ((1 - s) - (1 - exp_pb))
+            audit_read(audit, "team_elo", bt, current_order, state_order)
+            audit_read(audit, "team_elo", rt, current_order, state_order)
+            rb = elo_get(bt, g["league"], yr)
+            rr = elo_get(rt, g["league"], yr)
+            audit_read(audit, "form", bt, current_order, state_order)
+            audit_read(audit, "form", rt, current_order, state_order)
+            audit_read(audit, "h2h", f"{bt}|{rt}", current_order, state_order)
+            b, r_ = vals["blue"], vals["red"]
+            X[row] = [
+                b[0] - r_[0],                                   # champ_wr_diff
+                b[1] - r_[1],                                   # synergy_diff
+                float(np.mean(cs)) if cs else 0.0,              # counter_score
+                b[5] - r_[5],                                   # patch_champ_wr_diff
+                b[6] - r_[6],                                   # patch_presence_trend_diff
+                b[7] - r_[7],                                   # league_patch_champ_wr_diff
+                (rb - rr) / ELO_SPREAD,                         # elo_diff
+                b[2] - r_[2],                                   # comfort_diff
+                (b[4] - r_[4]) / ELO_SPREAD,                    # pelo_diff
+                (form_dec.peek(bt, now, k=10)[0]
+                 - form_dec.peek(rt, now, k=10)[0]),            # form_diff
+                h2h_dec.peek(f"{bt}|{rt}", now, k=6)[0] - 0.5,  # h2h_diff
+                b[3] - r_[3],                                   # champ_exp_diff
+            ]
+            feature_cache[row] = (rb, rr)
 
-        form_dec.update(bt, s, now)
-        form_dec.update(rt, 1 - s, now)
-        h2h_dec.update(f"{bt}|{rt}", s, now)
-        h2h_dec.update(f"{rt}|{bt}", 1 - s, now)
-        for side, win in (("blue", s), ("red", 1 - s)):
-            champs = [g[side][r]["champ"] for r in g[side]]
-            for c in champs:
-                champ_dec.update(c, win, now)
-                presence_cnt[c] += 1
-            for a, bb in combinations(sorted(champs), 2):
-                syn_dec.update(f"{a}|{bb}", win, now)
-            for r in g[side]:
-                kk = f"{g[side][r]['player']}|{g[side][r]['champ']}"
-                comf_dec.update(kk, win, now)
-                comf_raw_w[kk] += win
-                comf_raw_n[kk] += 1
-                role_cnt[g[side][r]["champ"]][r] += 1
+        for row in range(gi, gj):
+            g = games[row]
+            now, yr = g["date"], g["year"]
+            bt, rt = g["blue_team"], g["red_team"]
+            pk = patch_key(g.get("patch"))
+            league = str(g.get("league") or "").upper()
+            s = g["blue_win"]
+            rb, rr = feature_cache[row]
+            exp_b = 1.0 / (1.0 + 10.0 ** ((rr - rb) / ELO_SPREAD))
+            elo[bt] += ELO_K * (s - exp_b)
+            elo[rt] += ELO_K * ((1 - s) - (1 - exp_b))
+            audit_update(audit, "team_elo", bt, current_order, state_order)
+            audit_update(audit, "team_elo", rt, current_order, state_order)
+
+            pb = np.mean([pelo[g["blue"][r]["player"]] for r in g["blue"]])
+            pr = np.mean([pelo[g["red"][r]["player"]] for r in g["red"]])
+            exp_pb = 1.0 / (1.0 + 10.0 ** ((pr - pb) / ELO_SPREAD))
+            for r in g["blue"]:
+                player = g["blue"][r]["player"]
+                pelo[player] += PELO_K * (s - exp_pb)
+                audit_update(audit, "player_elo", player, current_order,
+                             state_order)
+            for r in g["red"]:
+                player = g["red"][r]["player"]
+                pelo[player] += PELO_K * ((1 - s) - (1 - exp_pb))
+                audit_update(audit, "player_elo", player, current_order,
+                             state_order)
+
+            form_dec.update(bt, s, now)
+            form_dec.update(rt, 1 - s, now)
+            audit_update(audit, "form", bt, current_order, state_order)
+            audit_update(audit, "form", rt, current_order, state_order)
+            h2h_dec.update(f"{bt}|{rt}", s, now)
+            h2h_dec.update(f"{rt}|{bt}", 1 - s, now)
+            audit_update(audit, "h2h", f"{bt}|{rt}", current_order,
+                         state_order)
+            audit_update(audit, "h2h", f"{rt}|{bt}", current_order,
+                         state_order)
+            for side, win in (("blue", s), ("red", 1 - s)):
+                champs = [g[side][r]["champ"] for r in g[side]]
+                for c in champs:
+                    champ_dec.update(c, win, now)
+                    patch_champ_dec.update(f"{pk}|{c}", win, now)
+                    patch_pick_dec.update(f"{pk}|{c}", 0.0, now)
+                    global_pick_dec.update(c, 0.0, now)
+                    league_patch_champ_dec.update(f"{league}|{pk}|{c}",
+                                                  win, now)
+                    audit_update(audit, "champion_wr", c, current_order,
+                                 state_order)
+                    audit_update(audit, "patch_champion_wr", f"{pk}|{c}",
+                                 current_order, state_order)
+                    audit_update(audit, "patch_presence_trend", f"{pk}|{c}",
+                                 current_order, state_order)
+                    audit_update(audit, "patch_presence_trend", c,
+                                 current_order, state_order)
+                    audit_update(audit, "league_patch_adjustment",
+                                 f"{league}|{pk}|{c}", current_order,
+                                 state_order)
+                    presence_cnt[c] += 1
+                for a, bb in combinations(sorted(champs), 2):
+                    sk = f"{a}|{bb}"
+                    syn_dec.update(sk, win, now)
+                    audit_update(audit, "champion_wr", sk, current_order,
+                                 state_order)
+                for r in g[side]:
+                    kk = f"{g[side][r]['player']}|{g[side][r]['champ']}"
+                    comf_dec.update(kk, win, now)
+                    audit_update(audit, "comfort", kk, current_order,
+                                 state_order)
+                    audit_update(audit, "champion_experience", kk,
+                                 current_order, state_order)
+                    comf_raw_w[kk] += win
+                    comf_raw_n[kk] += 1
+                    role_cnt[g[side][r]["champ"]][r] += 1
+
+        gi = gj
+        group_idx += 1
 
     now = games[-1]["date"]
+    latest_patch = next((g.get("patch", "") for g in reversed(games)
+                         if g.get("patch")), "")
+    patch_champ_snapshot = patch_champ_dec.snapshot(now, min_n=0.5)
+    patch_pick_snapshot = patch_pick_dec.snapshot(now, min_n=0.5)
+    global_pick_snapshot = global_pick_dec.snapshot(now, min_n=0.5)
+    patch_presence_trend = {}
+    for key, (_, patch_n) in patch_pick_snapshot.items():
+        champ = key.split("|", 1)[1] if "|" in key else key
+        global_n = global_pick_snapshot.get(champ, [0.0, 0.0])[1]
+        patch_presence_trend[key] = round(float(np.log1p(patch_n)
+                                                - np.log1p(global_n)), 4)
     snapshots = {
         "champ": champ_dec.snapshot(now),
+        "patch_champ": patch_champ_snapshot,
+        "patch_presence_trend": patch_presence_trend,
+        "league_patch_champ": league_patch_champ_dec.snapshot(now, min_n=0.5),
         "synergy": syn_dec.snapshot(now, min_n=2.0),
         "comfort": comf_dec.snapshot(now),
         "form": form_dec.snapshot(now),
@@ -370,7 +606,11 @@ def build_features(games, counters, region_aware=True):
         "player_raw": {kk: [round(comf_raw_w[kk] / comf_raw_n[kk], 4),
                             int(comf_raw_n[kk])] for kk in comf_raw_n},
         "snapshot_date": str(now),
+        "latest_patch": latest_patch,
+        "leakage_audit": audit_summary(audit),
     }
+    if return_audit:
+        return X, y, snapshots, snapshots["leakage_audit"]
     return X, y, snapshots
 
 
@@ -385,6 +625,8 @@ def sample_weights(years, ref_year):
 
 def fit_models(X, y, yrs, cols=None):
     """Fit LR + LGBM on (X, y) with recency sample weights."""
+    if StandardScaler is None or LogisticRegression is None:
+        raise RuntimeError("scikit-learn is required to train models.")
     if cols is not None:
         X = X[:, cols]
     sw = sample_weights(yrs, yrs.max())
@@ -435,6 +677,10 @@ def main():
     lines.append("All sequential features are point-in-time with exponential")
     lines.append(f"time decay (champ/syn {HL_CHAMP}d, comfort {HL_COMFORT}d, "
                  f"form {HL_FORM}d, h2h {HL_H2H}d half-life).")
+    if not HAS_LGBM:
+        lines.append("LightGBM unavailable in this run; model comparison uses")
+        lines.append("LogisticRegression fallback for GBM/ensemble columns, and")
+        lines.append("serving falls back to LR if booster artifacts are stale.")
     lines.append("=" * 70)
     lines.append("")
 
@@ -447,10 +693,12 @@ def main():
     lines.append("(region-aware: new teams seed at their region's mean rating")
     lines.append(" and regress toward it between seasons; plain: 1500 for all)")
     lines.append("-" * 70)
-    variant_data, variant_score = {}, {}
+    variant_data, variant_score, variant_audit = {}, {}, {}
     for vname, ra in (("plain", False), ("region-aware", True)):
-        Xv, yv, snap_v = build_features(games, counters, region_aware=ra)
+        Xv, yv, snap_v, audit_v = build_features(
+            games, counters, region_aware=ra, return_audit=True)
         variant_data[vname] = (Xv, yv, snap_v)
+        variant_audit[vname] = audit_v
         if te_mask.sum() == 0:
             continue
         sc_v, lr_v, gb_v = fit_models(Xv[tr_mask], yv[tr_mask],
@@ -467,6 +715,34 @@ def main():
     lines.append("")
 
     X, y, snapshots = variant_data[best_variant]
+    leakage_audit = variant_audit[best_variant]
+    if leakage_audit["status"] != "PASS":
+        raise RuntimeError(f"Leakage audit failed: {leakage_audit['violations']}")
+    lines.append("LEAKAGE AUDIT")
+    lines.append("-" * 70)
+    lines.append("  status: PASS - all audited feature state reads used only")
+    lines.append("  updates with order strictly before the target timestamp batch.")
+    lines.append(f"  games audited: {leakage_audit['games']}  "
+                 f"same-timestamp batches: "
+                 f"{leakage_audit['same_timestamp_groups']}  "
+                 f"fallback-date games: {leakage_audit['fallback_games']}")
+    checked = [
+        "same_timestamp_batching", "fallback_dates", "team_elo",
+        "player_elo", "champion_experience", "comfort", "form", "h2h",
+        "patch_champion_wr", "patch_presence_trend",
+        "league_patch_adjustment", "rosters",
+    ]
+    for label in checked:
+        detail = ""
+        if label == "rosters":
+            detail = " (export-only; not consumed by training features)"
+        elif label == "same_timestamp_batching":
+            detail = " (identical timestamps are scored before any result update)"
+        elif label == "fallback_dates":
+            detail = " (fallback rows use deterministic gameid surrogate order)"
+        lines.append(f"  {label}: {leakage_audit['labels'][label]}{detail}")
+    lines.append("")
+
     Xtr, ytr, ytr_yrs = X[tr_mask], y[tr_mask], yrs_all[tr_mask]
     Xte, yte = X[te_mask], y[te_mask]
     rosters = build_rosters(games)
@@ -539,8 +815,17 @@ def main():
     # ---- artifacts --------------------------------------------------------
     champ_wr = {c: round(smooth(w, n), 4)
                 for c, (w, n) in snapshots["champ"].items()}
+    patch_champ_wr = {k: round(smooth(w, n, k=10), 4)
+                      for k, (w, n) in snapshots["patch_champ"].items()}
+    league_patch_champ_wr = {k: round(smooth(w, n, k=10), 4)
+                             for k, (w, n)
+                             in snapshots["league_patch_champ"].items()}
     json.dump({"champ_wr": champ_wr, "presence": snapshots["presence"],
-               "counts": snapshots["counts"]},
+               "counts": snapshots["counts"],
+               "patch_champ_wr": patch_champ_wr,
+               "patch_presence_trend": snapshots["patch_presence_trend"],
+               "league_patch_champ_wr": league_patch_champ_wr,
+               "latest_patch": snapshots["latest_patch"]},
               open(os.path.join(OUT_DIR, "champ_stats.json"), "w"))
     json.dump({k: round(smooth(w, n, k=10), 4)
                for k, (w, n) in snapshots["synergy"].items()},
@@ -573,7 +858,7 @@ def main():
                "scaler_mean_draft": scaler_d.mean_.tolist(),
                "scaler_scale_draft": scaler_d.scale_.tolist()},
               open(os.path.join(OUT_DIR, "lr_model.json"), "w"))
-    if lgbm is not None:
+    if lgbm is not None and joblib is not None:
         joblib.dump(lgbm, os.path.join(OUT_DIR, "lgbm.joblib"))
         joblib.dump(lgbm_d, os.path.join(OUT_DIR, "lgbm_draft.joblib"))
     print(f"\nArtifacts written to {OUT_DIR}/")

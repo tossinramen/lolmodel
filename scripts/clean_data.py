@@ -1,5 +1,7 @@
-import pandas as pd
 import os
+import tempfile
+
+import pandas as pd
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__)) if "__file__" in locals() else os.getcwd()
 BASE_DIR = os.path.dirname(SCRIPT_DIR) 
@@ -31,6 +33,45 @@ COLUMNS_TO_KEEP = [
 # KeSPA Cup is a mixed-tier preseason exhibition; excluded from the model.
 EXCLUDE_LEAGUES = {"kespa cup"}
 
+REQUIRED_RAW_COLUMNS = {
+    "gameid", "participantid", "league", "year", "date", "patch", "side",
+    "position", "playername", "teamname", "champion", "result",
+}
+
+
+def atomic_to_csv(df, output_path):
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=f".{os.path.basename(output_path)}.",
+                                    suffix=".tmp",
+                                    dir=os.path.dirname(output_path))
+    os.close(fd)
+    try:
+        df.to_csv(tmp_path, index=False)
+        os.replace(tmp_path, output_path)
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+
+def validate_cleaned(final_df, output_path):
+    if final_df.empty:
+        raise ValueError(f"{output_path} would contain zero games")
+    if final_df["gameid"].duplicated().any():
+        dupes = final_df.loc[final_df["gameid"].duplicated(), "gameid"].head(5).tolist()
+        raise ValueError(f"cleaned output has duplicate gameid rows: {dupes}")
+    if "date" in final_df and final_df["date"].isna().any():
+        missing = int(final_df["date"].isna().sum())
+        raise ValueError(f"cleaned output has {missing} games with missing date")
+    missing_cols = []
+    for i in range(1, 11):
+        for suffix in ("champion", "playername", "teamname", "result"):
+            col = f"player{i}_{suffix}"
+            if col not in final_df.columns:
+                missing_cols.append(col)
+    if missing_cols:
+        raise ValueError("cleaned output missing expected columns: "
+                         + ", ".join(missing_cols[:20]))
+
 def clean_and_flatten():
 
     if not os.path.exists(DATA_DIR):
@@ -48,6 +89,12 @@ def clean_and_flatten():
         
         print(f"Loading {filename}...")
         df = pd.read_csv(input_path, low_memory=False)
+        raw_rows = len(df)
+        raw_games = df["gameid"].nunique() if "gameid" in df else 0
+        missing_raw = sorted(REQUIRED_RAW_COLUMNS - set(df.columns))
+        if missing_raw:
+            raise ValueError(f"{input_path} missing required columns: "
+                             + ", ".join(missing_raw))
         
         cols = [c for c in COLUMNS_TO_KEEP if c in df.columns]
         df = df[cols]
@@ -56,13 +103,19 @@ def clean_and_flatten():
                           "date", "game", "patch", "gamelength"]
         valid_meta_cols = [c for c in game_meta_cols if c in df.columns]
         game_metadata = df[df["participantid"] == 100][valid_meta_cols].drop_duplicates(subset=["gameid"])
+        if game_metadata.empty:
+            raise ValueError(f"{input_path} has no participantid=100 team rows")
 
         players_df = df[df["participantid"].isin(range(1, 11))].copy()
+        if players_df.empty:
+            raise ValueError(f"{input_path} has no player participant rows")
 
         opp_cols = [c for c in players_df.columns if str(c).startswith("opp_")]
         meta_cols_to_drop = [c for c in valid_meta_cols if c != "gameid"]
         players_df = players_df.drop(columns=opp_cols + meta_cols_to_drop, errors='ignore')
 
+        players_df = players_df.drop_duplicates(subset=["gameid", "participantid"],
+                                                keep="last")
         player_pivot = players_df.pivot(index="gameid", columns="participantid")
 
         
@@ -86,9 +139,13 @@ def clean_and_flatten():
 
         
         final_df = final_df.convert_dtypes()
+        validate_cleaned(final_df, output_path)
 
-        final_df.to_csv(output_path, index=False)
-        print(f"Success! Cleaned and flattened data saved to {output_path}\n")
+        atomic_to_csv(final_df, output_path)
+        print(
+            f"Success! raw_rows={raw_rows} raw_games={raw_games} "
+            f"cleaned_games={len(final_df)} output={output_path}\n"
+        )
 
 if __name__ == "__main__":
     clean_and_flatten()

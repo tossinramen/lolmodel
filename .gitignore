@@ -13,4 +13,5 @@ __pycache__/
 
 # ---- local, regenerated state ----
 bot/proposed_trades.json
+bot/execution_ledger.json
 data/player_champions.partial.csv

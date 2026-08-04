@@ -43,6 +43,59 @@ uvicorn model.serve:app --reload --port 8000
 cd lol-site && npm run dev
 ```
 
+## Daily model workflow
+
+`.github/workflows/daily-model.yml` runs every day and can also be started with
+`workflow_dispatch`. It checks out `main`, installs `requirements-train.txt`,
+`requirements.txt`, and `bot/requirements.txt`, then runs:
+
+```bash
+python scripts/download_oracles_elixir.py
+python scripts/clean_data.py
+python model/train_model.py
+python model/train_projections.py
+python bot/test_matcher.py
+python tests/test_download_oracles_elixir.py
+python tests/validate_feature_leakage.py
+python3 -m py_compile bot/*.py model/*.py scripts/*.py api/*.py tests/*.py
+```
+
+The downloader pulls Google Drive file id
+`1hnpbrUpBMS1TZI7IovfpKeZfWJH1Aptm` into
+`unprocessed_data/lol_data_2026_unprocessed.csv` after validating that the
+response is a real Oracle's Elixir CSV, not Drive HTML/sign-in output. The
+cleaner writes `data/lol_data_2026_cleaned.csv` atomically and fails on empty or
+malformed output.
+
+If the raw CSV, cleaned CSV, `.github/state/last_patch.txt`, or
+`model/artifacts/` changed, the workflow commits those outputs back to `main` as
+`github-actions[bot]`. If there are no generated changes, it exits without
+committing. The current workflow only uses the built-in `GITHUB_TOKEN` with
+`contents: write`; no Kalshi, Polymarket, or LoLEsports secrets are required by
+the commands above.
+
+## Kalshi bot
+
+Read-only market and schedule diagnostics:
+
+```bash
+python bot/list_games.py --match-schedule
+```
+
+Dry-run proposals stay ledger-only and use Polymarket as the fallback odds
+source when the Kalshi esports book has no usable quotes:
+
+```bash
+python bot/dry_run.py --show-skips --match-schedule
+```
+
+Demo order submission is gated twice. `bot/execute_demo.py` only calls
+`place_order` when `BOT_EXECUTE_DEMO_ORDERS=1` and `KALSHI_API_BASE` is the
+Kalshi demo host. It also requires a successful LoLEsports schedule match by
+default, so ambiguous or unmatched events are skipped. Polymarket fallback
+proposals are always recorded as ghost trades in `bot/execution_ledger.json`,
+never submitted as Kalshi orders.
+
 ## Model
 
 LR + LightGBM averaged in logit space, with recency sample weights (1.5-year half-life). Exported models are refit on all games to date; the reported metrics come from a true time split (train < 2026, test = 2026).

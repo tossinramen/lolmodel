@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import matcher  # noqa: E402
 from matcher import (TeamResolver, kelly_from_price, price_cents,  # noqa: E402
                      propose_for_event)
+from lolesports_schedule import match_kalshi_event  # noqa: E402
 
 FAILURES = []
 
@@ -56,6 +57,14 @@ class FakeModel:
 
     def win_prob(self, team_a, team_b, unshrink=None):
         return self.p_first if team_a == self.first else 1 - self.p_first
+
+
+class FakeOdds:
+    def __init__(self, quote):
+        self.quote = quote
+
+    def best_quote(self, team_a, team_b, p_a, start_utc=None):
+        return dict(self.quote, team=team_a, p_win=round(p_a, 4))
 
 
 def test_price_cents():
@@ -126,6 +135,13 @@ def test_propose():
                           bankroll=1000, min_edge=0.10)
     check("skipped", "skip" in p, True)
 
+    print("\n  unmatched schedule candidate prevents trading")
+    p = propose_for_event(
+        FakeClient(mkts), FakeModel(teams, 0.52), "EV",
+        bankroll=1000, min_edge=0.04,
+        schedule_match={"status": "ambiguous", "reason": "duplicate candidates"})
+    check("schedule skip", "schedule match ambiguous" in (p.get("skip") or ""), True)
+
     print("\n  takes the cheap NO instead of the rich YES")
     # T1 yes is 60c (too rich for a 52% read) but Gen.G no is 45c -> same view,
     # better price. p(T1) = .52, so NO on Gen.G wins at .52/.45 - 1 = 15.6%.
@@ -145,6 +161,20 @@ def test_propose():
     p = propose_for_event(FakeClient(mkts3), FakeModel(teams, 0.52), "EV",
                           bankroll=1000, min_edge=0.04)
     check("skipped", p.get("skip"), "no quotes on either side")
+
+    print("\n  empty Kalshi book falls back to Polymarket ghost quote")
+    quote = {"source": "polymarket", "ticker": "POLY-1", "market_id": "1",
+             "side": "yes", "outcome": "T1", "limit_price_cents": 45,
+             "edge": 0.1556, "units": 5.0, "question": "T1 vs Gen.G"}
+    p = propose_for_event(FakeClient(mkts3), FakeModel(teams, 0.52), "EV",
+                          bankroll=1000, min_edge=0.04,
+                          odds_provider=FakeOdds(quote))
+    check("proposes fallback", "skip" not in p, True)
+    if "skip" not in p:
+        check("source", p["source"], "polymarket")
+        check("ghost action", p["action"], "ghost")
+        check("no Kalshi contracts", p["count"], 0)
+        check("cost uses stake units", p["cost"], 50.0, 1e-6)
 
     print("\n  unmatched team never trades")
     mkts4 = [market("EV-T1", "T1", yes_ask=50, no_ask=50),
@@ -167,12 +197,38 @@ def test_unshrink():
     check("round-trips to the raw probability", recovered, 0.70, 1e-9)
 
 
+def test_schedule_matching():
+    print("\nLoLEsports schedule matching")
+    sched = [
+        {"match_id": "m1", "teams": ["T1", "Gen.G"], "league": "LCK",
+         "start_time": "2026-08-04T12:00:00+00:00", "best_of": 3},
+        {"match_id": "m2", "teams": ["T1 Academy", "Gen.G Academy"],
+         "league": "LCK CL", "start_time": "2026-08-04T12:00:00+00:00"},
+    ]
+    r = match_kalshi_event("EV", "2026-08-04T12:05:00+00:00",
+                           ["T1", "Gen.G"], sched)
+    check("matched", r["status"], "matched")
+    check("match id", r["match"]["match_id"], "m1")
+
+    r = match_kalshi_event("EV", "2026-08-04T18:30:00+00:00",
+                           ["T1", "Gen.G"], sched, tolerance_minutes=60)
+    check("time mismatch is unmatched", r["status"], "unmatched")
+
+    amb = sched + [{"match_id": "m3", "teams": ["Gen.G", "T1"],
+                    "league": "Cup",
+                    "start_time": "2026-08-04T12:10:00+00:00"}]
+    r = match_kalshi_event("EV", "2026-08-04T12:05:00+00:00",
+                           ["T1", "Gen.G"], amb)
+    check("duplicate strong candidates are ambiguous", r["status"], "ambiguous")
+
+
 if __name__ == "__main__":
     test_price_cents()
     test_kelly()
     test_resolver()
     test_propose()
     test_unshrink()
+    test_schedule_matching()
     print("\n" + ("ALL PASS" if not FAILURES
                   else f"{len(FAILURES)} FAILED: {', '.join(FAILURES)}"))
     raise SystemExit(1 if FAILURES else 0)
