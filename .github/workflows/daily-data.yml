@@ -31,49 +31,13 @@ jobs:
         run: pip install -r requirements-train.txt
 
       - name: Download latest OraclesElixir export
-        env:
-
-          DRIVE_FILE_ID: ${{ vars.OE_DRIVE_FILE_ID || '1hnpbrUpBMS1TZI7IovfpKeZfWJH1Aptm' }}
         run: |
           set -euo pipefail
-          out=unprocessed_data/lol_data_2026_unprocessed.csv
-          tmp="$(mktemp)"
-          cookie="$(mktemp)"
-
-          # Large Drive files (>~40MB, which this now is) get a "can't scan for
-          # viruses" HTML interstitial from the old uc?export=download endpoint.
-          # The drive.usercontent.google.com endpoint with confirm=t is what the
-          # "Download anyway" button uses and skips that page.
-          url="https://drive.usercontent.google.com/download?id=${DRIVE_FILE_ID}&export=download&confirm=t"
-          curl -sL -c "$cookie" --fail --max-time 900 "$url" -o "$tmp"
-
-          # Fallback: if Google still returned an HTML confirm form, pull the
-          # dynamic confirm token + uuid out of it and retry with the cookie.
-          if head -c 400 "$tmp" | grep -qi "<html"; then
-            echo "interstitial returned; extracting confirm token and retrying..."
-            confirm=$(sed -rn 's/.*name="confirm"\s+value="([^"]+)".*/\1/p' "$tmp" | head -1)
-            uuid=$(sed -rn 's/.*name="uuid"\s+value="([^"]+)".*/\1/p' "$tmp" | head -1)
-            curl -sL -b "$cookie" --fail --max-time 900 \
-              "https://drive.usercontent.google.com/download?id=${DRIVE_FILE_ID}&export=download&confirm=${confirm}&uuid=${uuid}" -o "$tmp"
-          fi
-
-          # Still HTML? Give up loudly rather than overwrite good data.
-          if head -c 400 "$tmp" | grep -qi "<html"; then
-            echo "::error::Google Drive still returned an HTML page, not the CSV. The file id may have changed, or the file is no longer shared publicly."
-            exit 1
-          fi
-          if ! head -1 "$tmp" | grep -q "gameid"; then
-            echo "::error::Downloaded file is not the OraclesElixir export (no 'gameid' column in the header)."
-            exit 1
-          fi
-          size=$(wc -c < "$tmp")
-          if [ "$size" -lt 10000000 ]; then
-            echo "::error::Download is suspiciously small (${size} bytes) - refusing to overwrite good data."
-            exit 1
-          fi
-
-          mv "$tmp" "$out"
-          echo "Downloaded ${size} bytes -> ${out} ($(wc -l < "$out") lines)"
+          # scripts/download_oracles_elixir.py handles Drive's HTML "confirm"
+          # interstitial, validates the schema/row counts, hashes the payload and
+          # writes atomically, so a bad download can never clobber good data.
+          # Override the file id with: --file-id <id>  (or edit FILE_ID there).
+          python scripts/download_oracles_elixir.py
 
       - name: Clean data
         run: python scripts/clean_data.py

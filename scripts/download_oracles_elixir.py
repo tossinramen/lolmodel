@@ -19,11 +19,22 @@ from pathlib import Path
 import pandas as pd
 
 FILE_ID = "1hnpbrUpBMS1TZI7IovfpKeZfWJH1Aptm"
-DOWNLOAD_URL = "https://drive.google.com/uc?export=download&id={file_id}"
+# drive.usercontent.google.com + confirm=t is what Drive's "Download anyway"
+# button uses; it serves large files directly. The legacy
+# drive.google.com/uc?export=download endpoint now returns the virus-scan
+# interstitial for this file (>40MB) and its confirm token is no longer in the
+# response body, so it can never recover on its own. Keep the legacy URL only
+# as a fallback for small files / other ids.
+DOWNLOAD_URL = ("https://drive.usercontent.google.com/download"
+                "?id={file_id}&export=download&confirm=t")
+LEGACY_DOWNLOAD_URL = "https://drive.google.com/uc?export=download&id={file_id}"
 SCRIPT_DIR = Path(__file__).resolve().parent
 BASE_DIR = SCRIPT_DIR.parent
 DEFAULT_OUTPUT = BASE_DIR / "unprocessed_data" / "lol_data_2026_unprocessed.csv"
-STATE_PATH = BASE_DIR / ".github" / "state" / "last_patch.txt"
+# NOTE: keep this separate from .github/state/last_patch.txt, which patch-watch.yml
+# owns for the Data Dragon client version. Writing both to one file makes
+# patch-watch see a changed value every day and open a bogus "new patch" issue.
+STATE_PATH = BASE_DIR / ".github" / "state" / "last_data.txt"
 
 CORE_COLUMNS = {
     "gameid", "league", "year", "date", "patch", "participantid", "side",
@@ -57,9 +68,18 @@ def fetch_drive_file(file_id: str = FILE_ID) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "tahmodel-ci"})
     with opener.open(req, timeout=60) as r:
         data = r.read()
+    if not looks_like_html(data):
+        return data
+
+    # Still an interstitial: retry the legacy endpoint, following its confirm
+    # token if one is present in the form.
+    legacy = LEGACY_DOWNLOAD_URL.format(file_id=urllib.parse.quote(file_id))
+    req = urllib.request.Request(legacy, headers={"User-Agent": "tahmodel-ci"})
+    with opener.open(req, timeout=60) as r:
+        data = r.read()
     token = parse_confirm_token(data)
     if token and looks_like_html(data):
-        confirmed = f"{url}&confirm={urllib.parse.quote(token)}"
+        confirmed = f"{legacy}&confirm={urllib.parse.quote(token)}"
         req = urllib.request.Request(confirmed, headers={"User-Agent": "tahmodel-ci"})
         with opener.open(req, timeout=60) as r:
             data = r.read()
@@ -73,6 +93,14 @@ def normalize_csv_bytes(data: bytes) -> bytes:
 
 def _read_csv_bytes(data: bytes) -> pd.DataFrame:
     if looks_like_html(data):
+        # Drive rate-limits popular public files ("quota exceeded"). That is a
+        # transient, Google-side condition - not a broken link or bad file id -
+        # and it clears on its own, so say so plainly instead of blaming the CSV.
+        if b"Quota exceeded" in data[:2048]:
+            raise ValueError(
+                "Google Drive download quota exceeded for this file - it is "
+                "rate-limited right now, not broken. It normally clears within "
+                "24h; the existing raw CSV was left untouched.")
         raise ValueError("download returned HTML/sign-in page, not CSV bytes")
     sample = data[:4096].decode("utf-8-sig", errors="replace")
     if "<html" in sample.lower() or "<!doctype" in sample.lower():

@@ -3,24 +3,21 @@ DRAFT WIN-PROBABILITY - MODEL COMPARISON & FEATURE REPORT
 Train: years < 2026 (31088 games)   Test: 2026 (7063 games)
 All sequential features are point-in-time with exponential
 time decay (champ/syn 60d, comfort 720d, form 45d, h2h 365d half-life).
-LightGBM unavailable in this run; model comparison uses
-LogisticRegression fallback for GBM/ensemble columns, and
-serving falls back to LR if booster artifacts are stale.
 ======================================================================
 
 ELO VARIANT COMPARISON on the 2026 holdout
 (region-aware: new teams seed at their region's mean rating
  and regress toward it between seasons; plain: 1500 for all)
 ----------------------------------------------------------------------
-  plain         Ensemble  AUC=0.721  acc=0.664  logloss=0.613
-  region-aware  Ensemble  AUC=0.722  acc=0.665  logloss=0.613
-  -> using 'region-aware' Elo below and in exported artifacts
+  plain         Ensemble  AUC=0.728  acc=0.667  logloss=0.608
+  region-aware  Ensemble  AUC=0.728  acc=0.667  logloss=0.608
+  -> using 'plain' Elo below and in exported artifacts
 
 LEAKAGE AUDIT
 ----------------------------------------------------------------------
   status: PASS - all audited feature state reads used only
   updates with order strictly before the target timestamp batch.
-  games audited: 38151  same-timestamp batches: 6  fallback-date games: 31336
+  games audited: 38151  same-timestamp batches: 47  fallback-date games: 0
   same_timestamp_batching: PASS (identical timestamps are scored before any result update)
   fallback_dates: PASS (fallback rows use deterministic gameid surrogate order)
   team_elo: PASS
@@ -36,35 +33,35 @@ LEAKAGE AUDIT
 
 MODEL COMPARISON (full model: draft + team features)
 ----------------------------------------------------------------------
-  LogReg         AUC=0.722  acc=0.665  logloss=0.613
-  LightGBM       AUC=0.722  acc=0.665  logloss=0.613
-  Ensemble       AUC=0.722  acc=0.665  logloss=0.613
+  LogReg         AUC=0.728  acc=0.663  logloss=0.608
+  LightGBM       AUC=0.726  acc=0.668  logloss=0.611
+  Ensemble       AUC=0.728  acc=0.667  logloss=0.608
   -> Ensemble (LR+LGBM logit average) is exported
 
 BACKTEST 2026: PURELY DRAFT vs DRAFT + TEAM
 (% of games where the favored side actually won)
 ----------------------------------------------------------------------
   model     features           acc     AUC   logloss
-  Ensemble  draft only      56.1%   0.572     0.683
-  Ensemble  draft+team      66.5%   0.722     0.613
+  Ensemble  draft only      56.2%   0.575     0.683
+  Ensemble  draft+team      66.7%   0.728     0.608
   -> team information adds +10.4 accuracy points
 
 FEATURE IMPORTANCE - sorted highest to lowest
 (perm = AUC lost when the feature is shuffled on the 2026 test set)
 ----------------------------------------------------------------------
   feature           perm_imp     +/-  lgbm_gain%   lr_coef
-  champ_exp_diff      0.0812  0.0062        0.0%     0.386
-  elo_diff            0.0323  0.0020        0.0%     0.279
-  pelo_diff           0.0264  0.0015        0.0%     0.313
-  patch_presence_trend_diff    0.0062  0.0007        0.0%     0.111
-  h2h_diff            0.0021  0.0002        0.0%     0.104
-  champ_wr_diff       0.0007  0.0001        0.0%     0.135
-  synergy_diff        0.0003  0.0000        0.0%     0.052
-  patch_champ_wr_diff    0.0002  0.0001        0.0%     0.045
-  counter_score       0.0001  0.0000        0.0%     0.049
-  league_patch_champ_wr_diff    0.0000  0.0000        0.0%     0.014
-  comfort_diff       -0.0002  0.0000        0.0%    -0.049
-  form_diff          -0.0002  0.0000        0.0%    -0.007
+  pelo_diff           0.0389  0.0038       35.4%     0.267
+  champ_exp_diff      0.0229  0.0019        7.0%     0.241
+  form_diff           0.0198  0.0030       26.1%     0.394
+  champ_wr_diff       0.0082  0.0014        6.7%     0.166
+  h2h_diff            0.0043  0.0010        4.6%     0.131
+  patch_presence_trend_diff    0.0027  0.0005        2.8%     0.103
+  patch_champ_wr_diff    0.0009  0.0005        2.0%     0.023
+  elo_diff            0.0008  0.0005        8.0%    -0.002
+  synergy_diff        0.0008  0.0005        2.5%     0.040
+  counter_score       0.0007  0.0003        1.9%     0.039
+  comfort_diff        0.0002  0.0003        1.5%    -0.025
+  league_patch_champ_wr_diff   -0.0001  0.0002        1.4%     0.021
 
 Exported models are refit on ALL games (train + test) so
 serving uses every game played to date.
