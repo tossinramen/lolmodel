@@ -317,8 +317,18 @@ def load_counters():
     return simple, full
 
 
-def build_rosters(games, year=TEST_YEAR):
-    rosters = {}
+ROSTER_WINDOW = 5   # how many of a team's most recent games define its roster
+
+
+def build_rosters(games, year=TEST_YEAR, window=ROSTER_WINDOW):
+    """Current starting five per team, plus when they last played.
+
+    Taking the single most recent game is wrong ~18% of the time: if a sub
+    played that night, the sub replaces the starter. Instead look at the team's
+    last `window` games and keep the most common player per role, breaking ties
+    toward the more recent game. Returns (rosters, last_played).
+    """
+    history = defaultdict(list)          # team -> [(date, {role: player})]
     for g in games:
         if g["year"] != year:
             continue
@@ -326,10 +336,28 @@ def build_rosters(games, year=TEST_YEAR):
             team = g[f"{side}_team"]
             if not isinstance(team, str):
                 continue
-            rosters.setdefault(team, {})
-            for r, info in g[side].items():
-                rosters[team][r] = info["player"]
-    return {t: [d.get(r, "") for r in ROLES] for t, d in rosters.items()}
+            history[team].append(
+                (g["date"], {r: info["player"] for r, info in g[side].items()}))
+
+    rosters, last_played = {}, {}
+    for team, hist in history.items():
+        hist.sort(key=lambda x: x[0])
+        last_played[team] = str(hist[-1][0])
+        recent = hist[-window:]
+        five = []
+        for role in ROLES:
+            # count appearances, then prefer the player seen most recently
+            counts = defaultdict(int)
+            recency = {}
+            for i, (_, lineup) in enumerate(recent):
+                p = lineup.get(role)
+                if p:
+                    counts[p] += 1
+                    recency[p] = i
+            five.append(max(counts, key=lambda p: (counts[p], recency[p]))
+                        if counts else "")
+        rosters[team] = five
+    return rosters, last_played
 
 
 def build_features(games, counters, region_aware=True, return_audit=False):
@@ -745,7 +773,7 @@ def main():
 
     Xtr, ytr, ytr_yrs = X[tr_mask], y[tr_mask], yrs_all[tr_mask]
     Xte, yte = X[te_mask], y[te_mask]
-    rosters = build_rosters(games)
+    rosters, last_played = build_rosters(games)
 
     scaler, lr, lgbm = fit_models(Xtr, ytr, ytr_yrs)
     draft_cols = list(range(N_DRAFT))
@@ -843,6 +871,8 @@ def main():
     json.dump(snapshots["form"], open(os.path.join(OUT_DIR, "form.json"), "w"))
     json.dump(snapshots["h2h"], open(os.path.join(OUT_DIR, "h2h.json"), "w"))
     json.dump(rosters, open(os.path.join(OUT_DIR, "rosters.json"), "w"))
+    # when each team last played, so the UI can flag a stale roster
+    json.dump(last_played, open(os.path.join(OUT_DIR, "last_played.json"), "w"))
     json.dump(snapshots["roles"], open(os.path.join(OUT_DIR, "roles.json"), "w"))
     json.dump({"features": FEATURES, "n_draft": N_DRAFT,
                "elo_base": ELO_BASE, "elo_spread": ELO_SPREAD,

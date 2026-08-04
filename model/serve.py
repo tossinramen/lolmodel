@@ -33,6 +33,10 @@ form_tbl = load("form.json")
 h2h_tbl = load("h2h.json")
 rosters = load("rosters.json")
 roles_map = load("roles.json")
+try:
+    last_played = load("last_played.json")
+except (OSError, ValueError):
+    last_played = {}          # older artifact set; roster staleness unknown
 lr = load("lr_model.json")
 N_DRAFT = lr.get("n_draft", 3)
 ELO_BASE = lr.get("elo_base", 1500.0)
@@ -247,6 +251,15 @@ def list_teams():
 @app.get("/roster")
 def roster(team: str = Query(...)):
     return rosters.get(resolve_team(team) or "", ["", "", "", "", ""])
+
+@app.get("/rosterinfo")
+def rosterinfo(team: str = Query(...)):
+    """Roster plus when the team last played, so the UI can warn that a team
+    which has not played in months may no longer field these players."""
+    t = resolve_team(team) or ""
+    return {"team": t,
+            "players": rosters.get(t, ["", "", "", "", ""]),
+            "lastPlayed": last_played.get(t)}
 
 @app.get("/roles")
 def roles():
