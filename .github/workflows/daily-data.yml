@@ -28,7 +28,23 @@ jobs:
           cache: pip
 
       - name: Install training deps
-        run: pip install -r requirements-train.txt
+        run: |
+          set -euo pipefail
+          # libgomp1 is LightGBM's OpenMP runtime on Linux. Without it the import
+          # fails and train_model.py quietly falls back to a weaker LR-only model.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgomp1
+          pip install -r requirements-train.txt
+
+      - name: Verify LightGBM is usable
+        run: |
+          set -euo pipefail
+          # Fail loudly here rather than let training silently export LR-only
+          # artifacts (that regression is invisible until you inspect the model).
+          python -c "
+          import lightgbm, sys
+          print('lightgbm', lightgbm.__version__, 'OK')
+          "
 
       - name: Download latest OraclesElixir export
         run: |
@@ -47,6 +63,28 @@ jobs:
 
       - name: Train kills / length projections
         run: python model/train_projections.py
+
+      - name: Verify artifacts are consistent before committing
+        run: |
+          set -euo pipefail
+          # Guards the failure mode where lr_model.json advances to a new feature
+          # set but the boosters stay stale: serve.py would silently drop LightGBM
+          # and serve LR-only predictions. Better to fail than to ship that.
+          python -c "
+          import json, joblib, sys
+          lr = json.load(open('model/artifacts/lr_model.json'))
+          n, nd = len(lr['features']), lr['n_draft']
+          full = joblib.load('model/artifacts/lgbm.joblib').n_features_in_
+          draft = joblib.load('model/artifacts/lgbm_draft.joblib').n_features_in_
+          print(f'lr={n} n_draft={nd} lgbm={full} lgbm_draft={draft}')
+          bad = []
+          if full != n: bad.append(f'lgbm.joblib has {full} features, lr_model.json has {n}')
+          if draft != nd: bad.append(f'lgbm_draft.joblib has {draft} features, n_draft is {nd}')
+          if bad:
+              print('::error::stale/mismatched model artifacts: ' + '; '.join(bad))
+              sys.exit(1)
+          print('artifacts consistent')
+          "
 
       - name: Commit refreshed artifacts
         run: |
