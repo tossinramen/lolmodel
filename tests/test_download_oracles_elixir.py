@@ -6,7 +6,7 @@ import pandas as pd
 ROOT = os.path.dirname(os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
-from download_oracles_elixir import validate_csv_bytes  # noqa: E402
+from download_oracles_elixir import validate_csv_bytes 
 
 
 def valid_csv_bytes():

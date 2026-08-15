@@ -1,14 +1,3 @@
-"""Case study: how accurate is the model on its three prediction targets
-(moneyline win-prob, side kills, game length), comparing DRAFT-ONLY vs
-DRAFT+TEAM feature sets, broken out by MAJOR vs MINOR leagues.
-
-Same point-in-time, train<2026 / test-on-2026 methodology as the training
-scripts. Reuses build_features / fit_models / predict_ens from train_model
-and build / load_pace_games / make_reg from train_projections so the numbers
-match the deployed models. Writes model/artifacts/case_study.json.
-
-Run from repo root:  python model/case_study.py
-"""
 import json
 import os
 import sys
@@ -26,7 +15,7 @@ from train_projections import (
     KILL_FEATURES, LEN_FEATURES, load_pace_games, build, make_reg,
 )
 
-# Riot tier-1 regional leagues + international majors present in the data.
+
 MAJOR = {"LCK", "LPL", "LEC", "LCS", "LCP", "MSI", "EWC"}
 
 
@@ -43,15 +32,15 @@ def clf_metrics(y, p):
     p = np.asarray(p, dtype=float)
     out = {"n": int(len(y)), "acc": float(accuracy_score(y, p > 0.5)),
            "brier": brier(y, p), "logloss": float(log_loss(y, p, labels=[0, 1]))}
-    # AUC undefined if a split is single-class
+
     out["auc"] = float(roc_auc_score(y, p)) if len(np.unique(y)) > 1 else None
-    # baseline = predict the split's base rate for everyone
+
     base = float(np.mean(y))
     pb = np.full_like(p, base)
     out["base_rate"] = base
     out["base_acc"] = float(accuracy_score(y, pb > 0.5))
     out["base_brier"] = brier(y, pb)
-    # Brier skill score vs base rate: 1 - model/base (higher = better)
+
     out["skill"] = 1.0 - out["brier"] / out["base_brier"] if out["base_brier"] else 0.0
     return out
 
@@ -64,7 +53,7 @@ def reg_metrics(y, p, base):
     base_mae = float(np.mean(np.abs(base - y)))
     return {"n": int(len(y)), "mae": mae, "rmse": float(np.sqrt(np.mean((p - y) ** 2))),
             "base_mae": base_mae, "actual_mean": float(np.mean(y)),
-            # skill = fraction of baseline error removed (higher = better)
+          
             "skill": 1.0 - mae / base_mae if base_mae else 0.0}
 
 
@@ -86,7 +75,7 @@ def split_eval(fn, y, pred, extra, buckets):
 def main():
     report = {"test_year": TEST_YEAR, "major_leagues": sorted(MAJOR)}
 
-    # ============ MONEYLINE (win probability) ============
+
     print("Loading match data for moneyline...")
     games = load_matches()
     counters, _ = load_counters()
@@ -113,19 +102,19 @@ def main():
     print(f"  moneyline: {te.sum()} test games "
           f"({(buckets_ml=='major').sum()} major / {(buckets_ml=='minor').sum()} minor)")
 
-    # ============ KILLS + LENGTH (projections) ============
+
     print("Loading pace data for kills/length...")
     pgames = load_pace_games()
     Xk, yk, Xl, yl, years_k, _ = build(pgames)
     years_l = years_k[::2]
-    # leagues aligned to build()'s row order: 2 kill-rows/game, 1 len-row/game
+    
     lg_k = np.array([bucket(g["league"]) for g in pgames for _ in (0, 1)])
     lg_l = np.array([bucket(g["league"]) for g in pgames])
 
     trk, tek = years_k < TEST_YEAR, years_k >= TEST_YEAR
     trl, tel = years_l < TEST_YEAR, years_l >= TEST_YEAR
 
-    # ---- kills: draft-only = champ + league cols; draft+team = all ----
+  
     k_draft_cols = [KILL_FEATURES.index(c) for c in
                     ("own_champ_k", "opp_champ_k", "league_k", "is_blue")]
     base_k = Xk[tek][:, KILL_FEATURES.index("league_k")] / 2.0
@@ -144,7 +133,7 @@ def main():
         "unit": "kills per side",
     }
 
-    # ---- length: draft-only = champ + league cols; draft+team = all ----
+
     l_draft_cols = [LEN_FEATURES.index(c) for c in
                     ("champ_len_b", "champ_len_r", "league_len")]
     base_l = Xl[tel][:, LEN_FEATURES.index("league_len")]

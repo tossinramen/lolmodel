@@ -22,7 +22,7 @@ sudo chmod 600 /swapfile
 sudo mkswap /swapfile
 sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-free -h            # Swap should now show 1.0Gi
+free -h           
 ```
 
 ## 1. System packages
@@ -133,10 +133,10 @@ crashes.
 ## 7. Day-to-day
 
 ```bash
-journalctl -u lolbot -f          # live logs
-journalctl -u lolbot -n 100      # last 100 lines
-sudo systemctl restart lolbot    # after a config change
-sudo systemctl stop lolbot       # kill switch
+journalctl -u lolbot -f         
+journalctl -u lolbot -n 100     
+sudo systemctl restart lolbot   
+sudo systemctl stop lolbot      
 ```
 
 Deploy new code:

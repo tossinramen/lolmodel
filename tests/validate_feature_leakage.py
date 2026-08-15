@@ -13,7 +13,7 @@ import pandas as pd
 ROOT = os.path.dirname(os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(ROOT, "model"))
 
-from train_model import FEATURES, build_features  # noqa: E402
+from train_model import FEATURES, build_features  
 
 
 ROLES = ["top", "jng", "mid", "bot", "sup"]
