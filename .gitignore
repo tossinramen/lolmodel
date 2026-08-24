@@ -11,29 +11,12 @@ kalshi_*_key*
 __pycache__/
 *.pyc
 
-# ---- local, regenerated state ----
+
 bot/proposed_trades.json
 bot/execution_ledger.json
 data/player_champions.partial.csv
 
-# =====================================================================
-# BIG DATA FILES
-#
-# git keeps every version of every file forever, so a 60MB CSV committed
-# once costs 60MB in .git permanently - and again on each later version.
-# Anything below is either regenerable from a script or superseded, so it
-# stays out of git. Adding a name here does NOT shrink an already-bloated
-# .git; it only stops the bleeding from here on.
-# =====================================================================
 
-# Raw OraclesElixir drops. Regenerate the current season with
-#   python scripts/download_oracles_elixir.py
-# Historical seasons (2014-2022) were a one-off manual download; their
-# player counts are already baked into data/player_champion_index.json.
-#
-# EXCEPTION - 2023/2024/2025 are NOT ignored: those cleaned files were
-# built before clean_data.py kept a `date` column, so train_model.py still
-# reads their dates out of unprocessed_data/. Re-clean them and these can
 # be dropped too (see README).
 unprocessed_data/lol_data_2014_unprocessed.csv
 unprocessed_data/lol_data_2015_unprocessed.csv
@@ -46,23 +29,20 @@ unprocessed_data/lol_data_2021_unprocessed.csv
 unprocessed_data/lol_data_2022_unprocessed.csv
 unprocessed_data/lol_data_2026_unprocessed.csv
 
-# Any future raw drop dumped straight into data/ before cleaning
+
 data/*_LoL_esports_match_data_from_OraclesElixir*.csv
 
-# Cleaned historical seasons. Kept out of data/ so that
-# train_model.load_matches(), which globs data/lol_data_*.csv, does not
-# silently pull nine extra years into training.
+
 data/history/
 
-# Superseded 2026 snapshots - nothing reads either one
+
 data/old2026data.csv
 unprocessed_data/old2026unprocessed.csv
 
-# Derived in ~6s by scripts/build_player_champions.py; the committed
-# index + model/artifacts/player_stats.json already carry the numbers.
+
 data/player_champions.csv
 
-# Scratch / backup files
+
 *.bak
 *.tmp
 .*.tmp
