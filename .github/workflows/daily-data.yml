@@ -58,6 +58,14 @@ jobs:
       - name: Clean data
         run: python scripts/clean_data.py
 
+      - name: Rebuild player champion pools
+        run: |
+          set -euo pipefail
+          # Closed seasons stay frozen in data/player_champion_index.json, so
+          # this only recounts the current season (~6s) and rewrites
+          # model/artifacts/player_stats.json for the site's slot stats.
+          python scripts/build_player_champions.py
+
       - name: Train win-probability model
         run: python model/train_model.py
 
@@ -101,7 +109,9 @@ jobs:
           # Both are regenerated from the download on every run, so nothing is
           # lost. Caveat: the copy of the cleaned CSV in the repo goes stale, so
           # re-run the download + clean_data.py before training locally.
-          git add model/artifacts
+          # player_champion_index.json only changes when a season rolls over,
+          # so committing it costs essentially nothing day to day.
+          git add model/artifacts data/player_champion_index.json
 
           if git diff --cached --quiet; then
             echo "No changes to commit (data unchanged since last run)."

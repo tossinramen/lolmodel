@@ -38,13 +38,10 @@ jobs:
       - name: Be polite between scrapers
         run: sleep 30
 
-      - name: Scrape gol.gg player champion pools
-        id: players
-        continue-on-error: true
-        run: python scripts/player_champions.py
-
-      - name: Be polite between scrapers
-        run: sleep 30
+      # Player champion pools are no longer scraped: they are built from the
+      # OraclesElixir match data by scripts/build_player_champions.py, which
+      # the daily refresh runs. The scrape undercounted badly (41.6% of its
+      # rows had the wrong game count).
 
       - name: Scrape champion counters (U.GG)
         id: counters
@@ -64,7 +61,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- \
             data/champion_counters.csv \
-            data/player_champions.csv \
             data/lol_data_2026.csv \
             model/artifacts/counters_full.json 2>/dev/null || true
           if git diff --cached --quiet; then
@@ -77,13 +73,11 @@ jobs:
       - name: Fail if any scraper broke
         if: >
           steps.matchlist.outcome == 'failure' ||
-          steps.players.outcome == 'failure' ||
           steps.counters.outcome == 'failure' ||
           steps.countersjson.outcome == 'failure'
         run: |
           echo "::error::One or more scrapers failed:"
           echo "  gol.gg matchlist : ${{ steps.matchlist.outcome }}"
-          echo "  player champions : ${{ steps.players.outcome }}"
           echo "  U.GG counters    : ${{ steps.counters.outcome }}"
           echo "  counters -> json : ${{ steps.countersjson.outcome }}"
           echo "Scrapers break when site HTML changes or bot-blocking kicks in."

@@ -15,7 +15,7 @@ MATCH_FILE = os.path.join(DATA_DIR, "massive_pro_dataset.csv")
 CKPT_FILE = os.path.join(DATA_DIR, "match_details.jsonl")
 
 API = "https://api.opendota.com/api"
-# KEY UPDATED HERE
+
 KEY = "de121c0e-4894-458e-9654-a999c7fbb12c"
 WORKERS = 8 if KEY else 1       
 SLEEP = 0.05 if KEY else 1.1   

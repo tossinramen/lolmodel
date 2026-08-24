@@ -1,3 +1,4 @@
+import argparse
 import os
 import tempfile
 
@@ -10,6 +11,14 @@ UNPROCESSED_DIR = os.path.join(BASE_DIR, "unprocessed_data")
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
 YEARS = ["2026"]
+
+# Older seasons are cleaned into data/history/ rather than data/ on purpose:
+# train_model.load_matches() globs data/lol_data_*.csv, so dropping 2014-2022
+# alongside the current files would silently pull nine extra years into model
+# training. history/ keeps them available to the player-champion index without
+# touching the model's input set.
+HISTORY_YEARS = ["2014", "2015", "2016", "2017", "2018",
+                 "2019", "2020", "2021", "2022"]
 
 COLUMNS_TO_KEEP = [
     "gameid", "league", "year", "split", "playoffs", "date", "game", "patch", "participantid", "side", "position",
@@ -72,16 +81,18 @@ def validate_cleaned(final_df, output_path):
         raise ValueError("cleaned output missing expected columns: "
                          + ", ".join(missing_cols[:20]))
 
-def clean_and_flatten():
+def clean_and_flatten(years=None, out_dir=None):
 
-    if not os.path.exists(DATA_DIR):
-        os.makedirs(DATA_DIR)
+    years = years or YEARS
+    out_dir = out_dir or DATA_DIR
+    if not os.path.exists(out_dir):
+        os.makedirs(out_dir)
 
-    for year in YEARS:
+    for year in years:
         filename = f"lol_data_{year}_unprocessed.csv"
         input_path = os.path.join(UNPROCESSED_DIR, filename)
         output_filename = f"lol_data_{year}_cleaned.csv"
-        output_path = os.path.join(DATA_DIR, output_filename)
+        output_path = os.path.join(out_dir, output_filename)
 
         if not os.path.exists(input_path):
             print(f"Skipping {filename}: File not found in unprocessed_data.")
@@ -147,5 +158,20 @@ def clean_and_flatten():
             f"cleaned_games={len(final_df)} output={output_path}\n"
         )
 
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--years", nargs="+", metavar="YYYY",
+                    help="seasons to clean (default: %s)" % " ".join(YEARS))
+    ap.add_argument("--out-dir", help="output directory (default: data/)")
+    ap.add_argument("--history", action="store_true",
+                    help="clean %s -> data/history/"
+                         % ", ".join(HISTORY_YEARS))
+    a = ap.parse_args()
+    if a.history:
+        clean_and_flatten(HISTORY_YEARS, os.path.join(DATA_DIR, "history"))
+        return
+    clean_and_flatten(a.years, a.out_dir)
+
+
 if __name__ == "__main__":
-    clean_and_flatten()
+    main()

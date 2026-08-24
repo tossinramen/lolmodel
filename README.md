@@ -43,6 +43,37 @@ uvicorn model.serve:app --reload --port 8000
 cd lol-site && npm run dev
 ```
 
+## Player champion pools
+
+`data/player_champions.csv` and `model/artifacts/player_stats.json` (the WR/games
+the site shows under each pick) are built from the OraclesElixir match data by
+`scripts/build_player_champions.py`, covering **2014-2026**. They used to come
+from a gol.gg scrape, which only saw a slice of recent play — 41.6% of its rows
+had the wrong game count, and it knew 2,011 players against the 11,649 in the
+match data.
+
+Seasons 2014-2022 are cleaned into `data/history/` (kept out of `data/` so
+`train_model.load_matches()`, which globs `data/lol_data_*.csv`, does not pick
+up nine extra years). Closed seasons are counted once and frozen into
+`data/player_champion_index.json`; each run recounts only the current season, so
+a fresh 2026 drop costs ~6s and the committed index only changes at a season
+rollover.
+
+```bash
+python scripts/build_player_champions.py              # incremental (normal)
+python scripts/build_player_champions.py --rebuild    # re-freeze 2014-2025
+python scripts/build_player_champions.py --player inspired
+```
+
+Players who change IGN are merged automatically when the old and new names share
+a team, hand off within 400 days, play the same role, and look alike (team-tag
+variants like `nvx pong` → `pong` are matched outright; anything else needs a
+0.75 similarity). The merge list prints on every run — 22 merges across 13
+seasons — so a bad one is easy to spot.
+
+`data/history/` and the 2014-2022 raw drops are gitignored: they total ~475MB and
+the committed index already carries their counts.
+
 ## Daily model workflow
 
 `.github/workflows/daily-model.yml` runs every day and can also be started with
@@ -52,6 +83,7 @@ cd lol-site && npm run dev
 ```bash
 python scripts/download_oracles_elixir.py
 python scripts/clean_data.py
+python scripts/build_player_champions.py
 python model/train_model.py
 python model/train_projections.py
 python bot/test_matcher.py
