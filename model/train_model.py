@@ -861,8 +861,13 @@ def main():
     json.dump(counters, open(os.path.join(OUT_DIR, "counters.json"), "w"))
     json.dump(counters_full,
               open(os.path.join(OUT_DIR, "counters_full.json"), "w"))
-    json.dump(snapshots["player_raw"],
-              open(os.path.join(OUT_DIR, "player_stats.json"), "w"))
+    # player_stats.json is NOT written here. It is owned by
+    # scripts/build_player_champions.py, which builds career champion pools
+    # from 2014-2026 (data/ + data/history/). This used to dump
+    # snapshots["player_raw"] instead - only the 2023-2026 games that
+    # load_matches() globs - so every retrain silently overwrote the fuller
+    # pools with a truncated set, which is why the site's per-champion games
+    # and winrates kept coming out wrong.
     json.dump(snapshots["comfort"],
               open(os.path.join(OUT_DIR, "comfort.json"), "w"))
     teams_now = {t: snapshots["teams"].get(t, ELO_BASE) for t in rosters}

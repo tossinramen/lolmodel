@@ -39,8 +39,11 @@ COLUMNS_TO_KEEP = [
 ]
 
 # Leagues to drop entirely (case-insensitive match on the `league` column).
-# KeSPA Cup is a mixed-tier preseason exhibition; excluded from the model.
-EXCLUDE_LEAGUES = {"kespa cup"}
+# KeSPA Cup was excluded while it was live, because mixed-tier preseason
+# rosters polluted the current-roster export the site's dropdown uses. The cup
+# is over, so those games are back in (61 of them, all in 2026 - no other
+# season in the OraclesElixir data carries a "KeSPA Cup" league label).
+EXCLUDE_LEAGUES = set()
 
 REQUIRED_RAW_COLUMNS = {
     "gameid", "participantid", "league", "year", "date", "patch", "side",
