@@ -7,6 +7,13 @@ import type { Champion, SlotInfo } from './shared.ts';
 
 type SlotType = 'bluePick' | 'redPick' | 'blueBan' | 'redBan';
 
+type SlotRef = { type: SlotType; idx: number };
+
+// What a drag started from: an already-placed champ (rearrange) or the pool.
+type DragSrc =
+  | { from: 'slot'; type: SlotType; idx: number; champ: Champion }
+  | { from: 'pool'; champ: Champion };
+
 
 const PICK_ORDER: Array<['blue' | 'red', number]> = [
   ['blue', 0], ['red', 0], ['red', 1], ['blue', 1], ['blue', 2],
@@ -139,7 +146,7 @@ function WinBar({
   );
 }
 
-export default function DraftPage() {
+export default function DraftPage({ active }: { active: boolean }) {
   const [gameVersion, setGameVersion] = useState<string>('');
   const [champions, setChampions] = useState<Champion[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -169,6 +176,12 @@ export default function DraftPage() {
   const [rolesMap, setRolesMap] = useState<Record<string, string>>({});
   const [modelOnline, setModelOnline] = useState<boolean>(false);
   const debounceRef = useRef<number | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+
+  // Drag-to-rearrange state. `dragSrc` is what is in flight; `dragOver` is the
+  // slot under the cursor, kept separately so it can be highlighted.
+  const [dragSrc, setDragSrc] = useState<DragSrc | null>(null);
+  const [dragOver, setDragOver] = useState<SlotRef | null>(null);
 
   useEffect(() => {
     fetch('https://ddragon.leagueoflegends.com/api/versions.json')
@@ -216,6 +229,23 @@ export default function DraftPage() {
       .catch(() => setPlayers(['', '', '', '', '']));
   };
 
+  // Mirror the two sides. Rosters are swapped from state rather than re-fetched
+  // through selectTeam, which would cost two round trips to say what we already
+  // know. Picks and bans move with their team on purpose: swapping the labels
+  // but leaving the board would attribute one team's draft to the other and
+  // quietly make the win probability describe a game nobody is playing.
+  const swapSides = () => {
+    setBlueTeam(redTeam);
+    setRedTeam(blueTeam);
+    setBluePlayers(redPlayers);
+    setRedPlayers(bluePlayers);
+    setBluePicks(redPicks);
+    setRedPicks(bluePicks);
+    setBlueBans(redBans);
+    setRedBans(blueBans);
+    setTargetSlot(null);
+  };
+
   useEffect(() => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     debounceRef.current = window.setTimeout(() => {
@@ -259,6 +289,48 @@ export default function DraftPage() {
         .catch(() => setSlotStats({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS }));
     }, 350);
   }, [bluePicks, redPicks, blueTeam, redTeam]);
+
+  // Type anywhere to search. App.tsx keeps every page mounted and only toggles
+  // `display`, so this has to stay inert unless the draft tab is the visible
+  // one - otherwise typing on the Live/Dota tabs would drive this input.
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = document.activeElement as HTMLElement | null;
+      const inField = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'
+        || el.tagName === 'SELECT' || el.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (el === searchRef.current) {
+          setSearchQuery('');
+          searchRef.current?.blur();
+        } else if (!inField) {
+          setSearchQuery('');
+        }
+        return;
+      }
+      // Once the box has focus the browser types into it natively, so this only
+      // ever has to catch the FIRST keystroke.
+      if (inField) return;
+
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        searchRef.current?.focus();
+        setSearchQuery((q) => q.slice(0, -1));
+        return;
+      }
+      // Printable single characters only. Space is left alone so it still
+      // scrolls the grid; multi-word names work once the box has focus.
+      if (e.key.length === 1 && e.key !== ' ') {
+        e.preventDefault();
+        searchRef.current?.focus();
+        setSearchQuery((q) => q + e.key);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [active]);
 
   const usedChampIds = useMemo(() => {
     const ids = new Set<string>();
@@ -313,6 +385,78 @@ export default function DraftPage() {
     set(n);
   };
 
+  // Swap two slots' contents. Deliberately bypasses the usedChampIds guard in
+  // placeInSlot: both champs are already on the board, so a swap can never
+  // introduce a duplicate. A cross-array swap sets each array from its own
+  // snapshot, which is why this cannot be two placeInSlot calls.
+  const swapSlots = (from: SlotRef, to: SlotRef) => {
+    if (from.type === to.type && from.idx === to.idx) return;
+    const src = setters[from.type][0][from.idx];
+    const dst = setters[to.type][0][to.idx];
+    if (from.type === to.type) {
+      const [arr, set] = setters[from.type];
+      const n = [...arr];
+      n[to.idx] = src;
+      n[from.idx] = dst;
+      set(n);
+      return;
+    }
+    const [fromArr, setFrom] = setters[from.type];
+    const [toArr, setTo] = setters[to.type];
+    const nf = [...fromArr];
+    nf[from.idx] = dst;
+    const nt = [...toArr];
+    nt[to.idx] = src;
+    setFrom(nf);
+    setTo(nt);
+  };
+
+  const dropOnSlot = (to: SlotRef) => {
+    const src = dragSrc;
+    setDragSrc(null);
+    setDragOver(null);
+    if (!src) return;
+    if (src.from === 'slot') {
+      swapSlots({ type: src.type, idx: src.idx }, to);
+      return;
+    }
+    if (usedChampIds.has(src.champ.id)) return;
+    const [arr, set] = setters[to.type];
+    const n = [...arr];
+    n[to.idx] = src.champ;
+    set(n);
+    setTargetSlot(null);
+    setSelectedChamp(null);
+  };
+
+  // Spread onto anything a champ can be dropped into.
+  const dropProps = (to: SlotRef) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragSrc) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = dragSrc.from === 'slot' ? 'move' : 'copy';
+      setDragOver((cur) => (cur && cur.type === to.type && cur.idx === to.idx ? cur : to));
+    },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); dropOnSlot(to); },
+  });
+
+  // Spread onto a slot to make an occupied one draggable.
+  const slotDragProps = (type: SlotType, idx: number, champ: Champion | null) => (
+    champ ? {
+      draggable: true,
+      onDragStart: (e: React.DragEvent) => {
+        setDragSrc({ from: 'slot', type, idx, champ });
+        e.dataTransfer.effectAllowed = 'move';
+        // Firefox will not start a drag unless some payload is set.
+        e.dataTransfer.setData('text/plain', champ.id);
+      },
+      onDragEnd: () => { setDragSrc(null); setDragOver(null); },
+    } : {}
+  );
+
+  const isDragged = (type: SlotType, idx: number) =>
+    dragSrc?.from === 'slot' && dragSrc.type === type && dragSrc.idx === idx;
+
 
   const handleChampClick = (champ: Champion) => {
     if (usedChampIds.has(champ.id)) return;
@@ -349,9 +493,11 @@ export default function DraftPage() {
       setTargetSlot(null);
       return;
     }
+    // A filled slot is no longer cleared by left click - drag it to rearrange,
+    // right click to remove. Clearing on left click would delete the pick on
+    // any drag that happened to end where it started.
     const [arr] = setters[type];
     if (arr[index]) {
-      removeChamp(type, index);
       setTargetSlot(null);
       return;
     }
@@ -435,19 +581,24 @@ const filteredChampions = useMemo(() => {
 
   const banBox = (type: 'blueBan' | 'redBan', champ: Champion | null, idx: number, side: 'blue' | 'red') => {
     const isTarget = targetSlot?.type === type && targetSlot.idx === idx;
+    const isOver = dragOver?.type === type && dragOver.idx === idx;
     return (
     <div
       key={`${type}-${idx}`}
       onClick={() => handleSlotClick(type, idx)}
       onContextMenu={(e) => handleSlotRightClick(e, type, idx)}
+      {...slotDragProps(type, idx, champ)}
+      {...dropProps({ type, idx })}
       style={{
         width: '56px', height: '56px', backgroundColor: C.bgSlot,
-        border: `1px solid ${isTarget ? C.gold : champ ? (side === 'blue' ? C.blueDeep : C.redDeep) : selectedChamp ? `${C.gold}88` : C.border}`,
+        border: `1px solid ${isOver ? C.goldBright : isTarget ? C.gold : champ ? (side === 'blue' ? C.blueDeep : C.redDeep) : selectedChamp ? `${C.gold}88` : C.border}`,
         borderRadius: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        cursor: 'pointer', overflow: 'hidden', position: 'relative',
+        cursor: champ ? 'grab' : 'pointer', overflow: 'hidden', position: 'relative',
+        opacity: isDragged(type, idx) ? 0.35 : 1,
+        boxShadow: isOver ? `0 0 12px ${C.gold}aa` : 'none',
         animation: isTarget ? 'nextpulse 1.6s ease-in-out infinite' : 'none',
       }}
-      title={champ ? `${champ.name} (click or right-click to remove)` : 'Ban slot — click to target it, then click a champion (or right-click a champion first, then click here)'}
+      title={champ ? `${champ.name} — drag to move, right-click to remove` : 'Ban slot — click to target it then click a champion, or drag one here'}
     >
       {champ ? (
         <>
@@ -471,6 +622,7 @@ const filteredChampions = useMemo(() => {
     const deep = isBlue ? C.blueDeep : C.redDeep;
     const isNext = nextPick && nextPick.side === (isBlue ? 'blue' : 'red') && nextPick.idx === idx;
     const isTarget = targetSlot?.type === type && targetSlot.idx === idx;
+    const isOver = dragOver?.type === type && dragOver.idx === idx;
     const gradient = isBlue
       ? 'linear-gradient(90deg, rgba(10,150,170,0.10), rgba(1,10,19,0) 60%)'
       : 'linear-gradient(270deg, rgba(200,64,59,0.12), rgba(1,10,19,0) 60%)';
@@ -529,29 +681,62 @@ const filteredChampions = useMemo(() => {
         key={`${type}-${idx}`}
         onClick={() => handleSlotClick(type, idx)}
         onContextMenu={(e) => handleSlotRightClick(e, type, idx)}
+        {...slotDragProps(type, idx, champ)}
+        {...dropProps({ type, idx })}
         style={{
           flex: 1, minHeight: 0,
-          border: isTarget || isNext ? `1px solid ${C.gold}` : `1px solid ${C.border}`,
+          border: isOver ? `1px solid ${C.goldBright}` : isTarget || isNext ? `1px solid ${C.gold}` : `1px solid ${C.border}`,
           borderLeft: isBlue ? `3px solid ${champ ? accent : isTarget || isNext ? C.gold : deep}` : undefined,
           borderRight: !isBlue ? `3px solid ${champ ? accent : isTarget || isNext ? C.gold : deep}` : undefined,
           background: `${gradient}, ${C.bgPanel}`,
           borderRadius: '3px', display: 'flex', alignItems: 'center',
-          padding: '8px 14px', gap: '14px', cursor: 'pointer',
-          transition: 'border-color 0.2s',
+          padding: '8px 14px', gap: '14px',
+          cursor: champ ? 'grab' : 'pointer',
+          opacity: isDragged(type, idx) ? 0.35 : 1,
+          boxShadow: isOver ? `0 0 12px ${C.gold}aa` : 'none',
+          transition: 'border-color 0.2s, opacity 0.15s',
           animation: isNext || isTarget ? 'nextpulse 1.6s ease-in-out infinite' : 'none',
         }}
         title={champ
-          ? `${champ.name} (click or right-click to remove)`
+          ? `${champ.name} — drag onto another slot to swap roles, right-click to remove`
           : isTarget
             ? 'Targeted — the next champion you click goes here (click again to cancel)'
             : isNext
-              ? 'Next pick — click a champion to place it here, or click any other empty slot to fill out of order'
-              : 'Empty slot — click to target it, then click a champion'}
+              ? 'Next pick — click a champion to place it here, or drag one onto any slot'
+              : 'Empty slot — click to target it, then click a champion (or drag one here)'}
       >
         {isBlue ? <>{portrait}{text}</> : <>{text}{portrait}</>}
       </div>
     );
   };
+
+  const canSwap = Boolean(
+    blueTeam || redTeam
+    || bluePicks.some(Boolean) || redPicks.some(Boolean)
+    || blueBans.some(Boolean) || redBans.some(Boolean),
+  );
+
+  // Rendered under both TeamSelects; either copy performs the same mirror.
+  const swapButton = (
+    <div
+      onClick={() => { if (canSwap) swapSides(); }}
+      title={canSwap
+        ? 'Swap sides — teams, players, picks and bans all move across. Saves re-picking the teams between games of a series.'
+        : 'Nothing to swap yet — pick a team first'}
+      style={{
+        fontSize: '10px', letterSpacing: '2px', fontWeight: 700, textAlign: 'center',
+        color: canSwap ? C.textMid : C.textDim,
+        cursor: canSwap ? 'pointer' : 'default',
+        border: `1px solid ${C.border}`, borderRadius: '2px',
+        padding: '5px 10px', backgroundColor: C.bgSlot,
+        opacity: canSwap ? 1 : 0.45,
+        flexShrink: 0,
+        transition: 'color 0.15s, opacity 0.15s',
+      }}
+    >
+      ⇄ SWAP SIDES
+    </div>
+  );
 
   return (
     <>
@@ -626,14 +811,16 @@ const filteredChampions = useMemo(() => {
         <div style={{ width: '330px', display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0 }}>
           <h2 style={{ fontSize: '13px', color: C.blueBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>BLUE SIDE</h2>
           <TeamSelect side="blue" value={blueTeam} teams={teamList} onSelect={(t) => selectTeam('blue', t)} online={modelOnline} />
+          {swapButton}
           {bluePicks.map((champ, idx) => pickSlot('bluePick', champ, idx))}
         </div>
 
         <div style={{ flex: 1, maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', backgroundColor: C.bgPanel, borderRadius: '4px', border: `1px solid ${C.border}`, overflow: 'hidden', minHeight: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 20px', borderBottom: `1px solid ${C.border}`, gap: '14px' }}>
             <input
+              ref={searchRef}
               type="text"
-              placeholder="Search champions..."
+              placeholder="Type to search champions..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{ backgroundColor: C.bgSlot, border: `1px solid ${C.border}`, borderRadius: '2px', color: C.goldBright, fontSize: '14px', outline: 'none', padding: '8px 14px', width: '200px' }}
@@ -641,9 +828,11 @@ const filteredChampions = useMemo(() => {
             <div style={{ fontSize: '9px', letterSpacing: '1px', color: C.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1, textAlign: 'center' }}>
               {selectedChamp
                 ? `${selectedChamp.name.toUpperCase()} SELECTED — CLICK ANY SLOT (OR CLICK IT AGAIN TO CANCEL)`
-                : !nextPick
-                  ? 'DRAFT COMPLETE'
-                  : ''}
+                : dragSrc
+                  ? 'DROP ON A SLOT TO PLACE IT — DROP ON A FILLED SLOT TO SWAP'
+                  : !nextPick
+                    ? 'DRAFT COMPLETE — DRAG PICKS TO SWAP ROLES · RIGHT-CLICK TO REMOVE'
+                    : 'JUST TYPE TO SEARCH · DRAG PICKS TO SWAP ROLES · RIGHT-CLICK TO REMOVE'}
             </div>
             <div style={{ display: 'flex', gap: '16px' }}>
               {['All', 'TOP', 'JNG', 'MID', 'ADC', 'SUP'].map((role) => (
@@ -668,8 +857,16 @@ const filteredChampions = useMemo(() => {
                   className="champ-card"
                   onClick={() => handleChampClick(champ)}
                   onContextMenu={(e) => handleChampRightClick(e, champ)}
-                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: isUsed ? 'not-allowed' : 'pointer', gap: '7px', opacity: isUsed ? 0.35 : 1, transition: 'opacity 0.2s' }}
-                  title={isUsed ? champ.name : `${champ.name} — click to pick, right-click to select for manual placement/ban`}
+                  draggable={!isUsed}
+                  onDragStart={(e) => {
+                    if (isUsed) { e.preventDefault(); return; }
+                    setDragSrc({ from: 'pool', champ });
+                    e.dataTransfer.effectAllowed = 'copy';
+                    e.dataTransfer.setData('text/plain', champ.id);
+                  }}
+                  onDragEnd={() => { setDragSrc(null); setDragOver(null); }}
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: isUsed ? 'not-allowed' : 'grab', gap: '7px', opacity: isUsed ? 0.35 : dragSrc?.from === 'pool' && dragSrc.champ.id === champ.id ? 0.4 : 1, transition: 'opacity 0.2s' }}
+                  title={isUsed ? champ.name : `${champ.name} — click to pick, drag onto any slot, right-click to select for manual placement/ban`}
                 >
                   <div style={{ width: '100%', aspectRatio: '1 / 1', borderRadius: '2px', overflow: 'hidden', border: isSelected ? `2px solid ${C.gold}` : `2px solid ${isUsed ? 'transparent' : C.border}`, boxShadow: isSelected ? `0 0 10px ${C.gold}66` : 'none' }}>
                     <img
@@ -691,6 +888,7 @@ const filteredChampions = useMemo(() => {
         <div style={{ width: '330px', display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0 }}>
           <h2 style={{ fontSize: '13px', color: C.redBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>RED SIDE</h2>
           <TeamSelect side="red" value={redTeam} teams={teamList} onSelect={(t) => selectTeam('red', t)} online={modelOnline} />
+          {swapButton}
           {redPicks.map((champ, idx) => pickSlot('redPick', champ, idx))}
         </div>
 

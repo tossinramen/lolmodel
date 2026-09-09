@@ -62,7 +62,7 @@ export default function App() {
 
      
       <div style={{ flex: 1, minHeight: 0, display: isDraft ? 'flex' : 'none', flexDirection: 'column' }}>
-        <DraftPage />
+        <DraftPage active={isDraft} />
       </div>
       <div style={{ flex: 1, minHeight: 0, display: isLive ? 'flex' : 'none', flexDirection: 'column' }}>
         <LivePage active={isLive} />
