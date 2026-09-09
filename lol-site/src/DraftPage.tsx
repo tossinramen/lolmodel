@@ -375,6 +375,9 @@ export default function DraftPage({ active }: { active: boolean }) {
     const n = [...arr];
     n[index] = champ;
     set(n);
+    // Clear the query once a champ actually lands, so the next name can be
+    // typed straight away instead of backspacing the old one first.
+    setSearchQuery('');
   };
 
   const removeChamp = (type: SlotType, index: number) => {
@@ -427,6 +430,7 @@ export default function DraftPage({ active }: { active: boolean }) {
     set(n);
     setTargetSlot(null);
     setSelectedChamp(null);
+    setSearchQuery('');
   };
 
   // Spread onto anything a champ can be dropped into.
