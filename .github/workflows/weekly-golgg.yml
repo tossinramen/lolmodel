@@ -40,8 +40,8 @@ jobs:
 
       # Player champion pools are no longer scraped: they are built from the
       # OraclesElixir match data by scripts/build_player_champions.py, which
-      # the daily refresh runs. The scrape undercounted badly (41.6% of its
-      # rows had the wrong game count).
+      # you run by hand as part of a data refresh (see the README). The scrape
+      # undercounted badly (41.6% of its rows had the wrong game count).
 
       - name: Scrape champion counters (U.GG)
         id: counters

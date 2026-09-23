@@ -74,37 +74,24 @@ seasons — so a bad one is easy to spot.
 `data/history/` and the 2014-2022 raw drops are gitignored: they total ~475MB and
 the committed index already carries their counts.
 
-## Daily model workflow
+## Refreshing the data
 
-`.github/workflows/daily-model.yml` runs every day and can also be started with
-`workflow_dispatch`. It checks out `main`, installs `requirements-train.txt`,
-`requirements.txt`, and `bot/requirements.txt`, then runs:
+There is no scheduled refresh: the daily GitHub Action was removed in September
+2026 once the match volume dropped off and it stopped being worth the failure
+mail. Refresh by hand when you want new games, from the repo root:
 
 ```bash
-python scripts/download_oracles_elixir.py
-python scripts/clean_data.py
-python scripts/build_player_champions.py
+# drop the new Oracle's Elixir export in data/, then:
+cp "data/<the new export>.csv" unprocessed_data/lol_data_2026_unprocessed.csv
+python scripts/clean_data.py            # -> data/lol_data_2026_cleaned.csv
+python scripts/build_player_champions.py # -> model/artifacts/player_stats.json
 python model/train_model.py
 python model/train_projections.py
-python bot/test_matcher.py
-python tests/test_download_oracles_elixir.py
-python tests/validate_feature_leakage.py
-python3 -m py_compile bot/*.py model/*.py scripts/*.py api/*.py tests/*.py
 ```
 
-The downloader pulls Google Drive file id
-`1hnpbrUpBMS1TZI7IovfpKeZfWJH1Aptm` into
-`unprocessed_data/lol_data_2026_unprocessed.csv` after validating that the
-response is a real Oracle's Elixir CSV, not Drive HTML/sign-in output. The
-cleaner writes `data/lol_data_2026_cleaned.csv` atomically and fails on empty or
-malformed output.
-
-If the raw CSV, cleaned CSV, `.github/state/last_patch.txt`, or
-`model/artifacts/` changed, the workflow commits those outputs back to `main` as
-`github-actions[bot]`. If there are no generated changes, it exits without
-committing. The current workflow only uses the built-in `GITHUB_TOKEN` with
-`contents: write`; no Kalshi, Polymarket, or LoLEsports secrets are required by
-the commands above.
+Then commit `data/lol_data_2026_cleaned.csv` and `model/artifacts/` and push;
+Vercel redeploys on push. `scripts/download_oracles_elixir.py` still fetches the
+export automatically if the Drive id in it is current.
 
 ## Kalshi bot
 
