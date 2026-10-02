@@ -168,7 +168,6 @@ export default function DraftPage({ active }: { active: boolean }) {
   const [redPlayers, setRedPlayers] = useState<string[]>(['', '', '', '', '']);
 
   const [probDraft, setProbDraft] = useState<number | null>(null);   // LightGBM, draft only
-  const [probTeam, setProbTeam] = useState<number | null>(null);     // LightGBM, draft + team
   // Regression extras: expected game duration (minutes) and expected kills
   const [expDuration, setExpDuration] = useState<number | null>(null);
   const [expKills, setExpKills] = useState<{ total: number; blue?: number | null; red?: number | null } | null>(null);
@@ -252,7 +251,7 @@ export default function DraftPage({ active }: { active: boolean }) {
       const blue = bluePicks.filter(Boolean).map((c) => c!.name);
       const red = redPicks.filter(Boolean).map((c) => c!.name);
       if (blue.length === 0 && red.length === 0 && !blueTeam && !redTeam) {
-        setProbDraft(null); setProbTeam(null);
+        setProbDraft(null);
         setExpDuration(null); setExpKills(null);
         setSlotStats({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
         return;
@@ -265,14 +264,13 @@ export default function DraftPage({ active }: { active: boolean }) {
         .then((r) => r.json())
         .then((d) => {
           setProbDraft(d.draftOnly != null ? d.draftOnly * 100 : null);
-          setProbTeam(d.withTeam != null ? d.withTeam * 100 : null);
           setExpDuration(d.expDuration != null ? d.expDuration : null);
           setExpKills(d.expKills != null
             ? { total: d.expKills, blue: d.expBlueKills ?? null, red: d.expRedKills ?? null }
             : null);
           setModelOnline(true);
         })
-        .catch(() => { setModelOnline(false); setProbDraft(null); setProbTeam(null); setExpDuration(null); setExpKills(null); });
+        .catch(() => { setModelOnline(false); setProbDraft(null); setExpDuration(null); setExpKills(null); });
 
       fetch(`${API}/slotstats`, {
         method: 'POST',
@@ -357,8 +355,6 @@ export default function DraftPage({ active }: { active: boolean }) {
   }, [bluePicks, redPicks]);
 
   const barDraft = probDraft ?? fallbackProb;
-  const barTeam = probTeam ?? barDraft;
-  const teamsChosen = Boolean(blueTeam || redTeam);
 
   const ddragonBase = `https://ddragon.leagueoflegends.com/cdn/${gameVersion}`;
 
@@ -745,14 +741,6 @@ const filteredChampions = useMemo(() => {
   return (
     <>
       <WinBar prob={barDraft} leftLabel="BLUE SIDE" rightLabel="RED SIDE" centerLabel="DRAFT ONLY" />
-
-      <WinBar
-        prob={barTeam}
-        leftLabel={(blueTeam || 'SELECT TEAM').toUpperCase()}
-        rightLabel={(redTeam || 'SELECT TEAM').toUpperCase()}
-        centerLabel="WITH TEAM STRENGTH"
-        dim={!teamsChosen}
-      />
 
       {(expDuration != null || expKills != null) && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 48px', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '11px', letterSpacing: '1.5px' }}>
