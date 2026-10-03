@@ -23,6 +23,9 @@ export interface SlotInfo {
   muWr?: number;
   muGd15?: number | null;
   muGames?: number;
+  // true when muWr came from the lolalytics Master+ same-lane table rather
+  // than the role-agnostic pro counter table.
+  muLane?: boolean;
 }
 
 

@@ -25,6 +25,16 @@ champ_stats = load("champ_stats.json")
 synergy = load("synergy.json")
 counters = load("counters.json")
 counters_full = load("counters_full.json")
+
+# Same-lane Master+ matchups from the lolalytics scrape. Display only - this
+# source was measured against counter_score on the 2025 dev year and did not
+# beat data/champion_counters.csv, so the model still trains on that one.
+try:
+    _lola = load("lola_matchups.json")
+except FileNotFoundError:
+    _lola = {"pairs": {}}
+lola_pairs = _lola.get("pairs", {})
+lola_meta = {k: _lola.get(k) for k in ("patch", "tier", "scraped_at")}
 player_stats = load("player_stats.json")  
 comfort_tbl = load("comfort.json")         
 teams = load("teams.json")
@@ -339,20 +349,40 @@ def slotstats(d: SlotsIn):
                 if ps:
                     info["playerWr"], info["playerGames"] = ps[0], ps[1]
             if c and o:
-                mu = counters_full.get(f"{c}|{o}")
-                if mu:
-                    info["muWr"], info["muGd15"], info["muGames"] = mu
-                else:
-                    mu = counters_full.get(f"{o}|{c}")
-                    if mu:
-                        info["muWr"] = round(1 - mu[0], 4)
-                        info["muGd15"] = -mu[1] if mu[1] is not None else None
-                        info["muGames"] = mu[2]
+                pro = counters_full.get(f"{c}|{o}")
+                pro_flip = False
+                if pro is None:
+                    pro = counters_full.get(f"{o}|{c}")
+                    pro_flip = pro is not None
+                # Gold diff @15 only exists in the pro table, so carry it over
+                # even when the win rate comes from the Master+ source.
+                gd = None if pro is None else pro[1]
+                if gd is not None and pro_flip:
+                    gd = -gd
+
+                role = ROLE_ORDER[i]
+                lane = lola_pairs.get(f"{c}|{o}|{role}")
+                lane_flip = False
+                if lane is None:
+                    lane = lola_pairs.get(f"{o}|{c}|{role}")
+                    lane_flip = lane is not None
+
+                if lane is not None:
+                    info["muWr"] = round(1 - lane[0], 4) if lane_flip else lane[0]
+                    info["muGames"] = lane[1]
+                    info["muGd15"] = gd
+                    info["muLane"] = True
+                elif pro is not None:
+                    info["muWr"] = round(1 - pro[0], 4) if pro_flip else pro[0]
+                    info["muGames"] = pro[2]
+                    info["muGd15"] = gd
+                    info["muLane"] = False
             out.append(info)
         return out
 
     return {"blue": side(d.blue, d.red, d.blueTeam),
-            "red": side(d.red, d.blue, d.redTeam)}
+            "red": side(d.red, d.blue, d.redTeam),
+            "laneSource": lola_meta}
 
 
 

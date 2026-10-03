@@ -9,6 +9,12 @@ type SlotType = 'bluePick' | 'redPick' | 'blueBan' | 'redBan';
 
 type SlotRef = { type: SlotType; idx: number };
 
+type SlotStats = {
+  blue: SlotInfo[];
+  red: SlotInfo[];
+  laneSource?: { patch?: string | null; tier?: string | null; scraped_at?: string | null };
+};
+
 // What a drag started from: an already-placed champ (rearrange) or the pool.
 type DragSrc =
   | { from: 'slot'; type: SlotType; idx: number; champ: Champion }
@@ -171,7 +177,7 @@ export default function DraftPage({ active }: { active: boolean }) {
   // Regression extras: expected game duration (minutes) and expected kills
   const [expDuration, setExpDuration] = useState<number | null>(null);
   const [expKills, setExpKills] = useState<{ total: number; blue?: number | null; red?: number | null } | null>(null);
-  const [slotStats, setSlotStats] = useState<{ blue: SlotInfo[]; red: SlotInfo[] }>({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
+  const [slotStats, setSlotStats] = useState<SlotStats>({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
   const [rolesMap, setRolesMap] = useState<Record<string, string>>({});
   const [modelOnline, setModelOnline] = useState<boolean>(false);
   const debounceRef = useRef<number | null>(null);
@@ -659,6 +665,14 @@ const filteredChampions = useMemo(() => {
           </>
         )}
         <span>({stats.muGames}G)</span>
+        {stats.muLane && (
+          <span
+            title={`Master+ solo queue, same lane${slotStats.laneSource?.patch ? `, patch ${slotStats.laneSource.patch}` : ''} (lolalytics)`}
+            style={{ fontSize: '8px', letterSpacing: '0.5px', fontWeight: 700, color: C.gold, border: `1px solid ${C.border}`, borderRadius: '2px', padding: '0 3px' }}
+          >
+            M+
+          </span>
+        )}
       </div>
     );
 
@@ -823,8 +837,8 @@ const filteredChampions = useMemo(() => {
                 : dragSrc
                   ? 'DROP ON A SLOT TO PLACE IT — DROP ON A FILLED SLOT TO SWAP'
                   : !nextPick
-                    ? 'DRAFT COMPLETE — DRAG PICKS TO SWAP ROLES · RIGHT-CLICK TO REMOVE'
-                    : 'JUST TYPE TO SEARCH · DRAG PICKS TO SWAP ROLES · RIGHT-CLICK TO REMOVE'}
+                    ? 'DRAFT COMPLETE'
+                    : ''}
             </div>
             <div style={{ display: 'flex', gap: '16px' }}>
               {['All', 'TOP', 'JNG', 'MID', 'ADC', 'SUP'].map((role) => (
