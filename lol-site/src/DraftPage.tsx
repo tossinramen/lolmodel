@@ -667,7 +667,7 @@ const filteredChampions = useMemo(() => {
         <span>({stats.muGames}G)</span>
         {stats.muLane && (
           <span
-            title={`Master+ solo queue, same lane${slotStats.laneSource?.patch ? `, patch ${slotStats.laneSource.patch}` : ''} (lolalytics)`}
+            title={`Master+ solo queue, same lane${slotStats.laneSource?.patch ? `, patch ${slotStats.laneSource.patch}` : ''} (lolalytics). The two champions' pages disagree, so this shows whichever reading is further from 50%.`}
             style={{ fontSize: '8px', letterSpacing: '0.5px', fontWeight: 700, color: C.gold, border: `1px solid ${C.border}`, borderRadius: '2px', padding: '0 3px' }}
           >
             M+

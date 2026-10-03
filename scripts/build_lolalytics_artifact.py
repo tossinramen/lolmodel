@@ -17,6 +17,7 @@ trained model still uses data/champion_counters.csv and does not need a
 retrain when this file is rebuilt.
 
 Run:  python scripts/build_lolalytics_artifact.py
+      python scripts/build_lolalytics_artifact.py --raw
 """
 import json
 import os
@@ -34,18 +35,12 @@ LANE2ROLE = {"top": "top", "jungle": "jng", "middle": "mid",
 MIN_GAMES = 100   # lolalytics' own floor; restated so a looser scrape can't leak in
 
 
-def build(blob):
-    """Collapse both scraped directions of each matchup into one canonical row.
+def collect(blob):
+    """Every scraped row verbatim: (subject, enemy, role) -> (wr, games).
 
-    lolalytics reports "A vs B" on A's page and "B vs A" on B's, sampled
-    independently, so the two rarely sum to exactly 100% (Wukong/Sejuani came
-    back 48.41 and 54.49). Storing one direction per pair and averaging the two
-    readings keeps the site from showing both laners as favoured, and pools the
-    evidence. The key is the alphabetically-first champion; serve.py flips it
-    for the other side. Games is the max, not the sum - both pages are counting
-    the same games from opposite ends.
+    `wr` is the SUBJECT's win rate, straight off that champion's own page.
     """
-    seen, skipped = {}, 0
+    directed, skipped = {}, 0
     for pair, v in blob.get("pairs", {}).items():
         if "error" in v:
             continue
@@ -58,24 +53,52 @@ def build(blob):
             enemy = norm(r["champion"])
             if not enemy or enemy == subj or r["games"] < MIN_GAMES:
                 continue
-            wr, games = r["winRate"] / 100.0, int(r["games"])
-            if subj <= enemy:
-                key, val = f"{subj}|{enemy}|{role}", wr
-            else:
-                key, val = f"{enemy}|{subj}|{role}", 1.0 - wr
-            acc = seen.setdefault(key, [[], 0])
-            acc[0].append(val)
-            acc[1] = max(acc[1], games)
+            directed[(subj, enemy, role)] = (r["winRate"] / 100.0,
+                                             int(r["games"]))
+    return directed, skipped
 
-    pairs = {k: [round(sum(v[0]) / len(v[0]), 4), v[1]]
-             for k, v in seen.items()}
-    both = sum(1 for v in seen.values() if len(v[0]) > 1)
-    print(f"  {len(pairs)} matchups ({both} seen from both sides, "
-          f"{len(pairs) - both} from one)")
+
+def build(blob, raw=False):
+    """Project the scrape into the artifact the site reads.
+
+    lolalytics' two pages for a matchup disagree and do not sum to 100% - on
+    patch 16.19 Wukong's page has Wukong 54.06% vs Lee Sin while Lee Sin's has
+    Lee Sin 50.95% vs Wukong, i.e. both laners "winning". Two modes:
+
+      default   Of the two readings, keep whichever is FURTHER from 50% and
+                mirror it onto the other side, so the pair sums to 100 and the
+                displayed number is the more decisive of the two. Picking the
+                wider of two noisy estimates does overstate how lopsided a
+                matchup is, which is the accepted trade for a clearer read.
+      --raw     Keep each direction exactly as its own page states it. Truer
+                to the source, but both sides can read above 50%.
+    """
+    directed, skipped = collect(blob)
+    if raw:
+        pairs = {f"{s}|{e}|{r}": [round(wr, 4), g]
+                 for (s, e, r), (wr, g) in directed.items()}
+        print(f"  {len(pairs)} directed matchups (raw, per-page values)")
+        return pairs, skipped
+
+    pairs, flipped = {}, 0
+    for (subj, enemy, role), (wr, games) in directed.items():
+        cand = [(wr, games)]
+        rev = directed.get((enemy, subj, role))
+        if rev is not None:
+            cand.append((1.0 - rev[0], rev[1]))
+        best = max(cand, key=lambda t: abs(t[0] - 0.5))
+        if best is not cand[0]:
+            flipped += 1
+        pairs[f"{subj}|{enemy}|{role}"] = [round(best[0], 4), best[1]]
+
+    both = sum(1 for (s, e, r) in directed if (e, s, r) in directed)
+    print(f"  {len(pairs)} directed matchups ({both} with both directions; "
+          f"{flipped} took the opponent's page as the wider reading)")
     return pairs, skipped
 
 
 def main():
+    raw = "--raw" in sys.argv[1:]
     if not os.path.exists(SRC):
         sys.exit(f"missing {SRC} - run scripts/lolalytics_scraper.py first")
     with open(SRC, encoding="utf-8") as fh:
@@ -88,7 +111,7 @@ def main():
     print(f"  {len(rows)} champion-lane pairs attempted, "
           f"{with_data} with matchup rows")
 
-    pairs, skipped = build(blob)
+    pairs, skipped = build(blob, raw=raw)
     if skipped:
         print(f"  WARNING: {skipped} pairs had an unmappable lane/champion")
     if not pairs:
@@ -96,7 +119,7 @@ def main():
 
     out = {"patch": blob.get("patch"), "tier": blob.get("tier"),
            "scraped_at": blob.get("scraped_at"), "minGames": MIN_GAMES,
-           "pairs": pairs}
+           "mode": "raw" if raw else "widest", "pairs": pairs}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:

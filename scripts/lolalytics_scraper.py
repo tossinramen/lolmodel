@@ -6,13 +6,30 @@ which is the "Wukong jungle vs jungle Counters" table - i.e. exactly the
 matchup the draft site needs: my win rate against this enemy champion when we
 are both in the same role.
 
-Each row carries:
-    champion      the enemy pick, same lane
-    winRate       my win rate in that matchup
-    allChampsWr   my baseline win rate vs all champions, for reference
-    delta1        lolalytics' D1 (vs the enemy's overall performance)
-    delta2        lolalytics' D2 (vs my own overall performance)
-    games         sample size
+The table's own column headers are:
+    Name | WR vs | All Champs WR | D1 | D2 | Games
+which map onto each row as:
+    champion      the enemy pick, same lane                       (Name)
+    winRate       MY win rate in that matchup                     (WR vs)
+    allChampsWr   lolalytics' "All Champs WR" for the row         (All Champs WR)
+    delta1        == winRate - allChampsWr, exactly               (D1)
+    delta2        lolalytics' second delta                        (D2)
+    games         sample size                                     (Games)
+
+That winRate is the subject's (not the enemy's) is settled by the page blurb:
+"Wukong jungle is countered most by ... Taliyah, Ivern & Rammus" names exactly
+the LOWEST "WR vs" rows, so a low number means the subject is losing the lane.
+
+Only `winRate` and `games` are trusted downstream. `allChampsWr` is NOT the
+subject's own baseline - it varies from row to row on a single champion's page
+(45 distinct values over Wukong's 47 rows) - and neither it nor delta2 has a
+baseline that reconciles across the two pages of a matchup, so nothing should
+be derived from them without re-deriving what they mean.
+
+Beware: the two pages of one matchup DISAGREE and do not sum to 100%. On patch
+16.19 Wukong's page reports Wukong 54.06% over 1,661 games while Lee Sin's
+reports Lee Sin 50.95% over 1,635 games. Keep each direction as its own page
+states it; averaging them yields a figure found on neither page.
 
 Notes on why it is shaped this way:
 
