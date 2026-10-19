@@ -1,16 +1,20 @@
+# NOTE: this file uses .gitignore pattern syntax, so a bare name like `nba`
+# matches a directory of that name AT ANY DEPTH - including lol-site/src/nba,
+# which the site needs to build. Keep these anchored with a leading slash.
+
 # Big data / training-only dirs — not needed to serve predictions
-unprocessed_data
-data
-nba
-dota-data
-dota_model
-scripts
-model/live-lol-esports-main
+/unprocessed_data
+/data
+/nba
+/dota-data
+/dota_model
+/scripts
+/model/live-lol-esports-main
 **/__pycache__
 *.pyc
 *.csv
 file.txt
 
 # Frontend build inputs handled by Vercel itself
-lol-site/node_modules
-lol-site/dist
+/lol-site/node_modules
+/lol-site/dist
