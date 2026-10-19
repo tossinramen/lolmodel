@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { C, GLOBAL_CSS } from './shared.ts';
 import DraftPage from './DraftPage.tsx';
 import LivePage from './LivePage.tsx';
-import DotaPage from './DotaPage.tsx';
+import NbaPage from './nba/NbaPage.tsx';
 
 
 export default function App() {
@@ -21,8 +21,8 @@ export default function App() {
   };
 
   const isLive = route.startsWith('/live');
-  const isDota = route.startsWith('/dota');
-  const isDraft = !isLive && !isDota;
+  const isNba = route.startsWith('/nba');
+  const isDraft = !isLive && !isNba;
 
   const tab = (label: string, path: string, active: boolean) => (
     <span
@@ -56,7 +56,7 @@ export default function App() {
         <div style={{ display: 'flex', gap: '28px' }}>
           {tab('DRAFT', '/', isDraft)}
           {tab('LIVE', '/live', isLive)}
-          {tab('DOTA', '/dota', isDota)}
+          {tab('NBA', '/nba', isNba)}
         </div>
       </div>
 
@@ -67,8 +67,8 @@ export default function App() {
       <div style={{ flex: 1, minHeight: 0, display: isLive ? 'flex' : 'none', flexDirection: 'column' }}>
         <LivePage active={isLive} />
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: isDota ? 'flex' : 'none', flexDirection: 'column' }}>
-        <DotaPage />
+      <div style={{ flex: 1, minHeight: 0, display: isNba ? 'flex' : 'none', flexDirection: 'column', overflow: 'auto' }}>
+        {isNba && <NbaPage />}
       </div>
     </div>
   );

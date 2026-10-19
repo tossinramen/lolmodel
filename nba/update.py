@@ -1,0 +1,119 @@
+"""Daily refresh: pulls rosters, every game log, schedule and prop lines, then
+rebuilds lol-site/public/board.json, which the site's NBA tab fetches as
+/board.json. `npm run dev` reloads open tabs when this finishes.
+
+Run from anywhere in the repo:
+
+    python nba/update.py                  # nba_api, falls back to Basketball-Reference
+    python nba/update.py --source bbref   # force the Basketball-Reference (pydoll) scraper
+    python nba/update.py --no-props       # skip sportsbook lines
+    python nba/update.py --refresh        # also re-download cached past seasons
+
+Then commit lol-site/public/board.json and push: Vercel serves that file as a
+static asset and never runs this script.
+"""
+import argparse
+import json
+import sys
+import time
+from datetime import datetime
+
+import pandas as pd
+
+from nbaprops import books, build, config, nba_source
+
+BOARD_JSON = config.BOARD_JSON
+POS_CACHE = config.CACHE_DIR / "positions.json"
+
+
+def load_nba(refresh):
+    print(f"Rosters ({config.CURRENT_SEASON}) from nba_api...")
+    players = nba_source.get_players(config.CURRENT_SEASON)
+    print(f"  {len(players)} players on {players.team.nunique()} teams")
+
+    frames = []
+    for season in config.SEASONS:
+        cache = config.CACHE_DIR / f"nba_logs_{season}.csv"
+        if season != config.CURRENT_SEASON and cache.exists() and not refresh:
+            df = pd.read_csv(cache, dtype={"player_id": str, "game_id": str})
+            print(f"Game logs {season}: {len(df)} player-games (cached)")
+        else:
+            df = nba_source.get_game_logs(season)
+            print(f"Game logs {season}: {len(df)} player-games")
+            if season != config.CURRENT_SEASON and len(df):
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                df.to_csv(cache, index=False)
+        frames.append(df)
+    logs = pd.concat([f for f in frames if len(f)], ignore_index=True)
+    positions = nba_source.get_positions(config.SEASONS)
+    return players, logs, positions
+
+
+def load_bbref():
+    from nbaprops import bbref_source
+    print("Scraping Basketball-Reference with pydoll (this takes a while; cached pages are skipped)...")
+    players, logs = bbref_source.get_players_and_logs()
+    print(f"  {len(players)} players, {len(logs)} player-games")
+    positions = dict(zip(players.player_id, players.pos))
+    return players, logs, positions
+
+
+def main():
+    sys.stdout.reconfigure(errors="replace")  # Windows consoles choke on accented names
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--source", choices=["auto", "nba", "bbref"], default="auto")
+    ap.add_argument("--no-props", action="store_true")
+    ap.add_argument("--refresh", action="store_true")
+    args = ap.parse_args()
+    t0 = time.time()
+
+    source = "nba_api"
+    if args.source == "bbref":
+        players, logs, positions = load_bbref()
+        source = "basketball-reference"
+    else:
+        try:
+            players, logs, positions = load_nba(args.refresh)
+        except Exception as e:
+            if args.source == "nba":
+                raise
+            print(f"nba_api failed ({type(e).__name__}: {e}); switching to Basketball-Reference.")
+            players, logs, positions = load_bbref()
+            source = "basketball-reference"
+
+    today = datetime.now(config.ET).date()
+    try:
+        schedule = nba_source.get_schedule(config.CURRENT_SEASON, today)
+        print(f"Schedule: {len(schedule)} games in the next {config.LOOKAHEAD_DAYS} days")
+    except Exception as e:
+        print(f"Schedule unavailable ({type(e).__name__}); using the books' game list instead.")
+        schedule = []
+
+    offers = []
+    if not args.no_props:
+        print("Prop lines...")
+        offers = books.fetch_all()
+
+    pos_cache = json.loads(POS_CACHE.read_text()) if POS_CACHE.exists() else {}
+    board = build.write_board(BOARD_JSON, players=players, logs=logs, positions=positions,
+                              schedule=schedule, offers=offers, source=source, ud_pos_cache=pos_cache)
+    POS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    POS_CACHE.write_text(json.dumps(pos_cache))
+    logs.sort_values(["game_date", "player_name"]).to_csv(config.DATA_DIR / "gamelogs.csv", index=False)
+
+    print(f"\nBoard: {len(board['players'])} players, {len(board['props'])} prop lines, "
+          f"{len(board['games'])} games -> {BOARD_JSON.relative_to(config.ROOT.parent)}")
+    print(f"All game logs -> "
+          f"{(config.DATA_DIR / 'gamelogs.csv').relative_to(config.ROOT.parent)}")
+    if board["meta"]["unmatched"]:
+        print(f"{len(board['meta']['unmatched'])} book names didn't match a roster player "
+              f"(add fixes to NAME_ALIASES in nbaprops/config.py):")
+        for n in board["meta"]["unmatched"][:15]:
+            print("   ", n)
+    print(f"Done in {time.time() - t0:.0f}s. "
+          f"View it with: cd lol-site && npm run dev  (NBA tab)")
+    print("Commit lol-site/public/board.json and push to update the live site.")
+
+
+if __name__ == "__main__":
+    main()

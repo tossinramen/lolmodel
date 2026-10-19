@@ -46,3 +46,15 @@ data/player_champions.csv
 *.bak
 *.tmp
 .*.tmp
+
+# ---- NBA board (nba/) ----
+# Scraper caches and the full game-log dump are derived + large.
+nba/data/
+# NOTE: lol-site/public/board.json is deliberately NOT ignored. Vercel builds
+# from the repo and never runs nba/update.py, so the board has to be committed
+# or the live NBA tab has no data.
+
+# The standalone NBA app has been merged into lol-site/src/nba + nba/.
+# Kept on disk only as a reference copy; it is a nested git repo, so leaving it
+# unignored means `git add -A` would commit it as a gitlink. Safe to delete.
+nba-player-stats/

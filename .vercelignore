@@ -1,6 +1,7 @@
 # Big data / training-only dirs — not needed to serve predictions
 unprocessed_data
 data
+nba
 dota-data
 dota_model
 scripts

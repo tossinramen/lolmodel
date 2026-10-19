@@ -1,0 +1,102 @@
+/* Scoped to .nba-root so these rules cannot touch the LoL pages, which
+   share this document. Originally a standalone app's global stylesheet:
+   :root/body/* became .nba-root, and every other selector is nested. */
+.nba-root { --bg: #0d0e11; --panel: #15171c; --panel2: #1b1e24; --line: #262a32; --text: #e7e9ee;
+  --muted: #8a909b; --accent: #8b5cf6; --accent-dim: #3b2d63;
+  --g3: #17803d; --g2: #2c9a4e; --g1: #46a862; --r1: #c9434c; --r2: #a72a35;
+  --gold: #b8901c; --none: #23262d; --pos: #4fd17a; --neg: #f0626b;
+  color-scheme: dark; }
+.nba-root, .nba-root * { box-sizing: border-box; }
+.nba-root { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.nba-root button, .nba-root input, .nba-root select { font: inherit; color: inherit; }
+/* ---- filter bar */
+.nba-root .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.nba-root .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.nba-root .seg button { background: none; border: 0; padding: 7px 12px; font-weight: 700; font-size: 12px; letter-spacing: .04em; color: var(--muted); cursor: pointer; }
+.nba-root .seg button.on { background: var(--accent); color: #fff; }
+.nba-root .field { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-width: 200px; }
+.nba-root .dd { position: relative; }
+.nba-root .dd > button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 30px 4px 10px; min-width: 190px; text-align: left; cursor: pointer; position: relative; }
+.nba-root .dd > button small { display: block; font-size: 10px; color: var(--muted); }
+.nba-root .dd > button::after { content: "▾"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.nba-root .menu { position: absolute; top: calc(100% + 4px); left: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 240px; max-height: 60vh; overflow: auto; z-index: 30; box-shadow: 0 10px 30px rgba(0,0,0,.5); color: var(--text); font-weight: 400; letter-spacing: 0; font-size: 13px; }
+.nba-root .menu label { display: flex; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.nba-root .menu label:hover { background: var(--line); }
+.nba-root .menu label small { color: var(--muted); margin-left: auto; padding-left: 10px; }
+.nba-root .menu .grp { font-size: 11px; color: var(--muted); padding: 8px 6px 2px; display: flex; justify-content: space-between; }
+.nba-root .menu .acts { display: flex; gap: 6px; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.nba-root .linkbtn { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 2px 4px; font-size: 12px; }
+.nba-root .toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; user-select: none; }
+.nba-root .toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.nba-root .toggle i { width: 30px; height: 16px; border-radius: 8px; background: var(--line); position: relative; transition: .15s; }
+.nba-root .toggle i::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); top: 2px; left: 2px; transition: .15s; }
+.nba-root .toggle input:checked + i { background: var(--accent-dim); }
+.nba-root .toggle input:checked + i::after { left: 16px; background: var(--accent); }
+.nba-root .toggle input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nba-root .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* ---- toolbar */
+.nba-root .tools { display: flex; gap: 16px; align-items: center; padding: 8px 16px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .05em; flex-wrap: wrap; }
+.nba-root .tools > button, .nba-root .tools .dd > button { background: none; border: 0; color: var(--accent); font-weight: 700; cursor: pointer; padding: 4px 0; min-width: 0; }
+.nba-root .tools .dd > button::after { content: ""; }
+.nba-root .tools button.on { color: #fff; }
+.nba-root .tools .meta { margin-left: auto; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+/* ---- table */
+/* Was max-height: calc(100vh - 170px) when this app owned the viewport.
+   Inside the LoL shell it sits under a 52px tab bar, so it flexes instead. */
+.nba-root .wrap { overflow: auto; margin: 0 16px; border: 1px solid var(--line); border-radius: 8px; flex: 1; min-height: 0; }
+.nba-root table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.nba-root th { position: sticky; top: 0; background: var(--panel); color: var(--text); font-weight: 600; font-size: 12px; padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; cursor: pointer; z-index: 5; }
+.nba-root th.nosort { cursor: default; }
+.nba-root th .arr { color: var(--accent); margin-left: 3px; }
+.nba-root td { padding: 0 8px; height: 46px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: center; }
+.nba-root tbody tr.row { cursor: pointer; }
+.nba-root tbody tr.row:hover td:not(.heat):not(.mu) { background: #181b21; }
+.nba-root tbody tr.row.open td:not(.heat):not(.mu) { background: #1c1f26; }
+.nba-root td.l { text-align: left; }
+.nba-root .player { display: flex; align-items: center; gap: 8px; }
+.nba-root .player img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--panel2); }
+.nba-root .heart { background: none; border: 0; cursor: pointer; font-size: 17px; color: var(--muted); }
+.nba-root .heart.on { color: #f0626b; }
+.nba-root .tag { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; margin-left: 5px; vertical-align: 1px; }
+.nba-root .tag.alt { background: var(--accent-dim); color: #c9b6ff; }
+.nba-root .tag.model { background: #2b3038; color: var(--muted); }
+.nba-root .pos { color: var(--pos); }
+.nba-root .neg { color: var(--neg); }
+.nba-root .dim { color: var(--muted); }
+.nba-root .proj small { margin-left: 4px; }
+.nba-root .odds { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px 3px 8px; background: var(--panel2); cursor: pointer; position: relative; }
+.nba-root .odds b { min-width: 36px; }
+.nba-root .odds .bk { font-size: 9px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+.nba-root .odds::before { content: "Markets"; position: absolute; top: -8px; left: 6px; font-size: 9px; color: var(--muted); background: var(--panel); padding: 0 3px; }
+.nba-root td.heat, .nba-root td.mu { color: #fff; border-left: 1px solid rgba(0,0,0,.25); min-width: 70px; }
+.nba-root td.heat b, .nba-root td.mu b { display: block; font-size: 13px; }
+.nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 11px; opacity: .85; }
+.nba-root .ring text { fill: var(--text); font-size: 11px; font-weight: 600; }
+/* ---- markets popover */
+.nba-root .pop { position: fixed; z-index: 50; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 220px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.nba-root .pop table td { height: 28px; text-align: left; border: 0; padding: 0 8px; }
+.nba-root .pop .best { color: var(--pos); font-weight: 700; }
+/* ---- expanded row */
+.nba-root tr.detail td { height: auto; padding: 14px 16px; background: #111317; text-align: left; white-space: normal; }
+.nba-root .detail-head { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; color: var(--muted); }
+.nba-root .detail-head b { color: var(--text); }
+.nba-root .detail-head input { width: 70px; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; }
+.nba-root .chart text { fill: var(--muted); font-size: 10px; }
+.nba-root .chart .val { fill: var(--text); font-size: 10px; font-weight: 600; }
+/* ---- pager / empty */
+.nba-root .pager { display: flex; justify-content: flex-end; align-items: center; gap: 14px; padding: 10px 16px; color: var(--muted); }
+.nba-root .pager select { background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+.nba-root .pager button { background: none; border: 1px solid var(--line); border-radius: 5px; padding: 3px 10px; cursor: pointer; }
+.nba-root .pager button:disabled { opacity: .35; cursor: default; }
+.nba-root .empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 15px; }
+.nba-root .empty code { background: var(--panel2); padding: 2px 6px; border-radius: 4px; color: var(--text); }
+@media (max-width: 700px) {
+  .nba-root .bar { padding: 10px; }
+  .nba-root .field, .nba-root .dd > button { min-width: 0; width: 100%; }
+  .nba-root .bar .dd { flex: 1 1 45%; }
+  .nba-root .wrap { margin: 0 8px; }
+  .nba-root .tools { padding: 8px; }
+}
+
+/* Fill the tab's flex cell; the standalone app relied on <body>. */
+.nba-root { display: flex; flex-direction: column; min-height: 0; flex: 1; }
