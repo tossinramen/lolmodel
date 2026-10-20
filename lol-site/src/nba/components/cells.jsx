@@ -14,10 +14,12 @@ function Meter({ p }) {
   );
 }
 
-export function HeatCell({ a }) {
-  if (!a.n) return <td className="heat"><span className="dim">—</span></td>;
+// `rest` carries attributes the table adds to every cell (data-col).
+export function HeatCell({ a, onClick, ...rest }) {
+  if (!a.n) return <td {...rest} className="heat"><span className="dim">—</span></td>;
   return (
-    <td className={`heat ${heatStep(a.p)}`} title={`${a.h} of ${a.n}`}>
+    <td {...rest} className={`heat ${heatStep(a.p)}${onClick ? " clickable" : ""}`} title={onClick ? "Show these games" : `${a.h} of ${a.n}`}
+      onClick={onClick}>
       <b>{Math.round(a.p * 100)}%</b>
       <small>{a.h}/{a.n}</small>
       <Meter p={a.p} />
@@ -41,8 +43,8 @@ export function ScoreRing({ score }) {
 
 const GROUP_NAME = { G: "guards", F: "forwards", C: "centers" };
 
-export function MatchupCell({ D, r, side, onOpen }) {
-  if (!r.opp) return <td className="mu"><span className="dim">—</span></td>;
+export function MatchupCell({ D, r, side, onOpen, ...rest }) {
+  if (!r.opp) return <td {...rest} className="mu"><span className="dim">—</span></td>;
   const { rank, allowed } = r.c;
   const g = D.gamesById[r.game];
   const at = g && g.home === r.opp ? "@ " : "vs ";
@@ -58,7 +60,7 @@ export function MatchupCell({ D, r, side, onOpen }) {
     ? `${r.opp} allows ${allowed} ${D.cats[r.cat]} per game to ${GROUP_NAME[D.players[r.pid].g]} (rank ${rank}/30, 30 = most allowed)`
     : "";
   return (
-    <td className={`mu ${step} clickable`} title={tip} onClick={onOpen}>
+    <td {...rest} className={`mu ${step} clickable`} title={tip} onClick={onOpen}>
       <b>{at}{r.opp}</b>
       <small>{rank ? `Rank ${rank}` : ""}</small>
     </td>

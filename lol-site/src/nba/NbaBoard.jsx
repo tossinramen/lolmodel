@@ -9,6 +9,7 @@ import { ModelParlays } from "./components/ModelParlays";
 import { ScoreInfo } from "./components/ScoreInfo";
 import { PlayerPanel } from "./components/PlayerPanel";
 import { InjuryPanel } from "./components/InjuryPanel";
+import { H2HPanel } from "./components/H2HPanel";
 import { PropTable } from "./components/PropTable";
 
 // Rows are revealed a chunk at a time as you scroll, rather than paged.
@@ -63,6 +64,7 @@ function Board({ D }) {
   const [mpOpen, setMpOpen] = useState(false);
   const [scoreInfo, setScoreInfo] = useState(false);
   const [injOpen, setInjOpen] = useState(false);
+  const [h2h, setH2H] = useState(null);
   const injCount = useMemo(() => (D.injury_games || [])
     .reduce((a, g) => a + Object.values(g.teams).reduce((b, t) => b + t.length, 0), 0), [D]);
   const [mpTarget, setMpTarget] = useState(2);
@@ -192,7 +194,8 @@ function Board({ D }) {
   const shown = columns.filter(c => !c.l || !hiddenCols.includes(c.k));
   const ctx = { D, side, legs, custom, onAddLeg, onMarkets,
                 onScoreInfo: () => setScoreInfo(true),
-                onMatchup: r => setOpenKey(r.key) };
+                onMatchup: r => setOpenKey(r.key),
+                onH2H: r => setH2H(r) };
 
   return (
     <>
@@ -214,6 +217,7 @@ function Board({ D }) {
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
       {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
       {injOpen && <InjuryPanel D={D} onClose={() => setInjOpen(false)} />}
+      {h2h && <H2HPanel D={D} row={h2h} onClose={() => setH2H(null)} />}
       {openRow && (
         <PlayerPanel D={D} row={openRow} side={side} hasCustom={openRow.key in custom}
           onLine={x => onLine(openRow.key, x)} onClose={() => setOpenKey(null)} />
