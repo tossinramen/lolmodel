@@ -242,3 +242,47 @@
 .nba-root table.seasons td { height: 24px; padding: 0 12px 0 0; border: 0; text-align: right; font-variant-numeric: tabular-nums; background: none; }
 .nba-root table.seasons td.l { text-align: left; color: var(--accent); }
 .nba-root .detail-head .who b { font-size: 14px; }
+
+/* ---- matchup popup */
+.nba-root .parlay.matchup { width: 720px; max-height: min(86vh, 920px); }
+.nba-root .parlay.matchup header .dim { font-size: 11px; letter-spacing: 0; }
+.nba-root .mt-body { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 16px; }
+.nba-root td.mu.clickable { cursor: pointer; }
+
+.nba-root .mt-slots { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nba-root .mt-slots .grp, .nba-root .mt-hist-head { color: var(--muted); }
+.nba-root .mt-slots button, .nba-root .mt-filters button { background: none; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); cursor: pointer; padding: 3px 9px; font-size: 11px; font-weight: 700; }
+.nba-root .mt-slots button.on, .nba-root .mt-filters button.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+.nba-root table.mt-def, .nba-root table.mt-games { width: 100%; border-collapse: collapse; }
+.nba-root table.mt-def th, .nba-root table.mt-games th { position: static; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 3px 8px 5px; font-size: 10px; letter-spacing: .06em; color: var(--muted); text-align: right; cursor: default; }
+.nba-root table.mt-def th:first-child, .nba-root table.mt-games th:first-child { text-align: left; }
+.nba-root table.mt-def td, .nba-root table.mt-games td { height: 26px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--line); text-align: right; background: none; font-variant-numeric: tabular-nums; }
+.nba-root table.mt-def td.l, .nba-root table.mt-games td.l { text-align: left; }
+.nba-root td.rankcell { font-weight: 700; border-radius: 3px; }
+
+.nba-root .mt-hist-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.nba-root .mt-hist-head b { color: var(--text); }
+.nba-root .mt-filters { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 6px; }
+
+.nba-root .mt-lineups, .nba-root .mt-depths { display: flex; gap: 14px; }
+.nba-root .mt-lineup, .nba-root .mt-depth { flex: 1; min-width: 0; }
+.nba-root .mt-lineup-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.nba-root .chip { font-size: 9px; font-weight: 700; letter-spacing: .06em; padding: 1px 5px; border-radius: 3px; }
+.nba-root .chip.ok { background: rgba(63,191,106,.18); color: var(--good); border: 1px solid rgba(63,191,106,.5); }
+.nba-root .chip.warn { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(200,170,110,.45); }
+.nba-root .mt-five, .nba-root .mt-depth ul { list-style: none; margin: 0 0 6px; padding: 0; }
+.nba-root .mt-five li, .nba-root .mt-depth li { display: flex; align-items: center; gap: 7px; padding: 2px 0; }
+.nba-root .mt-five li.out { color: var(--bad); }
+.nba-root .slot { display: inline-block; min-width: 24px; font-size: 10px; font-weight: 700; color: var(--muted); }
+.nba-root .mt-depth li.on { color: var(--accent); }
+.nba-root .mt-depth .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nba-root .tag.inj { background: rgba(232,64,87,.18); color: var(--bad); font-size: 9px; padding: 1px 4px; border-radius: 3px; }
+.nba-root .mt-inj { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+.nba-root .mt-inj-row { display: flex; gap: 8px; align-items: center; padding: 2px 0; font-size: 11px; }
+.nba-root .mt-inj-row span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .nba-root .parlay.matchup { right: 8px; left: 8px; width: auto; }
+  .nba-root .mt-lineups, .nba-root .mt-depths { flex-direction: column; }
+}

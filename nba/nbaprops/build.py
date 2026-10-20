@@ -16,6 +16,15 @@ def pos_group(pos):
     return POS_GROUPS.get((pos or "").split("-")[0].strip().upper(), "")
 
 
+POS5 = ("PG", "SG", "SF", "PF", "C")
+
+
+def slot5(pos):
+    """Exact lineup slot, or "" when we only know the coarse group."""
+    p = (pos or "").split("-")[0].strip().upper()
+    return p if p in POS5 else ""
+
+
 def norm_name(name):
     s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     s = re.sub(r"[.'’]", "", s).replace("-", " ")
@@ -126,6 +135,87 @@ def defense_ranks(logs, positions):
     return dict(defense), league_avg
 
 
+def defense_by_slot(logs, pos5):
+    """Per opponent and exact slot: what they allow per game, and the 1-30 rank.
+
+    Same window rule as defense_ranks(). Players whose slot we only know coarsely
+    are left out rather than guessed at, so a slot with a thin sample is simply
+    absent instead of quietly wrong. Shooting percentages are totals-based -
+    a mean of per-game percentages is not the percentage allowed.
+    """
+    df = logs[logs.season_type == "Regular Season"].copy()
+    cur = df[df.season == config.CURRENT_SEASON]
+    gp = cur.groupby("opp").game_id.nunique()
+    if len(gp) == 30 and gp.min() >= config.DEF_MIN_CURRENT_GAMES:
+        df = cur
+    else:
+        df = df[df.season.isin(config.SEASONS[-2:])]
+    df["slot"] = df.player_id.map(pos5).map(slot5)
+    df = df[df.slot != ""]
+    if df.empty:
+        return {}, {}
+
+    vals = pd.DataFrame(config.category_values(df))
+    vals["opp"], vals["slot"] = df.opp.values, df.slot.values
+    for c in ("fgm", "fga", "ftm", "fta"):
+        vals[c] = df[c].values
+    games = df.groupby("opp").game_id.nunique()
+    tot = vals.groupby(["opp", "slot"]).sum()
+    per = tot.div(games, axis=0, level="opp")
+
+    cats = list(config.CATEGORIES)
+    out = {}
+    for (team, slot), row in per.iterrows():
+        rec = {c: [None, round(float(row[c]), 2)] for c in cats}
+        t = tot.loc[(team, slot)]
+        rec["fg_pct"] = [None, round(100 * t.fgm / t.fga, 1) if t.fga else None]
+        rec["ft_pct"] = [None, round(100 * t.ftm / t.fta, 1) if t.fta else None]
+        out.setdefault(team, {})[slot] = rec
+
+    # ranks within each slot: 1 = allows the least
+    for cat in cats + ["fg_pct", "ft_pct"]:
+        for slot in POS5:
+            have = [(t, out[t][slot][cat][1]) for t in out
+                    if slot in out[t] and out[t][slot][cat][1] is not None]
+            for rank, (t, _) in enumerate(sorted(have, key=lambda x: x[1]), 1):
+                out[t][slot][cat][0] = rank
+
+    league = {}
+    for slot in POS5:
+        vs = [out[t][slot] for t in out if slot in out[t]]
+        if vs:
+            league[slot] = {c: round(sum(v[c][1] for v in vs if v[c][1] is not None)
+                                     / max(1, sum(v[c][1] is not None for v in vs)), 2)
+                            for c in cats + ["fg_pct", "ft_pct"]}
+    return out, league
+
+
+def depth_charts(logs, players, pos5):
+    """Rotation order per team, by minutes per game in the most recent season
+    with games - Rotowire has no depth-chart feed, and minutes played are a
+    truer picture of the rotation than a published chart anyway."""
+    df = logs.copy()
+    for season in reversed(config.SEASONS):
+        got = df[df.season == season]
+        if len(got):
+            df = got
+            break
+    agg = df.groupby("player_id").agg(mpg=("min", "mean"), gp=("min", "size"))
+    name = dict(zip(players.player_id, players.name))
+    team = dict(zip(players.player_id, players.team))
+    out = {}
+    for pid, row in agg.iterrows():
+        if pid not in team or row.gp < 3:
+            continue
+        out.setdefault(team[pid], []).append({
+            "pid": pid, "n": name.get(pid, pid), "slot": slot5(pos5.get(pid)),
+            "mpg": round(float(row.mpg), 1), "gp": int(row.gp),
+        })
+    for t in out:
+        out[t] = sorted(out[t], key=lambda r: -r["mpg"])[:12]
+    return out
+
+
 def compact_logs(logs, player_ids):
     seasons = {s: i for i, s in enumerate(config.SEASONS)}
     types = {t: i for i, t in enumerate(config.SEASON_TYPES)}
@@ -144,12 +234,17 @@ def _num(v):
     return int(v) if v.is_integer() else round(v, 1)
 
 
-def write_board(path, *, players, logs, positions, schedule, offers, source, ud_pos_cache):
+def write_board(path, *, players, logs, positions, schedule, offers, source, ud_pos_cache,
+                lineups=None, injuries=None):
     matcher = PlayerMatcher(players)
     games = build_games(schedule, offers)
     props, unmatched, ud_pos = build_props(offers, players, matcher)
     ud_pos_cache.update(ud_pos)
     defense, league = defense_ranks(logs, positions)
+    # Exact slots come from Underdog where we have them, the NBA feed otherwise.
+    pos5 = {**{k: v for k, v in positions.items()}, **ud_pos_cache}
+    defense5, league5 = defense_by_slot(logs, pos5)
+    depth = depth_charts(logs, players, pos5)
 
     pmap = {}
     for p in players.itertuples():
@@ -174,6 +269,11 @@ def write_board(path, *, players, logs, positions, schedule, offers, source, ud_
         "props": props,
         "defense": defense,
         "league": league,
+        "defense5": defense5,
+        "league5": league5,
+        "depth": depth,
+        "lineups": lineups or [],
+        "injuries": injuries or [],
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     # Write then rename so the dev server never serves a half-written file.

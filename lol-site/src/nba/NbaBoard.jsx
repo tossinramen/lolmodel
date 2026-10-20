@@ -7,6 +7,7 @@ import { MarketsPopover } from "./components/MarketsPopover";
 import { ParlayBuilder } from "./components/ParlayBuilder";
 import { ModelParlays } from "./components/ModelParlays";
 import { ScoreInfo } from "./components/ScoreInfo";
+import { MatchupPanel } from "./components/MatchupPanel";
 import { PropTable } from "./components/PropTable";
 
 // Rows are revealed a chunk at a time as you scroll, rather than paged.
@@ -63,6 +64,7 @@ function Board({ D }) {
   const [parlayOpen, setParlayOpen] = useState(false);
   const [mpOpen, setMpOpen] = useState(false);
   const [scoreInfo, setScoreInfo] = useState(false);
+  const [matchup, setMatchup] = useState(null);
   const [mpTarget, setMpTarget] = useState(2);
   const [mpLegs, setMpLegs] = useState(3);
   // Stored as the HIDDEN set rather than the visible one: a column that appears
@@ -180,7 +182,8 @@ function Board({ D }) {
   // so they must stay visible whatever a saved hidden-set happens to contain.
   const shown = columns.filter(c => !c.l || !hiddenCols.includes(c.k));
   const ctx = { D, side, legs, custom, onAddLeg, onMarkets,
-                onScoreInfo: () => setScoreInfo(true) };
+                onScoreInfo: () => setScoreInfo(true),
+                onMatchup: r => setMatchup(r) };
 
   return (
     <>
@@ -201,6 +204,9 @@ function Board({ D }) {
 
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
       {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
+      {matchup && (
+        <MatchupPanel D={D} row={matchup} side={side} onClose={() => setMatchup(null)} />
+      )}
       {mpOpen && (
         <ModelParlays D={D} games={games} target={mpTarget} setTarget={setMpTarget}
           legs={mpLegs} setLegs={setMpLegs} onClose={() => setMpOpen(false)} />

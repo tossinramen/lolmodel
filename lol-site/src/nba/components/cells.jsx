@@ -46,7 +46,7 @@ export function ScoreRing({ score }) {
 
 const GROUP_NAME = { G: "guards", F: "forwards", C: "centers" };
 
-export function MatchupCell({ D, r, side }) {
+export function MatchupCell({ D, r, side, onOpen }) {
   if (!r.opp) return <td className="mu"><span className="dim">—</span></td>;
   const { rank, allowed } = r.c;
   const g = D.gamesById[r.game];
@@ -63,7 +63,7 @@ export function MatchupCell({ D, r, side }) {
     ? `${r.opp} allows ${allowed} ${D.cats[r.cat]} per game to ${GROUP_NAME[D.players[r.pid].g]} (rank ${rank}/30, 30 = most allowed)`
     : "";
   return (
-    <td className={`mu ${step}`} title={tip}>
+    <td className={`mu ${step} clickable`} title={tip} onClick={onOpen}>
       <b>{at}{r.opp}</b>
       <small>{rank ? `Rank ${rank}` : ""}</small>
     </td>

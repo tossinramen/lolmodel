@@ -20,7 +20,7 @@ from datetime import datetime
 
 import pandas as pd
 
-from nbaprops import books, build, config, nba_source
+from nbaprops import books, build, config, nba_source, rotowire
 
 BOARD_JSON = config.BOARD_JSON
 POS_CACHE = config.CACHE_DIR / "positions.json"
@@ -94,9 +94,26 @@ def main():
         print("Prop lines...")
         offers = books.fetch_all()
 
+    # Today's lineups and the injury report. Best-effort: a Rotowire hiccup
+    # must not cost us the whole refresh.
+    lineups, injuries = [], []
+    try:
+        lineups = rotowire.lineups()
+        print(f"Rotowire lineups: {len(lineups)} games "
+              f"({sum(1 for g in lineups for s in g['sides'].values() if s['status'] == 'confirmed')} "
+              f"confirmed sides)")
+    except Exception as e:
+        print(f"  lineups failed ({type(e).__name__}: {e})")
+    try:
+        injuries = rotowire.injuries()
+        print(f"Rotowire injuries: {len(injuries)} players")
+    except Exception as e:
+        print(f"  injuries failed ({type(e).__name__}: {e})")
+
     pos_cache = json.loads(POS_CACHE.read_text()) if POS_CACHE.exists() else {}
     board = build.write_board(BOARD_JSON, players=players, logs=logs, positions=positions,
-                              schedule=schedule, offers=offers, source=source, ud_pos_cache=pos_cache)
+                              schedule=schedule, offers=offers, source=source, ud_pos_cache=pos_cache,
+                              lineups=lineups, injuries=injuries)
     POS_CACHE.parent.mkdir(parents=True, exist_ok=True)
     POS_CACHE.write_text(json.dumps(pos_cache))
     logs.sort_values(["game_date", "player_name"]).to_csv(config.DATA_DIR / "gamelogs.csv", index=False)

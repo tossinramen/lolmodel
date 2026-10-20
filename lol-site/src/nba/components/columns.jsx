@@ -3,7 +3,7 @@ import { decimalOdds, fmt1, fmtOdds, gameText, pctText } from "../lib/format";
 import { HeatCell, MatchupCell, ScoreRing } from "./cells";
 
 // Each column: k (id), l (header), td(row, ctx) -> <td>, sort(row, ctx) -> value, csv(row, ctx) -> text.
-// ctx = { D, side, legs, custom, onAddLeg, onMarkets, onScoreInfo }
+// ctx = { D, side, legs, custom, onAddLeg, onMarkets, onScoreInfo, onMatchup }
 
 const sideChar = side => (side === "over" ? "o" : "u");
 const beats = (x, L, side) => (side === "over" ? x > L : x < L);
@@ -109,7 +109,10 @@ export function getColumns(D) {
     { k: "matchup", l: "Matchup",
       sort: (r, x) => (r.c.rank == null ? null : x.side === "over" ? r.c.rank : 31 - r.c.rank),
       csv: r => `${r.opp} ${r.c.rank ?? ""}`.trim(),
-      td: (r, x) => <MatchupCell D={D} r={r} side={x.side} />,
+      td: (r, x) => (
+        <MatchupCell D={D} r={r} side={x.side}
+          onOpen={e => { e.stopPropagation(); x.onMatchup(r); }} />
+      ),
     },
     heatColumn("h2h", "H2H", r => r.c.h2h),
     heatColumn("l5", "L5", r => r.c.l5),
