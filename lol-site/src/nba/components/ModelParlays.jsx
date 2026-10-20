@@ -61,7 +61,10 @@ export function ModelParlays({ D, games, target, setTarget, legs, setLegs, onClo
     setDropped(d => ({ ...d, [game]: [...(d[game] || []), pid] }));
   const built = useMemo(
     () => games.map(id =>
-      buildParlay(D, id, { target, minLegs: legs, exclude: dropped[id] || [] })).filter(Boolean),
+      // Exactly `legs` legs: the target is reached by moving lines, never by
+      // quietly adding players past the count that was asked for.
+      buildParlay(D, id, { target, minLegs: legs, maxLegs: legs, exclude: dropped[id] || [] }))
+      .filter(Boolean),
     [D, games, target, legs, dropped]);
 
   const isDefault = target === DEFAULT_TARGET && legs === DEFAULT_LEGS;
