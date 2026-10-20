@@ -13,7 +13,7 @@ function Toggle({ checked, onChange, title, children }) {
 
 const toggleIn = (list, item, on) => (on ? [...list, item] : list.filter(x => x !== item));
 
-export function FilterBar({ D, f, set, count, cols, parlay }) {
+export function FilterBar({ D, f, set, count, cols, parlay, modelParlays }) {
   const byDate = [];
   for (const g of D.games) {
     if (byDate.at(-1)?.date !== g.date) byDate.push({ date: g.date, games: [] });
@@ -98,6 +98,10 @@ export function FilterBar({ D, f, set, count, cols, parlay }) {
         All Players
       </Toggle>
       <span className="count">{count}</span>
+      <button type="button" className={`barbtn${modelParlays.open ? " on" : ""}`}
+        onClick={() => modelParlays.setOpen(x => !x)}>
+        ◈ MODEL PARLAYS
+      </button>
       <button type="button" className={`barbtn${parlay.open ? " on" : ""}`}
         onClick={() => parlay.setOpen(x => !x)}>
         ⊕ PARLAY{parlay.count ? ` (${parlay.count})` : ""}

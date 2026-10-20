@@ -180,3 +180,30 @@
 @media (max-width: 700px) {
   .nba-root .parlay { right: 8px; left: 8px; width: auto; }
 }
+
+/* ---- model's parlays panel (shares the .parlay chrome, wider) */
+.nba-root .parlay.mp { width: 520px; right: 16px; }
+.nba-root .mp-controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--line); background: var(--panel2); font-size: 11px; color: var(--muted); }
+.nba-root .mp-controls label { display: inline-flex; align-items: center; gap: 7px; }
+.nba-root .stepper { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.nba-root .stepper button { background: none; border: 0; color: var(--accent); cursor: pointer; width: 22px; height: 22px; font-size: 14px; line-height: 1; }
+.nba-root .stepper button:hover { background: var(--accent-dim); }
+.nba-root .stepper b { min-width: 38px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
+
+.nba-root .mp-games { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; }
+.nba-root .mp-games > li { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.nba-root .mp-head { display: flex; align-items: baseline; gap: 8px; }
+.nba-root .mp-head .mp-total { margin-left: auto; font-size: 17px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.nba-root .mp-legs { list-style: none; margin: 6px 0 0; padding: 0; }
+.nba-root .mp-legs li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.nba-root .mp-legs img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: var(--panel2); flex-shrink: 0; }
+.nba-root .mp-name { color: var(--text); width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
+.nba-root .mp-prop { color: var(--accent); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nba-root .mp-est { color: var(--muted); font-variant-numeric: tabular-nums; }
+.nba-root .mp-odds { color: var(--text); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+.nba-root .mp-foot { display: flex; gap: 14px; margin-top: 7px; font-size: 11px; color: var(--muted); }
+
+@media (max-width: 700px) {
+  .nba-root .parlay.mp { right: 8px; left: 8px; width: auto; }
+  .nba-root .mp-name { width: 90px; }
+}

@@ -6,6 +6,7 @@ import { FilterBar } from "./components/FilterBar";
 import { MarketsPopover } from "./components/MarketsPopover";
 import { Pager } from "./components/Pager";
 import { ParlayBuilder } from "./components/ParlayBuilder";
+import { ModelParlays } from "./components/ModelParlays";
 import { PropTable } from "./components/PropTable";
 
 // Fixed page size; the old picker was more clutter than the choice was worth.
@@ -58,6 +59,9 @@ function Board({ D }) {
   const [legList, setLegList] = usePersistentState("parlay", []);
   const legs = useMemo(() => new Set(legList.map(l => l.k)), [legList]);
   const [parlayOpen, setParlayOpen] = useState(false);
+  const [mpOpen, setMpOpen] = useState(false);
+  const [mpTarget, setMpTarget] = useState(2);
+  const [mpLegs, setMpLegs] = useState(3);
   // Stored as the HIDDEN set rather than the visible one: a column that appears
   // later (a newly added season, say) is then shown by default, instead of being
   // silently dropped because it was missing from a visible-list saved before it
@@ -174,7 +178,8 @@ function Board({ D }) {
                alt: setAlt, all: setAll }}
         count={`${rows.length}/${D.bookRows.length}`}
         cols={{ all: columns, hidden: hiddenCols, setHidden: setHiddenCols, shownCount: shown.length }}
-        parlay={{ open: parlayOpen, setOpen: setParlayOpen, count: legList.length }} />
+        parlay={{ open: parlayOpen, setOpen: setParlayOpen, count: legList.length }}
+        modelParlays={{ open: mpOpen, setOpen: setMpOpen }} />
 
       <PropTable D={D} rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
         openKey={openKey} onOpen={k => setOpenKey(o => (o === k ? null : k))} onLine={onLine}
@@ -185,6 +190,10 @@ function Board({ D }) {
         onPage={p => { setPage(p); document.querySelector(".wrap")?.scrollTo(0, 0); }} />
 
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
+      {mpOpen && (
+        <ModelParlays D={D} games={games} target={mpTarget} setTarget={setMpTarget}
+          legs={mpLegs} setLegs={setMpLegs} onClose={() => setMpOpen(false)} />
+      )}
       {parlayOpen && (
         <ParlayBuilder D={D} legs={legList} onRemove={onRemoveLeg}
           onClear={() => setLegList([])} onClose={() => setParlayOpen(false)} />
