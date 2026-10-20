@@ -13,7 +13,7 @@ function Toggle({ checked, onChange, title, children }) {
 
 const toggleIn = (list, item, on) => (on ? [...list, item] : list.filter(x => x !== item));
 
-export function FilterBar({ D, f, set, count, cols, parlay, modelParlays }) {
+export function FilterBar({ D, f, set, count, cols, parlay, modelParlays, injuries }) {
   const byDate = [];
   for (const g of D.games) {
     if (byDate.at(-1)?.date !== g.date) byDate.push({ date: g.date, games: [] });
@@ -77,6 +77,11 @@ export function FilterBar({ D, f, set, count, cols, parlay, modelParlays }) {
           </Check>
         ))}
       </Dropdown>
+
+      <button type="button" className={`injbtn${injuries.open ? " on" : ""}`}
+        onClick={() => injuries.setOpen(x => !x)}>
+        INJURIES{injuries.count ? ` (${injuries.count})` : ""}
+      </button>
 
       <Toggle checked={f.alt} onChange={set.alt}>Show Alt Lines</Toggle>
       <Toggle checked={f.all} onChange={set.all}

@@ -8,6 +8,7 @@ import { ParlayBuilder } from "./components/ParlayBuilder";
 import { ModelParlays } from "./components/ModelParlays";
 import { ScoreInfo } from "./components/ScoreInfo";
 import { MatchupPanel } from "./components/MatchupPanel";
+import { InjuryPanel } from "./components/InjuryPanel";
 import { PropTable } from "./components/PropTable";
 
 // Rows are revealed a chunk at a time as you scroll, rather than paged.
@@ -62,6 +63,9 @@ function Board({ D }) {
   const [mpOpen, setMpOpen] = useState(false);
   const [scoreInfo, setScoreInfo] = useState(false);
   const [matchup, setMatchup] = useState(null);
+  const [injOpen, setInjOpen] = useState(false);
+  const injCount = useMemo(() => (D.injury_games || [])
+    .reduce((a, g) => a + Object.values(g.teams).reduce((b, t) => b + t.length, 0), 0), [D]);
   const [mpTarget, setMpTarget] = useState(2);
   const [mpLegs, setMpLegs] = useState(3);
   // Stored as the HIDDEN set rather than the visible one: a column that appears
@@ -188,7 +192,8 @@ function Board({ D }) {
         count={`${rows.length}/${D.bookRows.length}`}
         cols={{ all: columns, hidden: hiddenCols, setHidden: setHiddenCols, shownCount: shown.length }}
         parlay={{ open: parlayOpen, setOpen: setParlayOpen, count: legList.length }}
-        modelParlays={{ open: mpOpen, setOpen: setMpOpen }} />
+        modelParlays={{ open: mpOpen, setOpen: setMpOpen }}
+        injuries={{ open: injOpen, setOpen: setInjOpen, count: injCount }} />
 
       <PropTable D={D} rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
         openKey={openKey} onOpen={k => setOpenKey(o => (o === k ? null : k))} onLine={onLine}
@@ -198,6 +203,7 @@ function Board({ D }) {
 
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
       {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
+      {injOpen && <InjuryPanel D={D} onClose={() => setInjOpen(false)} />}
       {matchup && (
         <MatchupPanel D={D} row={matchup} side={side} onClose={() => setMatchup(null)} />
       )}

@@ -1,5 +1,6 @@
 import { decimalOdds, fmt1 } from "../lib/format";
 import { BOOKS } from "../lib/board";
+import { useDraggable } from "../lib/useDraggable";
 
 const sideChar = side => (side === "over" ? "o" : "u");
 
@@ -21,6 +22,7 @@ function LegStats({ D, l }) {
 }
 
 export function ParlayBuilder({ D, legs, onRemove, onClear, onClose }) {
+  const drag = useDraggable();
   // A leg with no book price (MODEL rows, or a side the book does not offer)
   // cannot be priced, so it is shown but left out of the multiplication - and
   // called out, so the total is never read as covering more than it does.
@@ -29,8 +31,9 @@ export function ParlayBuilder({ D, legs, onRemove, onClear, onClose }) {
   const unpriced = legs.length - priced.length;
 
   return (
-    <aside className="parlay" role="dialog" aria-label="Parlay builder">
-      <header>
+    <aside className="parlay" ref={drag.ref} style={drag.style}
+      role="dialog" aria-label="Parlay builder">
+      <header onMouseDown={drag.onMouseDown}>
         <b>PARLAY BUILDER</b>
         <span className="dim">{legs.length} leg{legs.length === 1 ? "" : "s"}</span>
         {legs.length > 0 && (

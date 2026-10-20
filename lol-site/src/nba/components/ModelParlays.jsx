@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { BOOKS } from "../lib/board";
 import { buildParlay } from "../lib/parlay";
+import { useDraggable } from "../lib/useDraggable";
 
 const DEFAULT_TARGET = 2;
 const DEFAULT_LEGS = 3;
@@ -54,6 +55,7 @@ function Parlay({ D, built, onDrop }) {
 
 export function ModelParlays({ D, games, target, setTarget, legs, setLegs, onClose }) {
   // Players swapped out per game, so a late scratch does not kill the slip.
+  const drag = useDraggable();
   const [dropped, setDropped] = useState({});
   const onDrop = (game, pid) =>
     setDropped(d => ({ ...d, [game]: [...(d[game] || []), pid] }));
@@ -65,8 +67,9 @@ export function ModelParlays({ D, games, target, setTarget, legs, setLegs, onClo
   const isDefault = target === DEFAULT_TARGET && legs === DEFAULT_LEGS;
 
   return (
-    <aside className="parlay mp" role="dialog" aria-label="Model's parlays">
-      <header>
+    <aside className="parlay mp" ref={drag.ref} style={drag.style}
+      role="dialog" aria-label="Model's parlays">
+      <header onMouseDown={drag.onMouseDown}>
         <b>MODEL&apos;S PARLAYS</b>
         <button type="button" className="x" onClick={onClose} aria-label="Close">✕</button>
       </header>

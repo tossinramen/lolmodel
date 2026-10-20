@@ -216,6 +216,67 @@ def depth_charts(logs, players, pos5):
     return out
 
 
+INJ_WORDS = {"OUT": "Out", "OFS": "Out for season", "QUES": "Questionable",
+             "Q": "Questionable", "PROB": "Probable", "DOUBT": "Doubtful",
+             "GTD": "Game-time decision", "SUSP": "Suspended"}
+
+
+def injury_games(lineups, injuries, players):
+    """Today's injuries grouped by game and team.
+
+    Rotowire's injury table currently lists only a handful of players, while its
+    lineups page tags every injured player on today's rosters - so the lineup
+    tags are the backbone and the table only adds the injury itself (knee,
+    groin, ...) where it has the player. Each entry is mapped to a board player
+    id when we have one, which is what lets the site split averages into games
+    with and without them.
+    """
+    by_name = {norm_name(n): pid for pid, n in zip(players.player_id, players.name)}
+    detail = {norm_name(i["player"]): i for i in injuries or []}
+    out = []
+    for g in lineups or []:
+        teams = {}
+        for side, team in (("away", g["away"]), ("home", g["home"])):
+            rows, seen = [], set()
+            for pl in g["sides"].get(side, {}).get("players", []):
+                if not pl.get("inj"):
+                    continue
+                key = norm_name(pl["name"])
+                seen.add(key)
+                d = detail.get(key, {})
+                rows.append({"n": pl["name"], "pid": by_name.get(key), "pos": pl["pos"],
+                             "status": INJ_WORDS.get(pl["inj"].upper(), pl["inj"]),
+                             "injury": d.get("injury", "")})
+            for key, d in detail.items():          # table rows the page didn't tag
+                if d["team"] == team and key not in seen:
+                    rows.append({"n": d["player"], "pid": by_name.get(key), "pos": d["position"],
+                                 "status": d["status"], "injury": d["injury"]})
+            teams[team] = rows
+        out.append({"away": g["away"], "home": g["home"], "time": g["time"], "teams": teams})
+    return out
+
+
+def team_pace(logs):
+    """Possessions per game for each team, ranked 1 = slowest.
+
+    possessions = FGA + 0.44*FTA - OREB + TOV, summed over a team's players in a
+    game. Same most-recent-season window as the depth charts. Rank 1 is the
+    slowest so that, like the defence ranks, a high number favours an over.
+    """
+    df = logs[logs.season_type == "Regular Season"]
+    for season in reversed(config.SEASONS):
+        got = df[df.season == season]
+        if len(got):
+            df = got
+            break
+    if df.empty:
+        return {}, None
+    poss = (df.fga + 0.44 * df.fta - df.oreb + df.tov).groupby([df.team, df.game_id]).sum()
+    per = poss.groupby(level=0).mean().sort_values()
+    out = {t: [i + 1, round(float(v), 1)] for i, (t, v) in enumerate(per.items())}
+    return out, round(float(per.mean()), 1)
+
+
 def compact_logs(logs, player_ids):
     seasons = {s: i for i, s in enumerate(config.SEASONS)}
     types = {t: i for i, t in enumerate(config.SEASON_TYPES)}
@@ -245,6 +306,8 @@ def write_board(path, *, players, logs, positions, schedule, offers, source, ud_
     pos5 = {**{k: v for k, v in positions.items()}, **ud_pos_cache}
     defense5, league5 = defense_by_slot(logs, pos5)
     depth = depth_charts(logs, players, pos5)
+    pace, league_pace = team_pace(logs)
+    inj_games = injury_games(lineups, injuries, players)
 
     pmap = {}
     for p in players.itertuples():
@@ -274,6 +337,9 @@ def write_board(path, *, players, logs, positions, schedule, offers, source, ud_
         "depth": depth,
         "lineups": lineups or [],
         "injuries": injuries or [],
+        "injury_games": inj_games,
+        "pace": pace,
+        "league_pace": league_pace,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     # Write then rename so the dev server never serves a half-written file.

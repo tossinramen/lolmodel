@@ -314,3 +314,22 @@
 .nba-root td, .nba-root th { font-weight: 600; }
 .nba-root td.heat b, .nba-root td.mu b { font-size: 19px; font-weight: 800; }
 .nba-root .player span { font-weight: 700; }
+
+/* ---- draggable popups */
+.nba-root .parlay > header { cursor: move; user-select: none; }
+.nba-root .parlay.modal { right: auto; bottom: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.nba-root .parlay.injuries { width: 720px; max-height: min(86vh, 900px); }
+
+/* ---- injuries button + lists */
+.nba-root .injbtn { background: linear-gradient(180deg, rgba(232,64,87,.55), rgba(150,30,45,.55)); border: 1px solid #e84057; border-radius: 6px; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .06em; padding: 8px 13px; cursor: pointer; box-shadow: 0 0 12px rgba(232,64,87,.25); }
+.nba-root .injbtn:hover, .nba-root .injbtn.on { box-shadow: 0 0 18px rgba(232,64,87,.55); }
+.nba-root .inj-game { border: 2px solid #6e5a32; border-radius: 8px; padding: 10px 12px; background: rgba(0,0,0,.25); }
+.nba-root .inj-game-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+.nba-root .inj-cols { display: flex; gap: 16px; }
+.nba-root .inj-col { flex: 1; min-width: 0; }
+.nba-root .inj-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.nba-root .inj-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.nba-root .inj-chip { font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 4px; color: #fff; white-space: nowrap; }
+.nba-root .inj-chip.r { background: rgba(232,64,87,.55); }
+.nba-root .inj-chip.y { background: rgba(226,173,63,.55); }
+.nba-root .inj-chip.g { background: rgba(63,191,106,.5); }

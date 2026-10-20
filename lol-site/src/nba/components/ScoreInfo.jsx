@@ -1,8 +1,12 @@
+import { useDraggable } from "../lib/useDraggable";
+
 /** What the Score column actually measures - including what it gets wrong. */
 export function ScoreInfo({ onClose }) {
+  const drag = useDraggable();
   return (
-    <aside className="parlay info" role="dialog" aria-label="How Score is determined">
-      <header>
+    <aside className="parlay info" ref={drag.ref} style={drag.style}
+      role="dialog" aria-label="How Score is determined">
+      <header onMouseDown={drag.onMouseDown}>
         <b>HOW SCORE IS DETERMINED</b>
         <button type="button" className="x" onClick={onClose} aria-label="Close">✕</button>
       </header>
