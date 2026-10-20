@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { calcRow, legKey, modelRows, normalize, prepareBoard } from "./lib/board";
 import { usePersistentState } from "./lib/usePersistentState";
 import { ASCENDING_FIRST, getColumns } from "./components/columns";
@@ -7,7 +7,7 @@ import { MarketsPopover } from "./components/MarketsPopover";
 import { ParlayBuilder } from "./components/ParlayBuilder";
 import { ModelParlays } from "./components/ModelParlays";
 import { ScoreInfo } from "./components/ScoreInfo";
-import { MatchupPanel } from "./components/MatchupPanel";
+import { PlayerPanel } from "./components/PlayerPanel";
 import { InjuryPanel } from "./components/InjuryPanel";
 import { PropTable } from "./components/PropTable";
 
@@ -62,7 +62,6 @@ function Board({ D }) {
   const [parlayOpen, setParlayOpen] = useState(false);
   const [mpOpen, setMpOpen] = useState(false);
   const [scoreInfo, setScoreInfo] = useState(false);
-  const [matchup, setMatchup] = useState(null);
   const [injOpen, setInjOpen] = useState(false);
   const injCount = useMemo(() => (D.injury_games || [])
     .reduce((a, g) => a + Object.values(g.teams).reduce((b, t) => b + t.length, 0), 0), [D]);
@@ -132,6 +131,17 @@ function Board({ D }) {
 
   const pageRows = rows.slice(0, visible);
 
+  // The open popup follows its row through re-sorts and custom lines, and
+  // survives a filter change that drops the row off the table - it closes
+  // only from its X.
+  const lastOpen = useRef(null);
+  const openRow = useMemo(() => {
+    if (!openKey) return (lastOpen.current = null);
+    const r = rows.find(x => x.key === openKey);
+    if (r) lastOpen.current = r;
+    return lastOpen.current && lastOpen.current.key === openKey ? lastOpen.current : null;
+  }, [rows, openKey]);
+
   // Append the next chunk as the bottom comes into view, and close any open
   // markets popover - it is anchored to a row that has just moved.
   const onScroll = e => {
@@ -182,7 +192,7 @@ function Board({ D }) {
   const shown = columns.filter(c => !c.l || !hiddenCols.includes(c.k));
   const ctx = { D, side, legs, custom, onAddLeg, onMarkets,
                 onScoreInfo: () => setScoreInfo(true),
-                onMatchup: r => setMatchup(r) };
+                onMatchup: r => setOpenKey(r.key) };
 
   return (
     <>
@@ -195,8 +205,8 @@ function Board({ D }) {
         modelParlays={{ open: mpOpen, setOpen: setMpOpen }}
         injuries={{ open: injOpen, setOpen: setInjOpen, count: injCount }} />
 
-      <PropTable D={D} rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
-        openKey={openKey} onOpen={k => setOpenKey(o => (o === k ? null : k))} onLine={onLine}
+      <PropTable rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
+        openKey={openKey} onOpen={setOpenKey}
         onScroll={onScroll}
         emptyText={`No props match these filters.${D.games.length && !games.length ? " Pick a game." : ""}`} />
 
@@ -204,8 +214,9 @@ function Board({ D }) {
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
       {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
       {injOpen && <InjuryPanel D={D} onClose={() => setInjOpen(false)} />}
-      {matchup && (
-        <MatchupPanel D={D} row={matchup} side={side} onClose={() => setMatchup(null)} />
+      {openRow && (
+        <PlayerPanel D={D} row={openRow} side={side} hasCustom={openRow.key in custom}
+          onLine={x => onLine(openRow.key, x)} onClose={() => setOpenKey(null)} />
       )}
       {mpOpen && (
         <ModelParlays D={D} games={games} target={mpTarget} setTarget={setMpTarget}

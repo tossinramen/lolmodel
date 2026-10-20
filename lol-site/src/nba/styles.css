@@ -149,10 +149,6 @@
 .nba-root .pop table td { height: 28px; text-align: left; border: 0; padding: 0 8px; }
 .nba-root .pop .best { color: var(--pos); font-weight: 700; }
 /* ---- expanded row */
-.nba-root tr.detail td { height: auto; padding: 14px 16px; background: var(--detail-bg); text-align: left; white-space: normal; }
-.nba-root .detail-head { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; color: var(--muted); }
-.nba-root .detail-head b { color: var(--text); }
-.nba-root .detail-head input { width: 70px; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; }
 .nba-root .chart text { fill: var(--muted); font-size: 14px; }
 .nba-root .chart .val { fill: var(--text); font-size: 14px; font-weight: 600; }
 /* ---- pager / empty */
@@ -240,10 +236,8 @@
 .nba-root table.seasons th:first-child { text-align: left; }
 .nba-root table.seasons td { height: 24px; padding: 0 12px 0 0; border: 0; text-align: right; font-variant-numeric: tabular-nums; background: none; }
 .nba-root table.seasons td.l { text-align: left; color: var(--accent); }
-.nba-root .detail-head .who b { font-size: 18px; }
 
 /* ---- matchup popup */
-.nba-root .parlay.matchup { width: 720px; max-height: min(86vh, 920px); }
 .nba-root .parlay.matchup header .dim { font-size: 15px; letter-spacing: 0; }
 .nba-root .mt-body { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 16px; }
 .nba-root td.mu.clickable { cursor: pointer; }
@@ -287,16 +281,13 @@
 }
 
 /* ---- centred modals (score explainer, matchup) */
-.nba-root .parlay.info, .nba-root .parlay.matchup {
+.nba-root .parlay.info {
   right: auto; bottom: auto; left: 50%; top: 50%; transform: translate(-50%, -50%);
 }
 
 /* ---- expanded-row furniture */
 .nba-root .panelbox { border: 2px solid #6e5a32; border-radius: 8px; background: rgba(0,0,0,.25); box-shadow: 0 0 0 1px #000 inset; padding: 12px 14px; margin-top: 10px; overflow-x: auto; }
 .nba-root .panelbox table.seasons { margin: 0; }
-.nba-root .detail-head .who { display: inline-flex; align-items: center; gap: 8px; }
-.nba-root .detail-head .who .chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 2px 7px; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--accent); }
-.nba-root tr.detail td { background: var(--detail-bg); }
 
 /* chart: gold line marker, gold highlight on the hovered game */
 .nba-root .chart .lineMark { stroke: var(--accent); stroke-dasharray: 5 4; opacity: .85; }
@@ -333,3 +324,39 @@
 .nba-root .inj-chip.r { background: rgba(232,64,87,.55); }
 .nba-root .inj-chip.y { background: rgba(226,173,63,.55); }
 .nba-root .inj-chip.g { background: rgba(63,191,106,.5); }
+
+/* ---- player popup */
+.nba-root .parlay.playerpop { width: min(900px, calc(100vw - 32px)); max-height: min(90vh, 1000px); }
+.nba-root .parlay.playerpop header { gap: 14px; flex-wrap: wrap; }
+.nba-root .parlay.playerpop header .who { display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0; color: var(--text); }
+.nba-root .parlay.playerpop header .who b { font-size: 18px; }
+.nba-root .parlay.playerpop header .who .chip { background: var(--panel2); border: 1px solid #6e5a32; border-radius: 4px; padding: 2px 8px; font-size: 12px; font-weight: 800; color: var(--accent); }
+.nba-root .lineedit { color: var(--muted); letter-spacing: 0; font-size: 13px; }
+.nba-root .lineedit input { width: 70px; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; font-weight: 700; }
+.nba-root .parlay.playerpop .panelbox { margin-top: 0; }
+/* Boxes keep their natural height and the popup body scrolls as one - flex
+   was shrinking each box to fit and giving every one its own scrollbar. Only
+   the chart box scrolls, and only sideways, for long game histories. */
+.nba-root .parlay.playerpop .mt-body > * { flex: none; }
+.nba-root .parlay.playerpop .panelbox { overflow: visible; }
+.nba-root .parlay.playerpop .panelbox:first-child { overflow-x: auto; overflow-y: hidden; }
+.nba-root .sec-title { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--accent); margin-bottom: 8px; }
+.nba-root .panelbox .inj-game { border: 0; padding: 0; background: none; }
+.nba-root .mt-depth li.out { color: var(--bad); text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* toned cells inside the popup tables reuse the board's band colours */
+/* Needs the table in the selector: the popup tables' own td rule sets
+   background:none at higher specificity and would otherwise win. */
+.nba-root table.mt-def td.tone, .nba-root table.mt-games td.tone {
+  background: linear-gradient(180deg, rgba(var(--tone), calc(var(--a) * .55)), rgba(var(--tone), var(--a)));
+  color: #fff; font-weight: 800;
+}
+
+/* with / without */
+.nba-root .ww { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.nba-root .ww-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 5px 0; }
+.nba-root .ww-name { min-width: 170px; }
+.nba-root .ww-cell { font-size: 13px; }
+.nba-root .ww-btns { display: inline-flex; gap: 5px; margin-left: auto; }
+.nba-root .ww-btns button { background: none; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); cursor: pointer; padding: 3px 9px; font-size: 12px; font-weight: 700; }
+.nba-root .ww-btns button.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }

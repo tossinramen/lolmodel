@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { isHit } from "../lib/board";
 import { fmt1 } from "../lib/format";
 
@@ -26,7 +25,7 @@ const COLS = [["GP", r => r.gp], ["MIN", r => fmt1(r.min)], ["PTS", r => fmt1(r.
   ["3P%", r => (r.tp == null ? "—" : fmt1(r.tp))],
   ["FT%", r => (r.ft == null ? "—" : fmt1(r.ft))]];
 
-function SeasonTable({ D, pid }) {
+export function SeasonTable({ D, pid }) {
   const rows = seasonLines(D, pid);
   if (!rows.length) return null;
   return (
@@ -47,7 +46,7 @@ function SeasonTable({ D, pid }) {
 }
 
 /** Last 20 games as bars against the line, oldest on the left. */
-function GameChart({ D, r, side }) {
+export function GameChart({ D, r, side }) {
   const logs = (D.logs[r.pid] || []).slice(0, 20).reverse();
   const v = D.values(r.pid, r.cat).slice(0, 20).reverse();
   if (!v.length) return <div className="dim">No NBA games logged yet.</div>;
@@ -75,41 +74,5 @@ function GameChart({ D, r, side }) {
       <line className="lineMark" x1="10" x2={W - 10} y1={y(L)} y2={y(L)} />
       <text x={W - 12} y={y(L) - 4} textAnchor="end">{L}</text>
     </svg>
-  );
-}
-
-export function DetailRow({ D, r, side, colSpan, hasCustom, onLine }) {
-  const P = D.players[r.pid];
-  const [draft, setDraft] = useState(String(r.c.L));
-  useEffect(() => setDraft(String(r.c.L)), [r.c.L]);
-  const commit = () => {
-    const x = parseFloat(draft);
-    if (Number.isNaN(x)) setDraft(String(r.c.L));
-    else if (x !== r.c.L) onLine(x);
-  };
-  return (
-    <tr className="detail">
-      <td colSpan={colSpan}>
-        <div className="detail-head">
-          <span className="who">
-            <b>{P.n}</b>
-            <span className="chip">{P.t}</span>
-            <span className="chip">{P.p}</span>
-          </span>
-          <label>
-            Line{" "}
-            <input type="number" step="0.5" value={draft} onChange={e => setDraft(e.target.value)}
-              onBlur={commit} onKeyDown={e => e.key === "Enter" && commit()} />
-          </label>
-          {hasCustom && <button type="button" className="linkbtn" onClick={() => onLine(null)}>reset to {r.line}</button>}
-        </div>
-        <div className="panelbox">
-          <GameChart D={D} r={r} side={side} />
-        </div>
-        <div className="panelbox">
-          <SeasonTable D={D} pid={r.pid} />
-        </div>
-      </td>
-    </tr>
   );
 }

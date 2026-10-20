@@ -1,7 +1,6 @@
 import { Fragment } from "react";
-import { DetailRow } from "./DetailRow";
 
-export function PropTable({ D, rows, columns, ctx, sort, onSort, openKey, onOpen, onLine, onScroll, emptyText }) {
+export function PropTable({ rows, columns, ctx, sort, onSort, openKey, onOpen, onScroll, emptyText }) {
   return (
     <div className="wrap" onScroll={onScroll}>
       <table>
@@ -24,10 +23,6 @@ export function PropTable({ D, rows, columns, ctx, sort, onSort, openKey, onOpen
               <tr className={`row${openKey === r.key ? " open" : ""}`} onClick={() => onOpen(r.key)}>
                 {columns.map(c => <Fragment key={c.k}>{c.td(r, ctx)}</Fragment>)}
               </tr>
-              {openKey === r.key && (
-                <DetailRow D={D} r={r} side={ctx.side} colSpan={columns.length}
-                  hasCustom={r.key in ctx.custom} onLine={x => onLine(r.key, x)} />
-              )}
             </Fragment>
           ))}
         </tbody>
