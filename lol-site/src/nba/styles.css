@@ -14,16 +14,17 @@
   --accent: #c8aa6e;      /* C.gold     */
   --accent-dim: #3a2f1c;  /* dim gold, for toggle tracks + tag fills */
   --gold: #c8aa6e;
-  --none: #0d1117;
   --pos: #0ac8b9;         /* C.blueBright */
   --neg: #e84057;         /* C.redBright  */
-  /* Hit-rate heat, best -> worst. Teal through red, matching the draft page's
-     blue-is-good reading rather than a green/gold/red mix. */
-  --g3: #0e7a6e;
-  --g2: #116358;
-  --g1: #134c45;
-  --r1: #8e333c;
-  --r2: #66222a;
+  /* Diverging pair for hit rates, which are polarity about 50%: a cool and a
+     warm pole that read as opposite, plus a NEUTRAL midpoint so values sitting
+     on the baseline read as "nothing" instead of as a weak good/bad. Contrast
+     on the cell surface: good 8.99:1, bad 4.78:1, mid 3.15:1. */
+  --good: #0ac8b9;
+  --bad: #e84057;
+  --mid: #5a6472;
+  --track: #1e2328;       /* unfilled meter track + ring track, near-invisible */
+  --grid: #313a45;        /* hairline gridline, 1.64:1 - visible but recessive */
   --row-hover: #10161d;
   --row-open: #141c24;
   --detail-bg: #07101a;
@@ -67,16 +68,20 @@
    Inside the LoL shell it sits under a 52px tab bar, so it flexes instead. */
 .nba-root .wrap { overflow: auto; margin: 0 16px; border: 1px solid var(--line); border-radius: 8px; flex: 1; min-height: 0; }
 .nba-root table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.nba-root th { position: sticky; top: 0; background: var(--panel); color: var(--text); font-weight: 600; font-size: 12px; padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; cursor: pointer; z-index: 5; }
+.nba-root th { position: sticky; top: 0; background: var(--panel); color: var(--text); font-weight: 600; font-size: 12px; padding: 12px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; cursor: pointer; z-index: 5; }
+.nba-root th + th { border-left: 1px solid var(--grid); }
 .nba-root th.nosort { cursor: default; }
 .nba-root th .arr { color: var(--accent); margin-left: 3px; }
-.nba-root td { padding: 0 8px; height: 46px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: center; }
+.nba-root td { padding: 6px 10px; height: 58px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: center; }
+/* Hairline column rules, one step off the surface and solid - the grid is
+   chrome, so it stays recessive rather than boxing every value in. */
+.nba-root td + td { border-left: 1px solid var(--grid); }
 .nba-root tbody tr.row { cursor: pointer; }
 .nba-root tbody tr.row:hover td:not(.heat):not(.mu) { background: var(--row-hover); }
 .nba-root tbody tr.row.open td:not(.heat):not(.mu) { background: var(--row-open); }
 .nba-root td.l { text-align: left; }
 .nba-root .player { display: flex; align-items: center; gap: 8px; }
-.nba-root .player img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--panel2); }
+.nba-root .player img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--panel2); }
 /* ---- parlay + button (first column) */
 .nba-root .addleg { background: none; border: 1px solid var(--line); border-radius: 4px; width: 22px; height: 22px; line-height: 1; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--muted); }
 .nba-root .addleg:hover { border-color: var(--accent); color: var(--accent); }
@@ -92,9 +97,27 @@
 .nba-root .odds b { min-width: 36px; }
 .nba-root .odds .bk { font-size: 9px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
 .nba-root .odds::before { content: "Markets"; position: absolute; top: -8px; left: 6px; font-size: 9px; color: var(--muted); background: var(--panel); padding: 0 3px; }
-.nba-root td.heat, .nba-root td.mu { color: #fff; border-left: 1px solid rgba(0,0,0,.25); min-width: 70px; }
-.nba-root td.heat b, .nba-root td.mu b { display: block; font-size: 13px; }
-.nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 11px; opacity: .85; }
+/* No saturated block fills: the cell keeps the table surface, the value wears
+   ink, and a thin meter carries the number. Saturated colour is reserved for
+   the small mark. The old dark separator stroke is gone - the hairline grid
+   above does that job. */
+.nba-root td.heat, .nba-root td.mu { color: var(--text); min-width: 84px; }
+.nba-root td.heat b, .nba-root td.mu b { display: block; font-size: 14px; font-weight: 600; line-height: 1.2; }
+.nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 11px; color: var(--muted); line-height: 1.3; }
+
+.nba-root .meter { position: relative; display: block; height: 4px; margin: 5px auto 0; width: 56px; background: var(--track); border-radius: 2px; overflow: hidden; }
+.nba-root .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 2px 2px 0; }
+.nba-root .meter .fill.good { background: var(--good); }
+.nba-root .meter .fill.bad { background: var(--bad); }
+.nba-root .meter .fill.mid { background: var(--mid); }
+/* Tick at the 50% baseline, so which side a value sits on is legible from the
+   bar itself and not from hue alone. */
+.nba-root .meter .base { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--panel); }
+
+.nba-root .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+.nba-root .dot.good { background: var(--good); }
+.nba-root .dot.bad { background: var(--bad); }
+.nba-root .dot.mid { background: var(--mid); }
 .nba-root .ring text { fill: var(--text); font-size: 11px; font-weight: 600; }
 /* ---- markets popover */
 .nba-root .pop { position: fixed; z-index: 50; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 220px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
