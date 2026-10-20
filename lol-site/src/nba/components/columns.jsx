@@ -1,5 +1,5 @@
 import { favKey } from "../lib/board";
-import { fmt1, fmtOdds, gameText, pctText } from "../lib/format";
+import { decimalOdds, fmt1, fmtOdds, gameText, pctText } from "../lib/format";
 import { HeatCell, MatchupCell, ScoreRing } from "./cells";
 
 // Each column: k (id), l (header), td(row, ctx) -> <td>, sort(row, ctx) -> value, csv(row, ctx) -> text.
@@ -76,7 +76,7 @@ export function getColumns(D) {
       },
     },
     {
-      k: "odds", l: "Odds", sort: r => r.c.best?.o, csv: r => (r.c.best ? `${fmtOdds(r.c.best.o)} ${r.c.best.b}` : ""),
+      k: "odds", l: "Odds", sort: r => decimalOdds(r.c.best?.o), csv: r => (r.c.best ? `${fmtOdds(r.c.best.o)} ${r.c.best.b}` : ""),
       td: (r, x) => r.books.length ? (
         <td>
           <span className="odds" role="button" tabIndex={0}

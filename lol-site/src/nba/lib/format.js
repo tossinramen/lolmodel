@@ -1,4 +1,15 @@
-export const fmtOdds = n => (n == null ? "—" : n > 0 ? `+${n}` : String(n));
+/** American odds -> decimal. -110 -> 1.91, +150 -> 2.50, 0/null -> null.
+    board.json stores American (that is what the books return); the conversion
+    is display-only, and decimalOdds is the multiplier parlay maths needs. */
+export const decimalOdds = n => {
+  if (n == null || n === 0) return null;
+  return n > 0 ? n / 100 + 1 : 100 / -n + 1;
+};
+
+export const fmtOdds = n => {
+  const d = decimalOdds(n);
+  return d == null ? "—" : d.toFixed(2);
+};
 
 export const fmt1 = n => (n == null ? "—" : (Math.round(n * 10) / 10).toFixed(1));
 
