@@ -9,6 +9,11 @@ const sideChar = side => (side === "over" ? "o" : "u");
 const beats = (x, L, side) => (side === "over" ? x > L : x < L);
 const lineClass = (x, L, side) => (x == null ? "dim" : beats(x, L, side) ? "pos" : "neg");
 
+// Streak is ordinal magnitude, so it takes a single-hue ramp with monotone
+// lightness (dim -> bright gold) rather than assorted colours; 0 sits off the
+// ramp in neutral. Contrast on the cell surface: 4.5 / 6.6 / 8.5 / 13.1:1.
+const streakStep = n => (n >= 10 ? "s4" : n >= 6 ? "s3" : n >= 3 ? "s2" : n >= 1 ? "s1" : "s0");
+
 function heatColumn(k, l, pick) {
   return { k, l, sort: r => pick(r).p, csv: r => pctText(pick(r)), td: r => <HeatCell a={pick(r)} /> };
 }
@@ -32,7 +37,6 @@ export function getColumns(D) {
       },
     },
     { k: "score", l: "Score", sort: r => r.c.score, csv: r => r.c.score, td: r => <td><ScoreRing score={r.c.score} /></td> },
-    { k: "team", l: "Team", sort: r => P(r).t, csv: r => P(r).t, td: r => <td>{P(r).t}</td> },
     { k: "pos", l: "Pos", sort: r => P(r).p, csv: r => P(r).p, td: r => <td>{P(r).p}</td> },
     {
       k: "exp", l: "Exp", title: "Years in the NBA (R = rookie)", hidden: true,
@@ -90,20 +94,22 @@ export function getColumns(D) {
         </td>
       ) : <td className="dim">—</td>,
     },
-    { k: "streak", l: "Streak", sort: r => r.c.streak, csv: r => r.c.streak, td: r => <td>{r.c.streak}</td> },
     {
-      k: "matchup", l: "Matchup",
+      k: "streak", l: "Streak", sort: r => r.c.streak, csv: r => r.c.streak,
+      td: r => <td className={`streak ${streakStep(r.c.streak)}`}>{r.c.streak}</td>,
+    },
+    { k: "matchup", l: "Matchup",
       sort: (r, x) => (r.c.rank == null ? null : x.side === "over" ? r.c.rank : 31 - r.c.rank),
       csv: r => `${r.opp} ${r.c.rank ?? ""}`.trim(),
       td: (r, x) => <MatchupCell D={D} r={r} side={x.side} />,
     },
-    // One column per season, oldest first. Keyed by the season label so the key
-    // stays meaningful as seasons roll over.
-    ...D.meta.seasons.map((label, i) => heatColumn(`s:${label}`, label, r => r.c.seasons[i])),
     heatColumn("h2h", "H2H", r => r.c.h2h),
     heatColumn("l5", "L5", r => r.c.l5),
     heatColumn("l10", "L10", r => r.c.l10),
     heatColumn("l20", "L20", r => r.c.l20),
+    // Seasons newest first, so the most relevant one sits nearest the form columns.
+    ...D.meta.seasons.map((label, i) => [label, i]).reverse()
+      .map(([label, i]) => heatColumn(`s:${label}`, label, r => r.c.seasons[i])),
     {
       k: "game", l: "Game", hidden: true,
       sort: r => D.gamesById[r.game]?.tipoff, csv: r => gameText(D, r.game),

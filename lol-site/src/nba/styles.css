@@ -113,6 +113,14 @@
    bar itself and not from hue alone. */
 .nba-root .meter .base { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--panel); }
 
+/* Streak: single-hue ordinal ramp, brighter = longer. 0 sits off the ramp. */
+.nba-root td.streak { font-weight: 700; font-variant-numeric: tabular-nums; }
+.nba-root td.streak.s0 { color: var(--mid); font-weight: 400; }
+.nba-root td.streak.s1 { color: #8a7a52; }
+.nba-root td.streak.s2 { color: #b2954f; }
+.nba-root td.streak.s3 { color: #c8aa6e; }
+.nba-root td.streak.s4 { color: #e8d5a8; }
+
 .nba-root .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
 .nba-root .dot.good { background: var(--good); }
 .nba-root .dot.bad { background: var(--bad); }
