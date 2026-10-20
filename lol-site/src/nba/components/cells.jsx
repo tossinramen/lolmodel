@@ -1,33 +1,20 @@
-// A hit rate is polarity around 50%, so colour encodes ONLY which side of that
-// baseline the value falls on; the meter's width carries the magnitude.
-// Colouring the magnitude as well would double-encode what the bar already
-// shows, which is what made the old five-step fills blur into each other.
-const NEUTRAL_BAND = 0.03;
-
-const tone = p =>
+// Hit rate drives a diverging fill: green above 50% and deeper green the
+// closer to 90%, red below and deeper red the further down. Steps are
+// lightness-monotone within each arm, and the two brightest greens carry dark
+// ink because light ink falls under 4.5:1 on them.
+export const heatStep = p =>
   p == null ? "mid"
-    : p >= 0.5 + NEUTRAL_BAND ? "good"
-    : p <= 0.5 - NEUTRAL_BAND ? "bad"
+    : p >= 0.90 ? "g6" : p >= 0.81 ? "g5" : p >= 0.73 ? "g4"
+    : p >= 0.65 ? "g3" : p >= 0.57 ? "g2" : p >= 0.505 ? "g1"
+    : p <= 0.27 ? "r4" : p <= 0.35 ? "r3" : p <= 0.43 ? "r2" : p <= 0.495 ? "r1"
     : "mid";
-
-/** Value + sample size + a thin meter with a tick at the 50% baseline, so the
-    side of the baseline reads from the bar as well as from the colour. */
-function Meter({ p }) {
-  return (
-    <span className="meter" aria-hidden="true">
-      <span className={`fill ${tone(p)}`} style={{ width: `${Math.max(1.5, p * 100)}%` }} />
-      <span className="base" />
-    </span>
-  );
-}
 
 export function HeatCell({ a }) {
   if (!a.n) return <td className="heat"><span className="dim">—</span></td>;
   return (
-    <td className="heat" title={`${a.h} of ${a.n}`}>
+    <td className={`heat ${heatStep(a.p)}`} title={`${a.h} of ${a.n}`}>
       <b>{Math.round(a.p * 100)}%</b>
       <small>{a.h}/{a.n}</small>
-      <Meter p={a.p} />
     </td>
   );
 }
@@ -35,7 +22,7 @@ export function HeatCell({ a }) {
 export function ScoreRing({ score }) {
   if (score == null) return "—";
   // Same polarity reading as the heat cells: good / neutral / bad about the middle.
-  const color = score >= 60 ? "var(--good)" : score >= 45 ? "var(--mid)" : "var(--bad)";
+  const color = score >= 60 ? "var(--good)" : score >= 45 ? "var(--muted)" : "var(--bad)";
   return (
     <svg className="ring" width="32" height="32" viewBox="0 0 36 36" role="img" aria-label={`Score ${score}`}>
       <circle cx="18" cy="18" r="15" fill="none" stroke="var(--track)" strokeWidth="3" />
@@ -53,23 +40,21 @@ export function MatchupCell({ D, r, side }) {
   const { rank, allowed } = r.c;
   const g = D.gamesById[r.game];
   const at = g && g.home === r.opp ? "@ " : "vs ";
-  // A dot carries the tone; the text stays in ink rather than wearing the data
-  // colour, and the cell keeps the table surface instead of a saturated block.
-  let dot = "mid";
+  // Rank 1..30 (1 = allows least) read from our side, then pulled toward the
+  // middle so a matchup never shouts as loudly as a 90% hit rate does.
+  let step = "mid";
   if (rank) {
-    const good = side === "over" ? rank >= 21 : rank <= 10;
-    const bad = side === "over" ? rank <= 10 : rank >= 21;
-    dot = good ? "good" : bad ? "bad" : "mid";
+    const allows = (rank - 1) / 29;
+    const forUs = side === "over" ? allows : 1 - allows;
+    step = heatStep(0.5 + (forUs - 0.5) * 0.55);
   }
   const tip = rank
     ? `${r.opp} allows ${allowed} ${D.cats[r.cat]} per game to ${GROUP_NAME[D.players[r.pid].g]} (rank ${rank}/30, 30 = most allowed)`
     : "";
   return (
-    <td className="mu" title={tip}>
+    <td className={`mu ${step}`} title={tip}>
       <b>{at}{r.opp}</b>
-      <small>
-        {rank ? <><span className={`dot ${dot}`} aria-hidden="true" />{`Rank ${rank}`}</> : ""}
-      </small>
+      <small>{rank ? `Rank ${rank}` : ""}</small>
     </td>
   );
 }

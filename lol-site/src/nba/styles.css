@@ -14,16 +14,16 @@
   --accent: #c8aa6e;      /* C.gold     */
   --accent-dim: #3a2f1c;  /* dim gold, for toggle tracks + tag fills */
   --gold: #c8aa6e;
-  --pos: #0ac8b9;         /* C.blueBright */
+  --pos: #3fbf6a;         /* green; was the draft page's teal */
   --neg: #e84057;         /* C.redBright  */
   /* Diverging pair for hit rates, which are polarity about 50%: a cool and a
      warm pole that read as opposite, plus a NEUTRAL midpoint so values sitting
      on the baseline read as "nothing" instead of as a weak good/bad. Contrast
      on the cell surface: good 8.99:1, bad 4.78:1, mid 3.15:1. */
-  --good: #0ac8b9;
+  --good: #3fbf6a;        /* green, 8.0:1 on the cell surface */
   --bad: #e84057;
   --mid: #5a6472;
-  --track: #1e2328;       /* unfilled meter track + ring track, near-invisible */
+  --track: #1e2328;       /* score-ring track, near-invisible */
   --grid: #313a45;        /* hairline gridline, 1.64:1 - visible but recessive */
   --row-hover: #10161d;
   --row-open: #141c24;
@@ -96,22 +96,27 @@
 .nba-root .odds b { min-width: 36px; }
 .nba-root .odds .bk { font-size: 9px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
 .nba-root .odds::before { content: "Markets"; position: absolute; top: -8px; left: 6px; font-size: 9px; color: var(--muted); background: var(--panel); padding: 0 3px; }
-/* No saturated block fills: the cell keeps the table surface, the value wears
-   ink, and a thin meter carries the number. Saturated colour is reserved for
-   the small mark. The old dark separator stroke is gone - the hairline grid
-   above does that job. */
+/* Hit-rate cells carry a diverging fill: green above 50% deepening toward 90%,
+   red below deepening downward, with a neutral only at dead-even. Steps are
+   lightness-monotone per arm; each one's ink was picked so the value clears
+   4.5:1 on it, which is why the two brightest greens flip to dark ink. */
 .nba-root td.heat, .nba-root td.mu { color: var(--text); min-width: 84px; }
 .nba-root td.heat b, .nba-root td.mu b { display: block; font-size: 14px; font-weight: 600; line-height: 1.2; }
-.nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 11px; color: var(--muted); line-height: 1.3; }
+.nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 11px; opacity: .85; line-height: 1.3; }
 
-.nba-root .meter { position: relative; display: block; height: 4px; margin: 5px auto 0; width: 56px; background: var(--track); border-radius: 2px; overflow: hidden; }
-.nba-root .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 2px 2px 0; }
-.nba-root .meter .fill.good { background: var(--good); }
-.nba-root .meter .fill.bad { background: var(--bad); }
-.nba-root .meter .fill.mid { background: var(--mid); }
-/* Tick at the 50% baseline, so which side a value sits on is legible from the
-   bar itself and not from hue alone. */
-.nba-root .meter .base { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--panel); }
+.nba-root td.g1 { background: #123d22; }
+.nba-root td.g2 { background: #15512c; }
+.nba-root td.g3 { background: #186938; }
+.nba-root td.g4 { background: #17743d; }
+.nba-root td.g5 { background: #219e53; color: var(--bg); }
+.nba-root td.g6 { background: #27b863; color: var(--bg); }
+.nba-root td.mid { background: #272d36; }
+.nba-root td.r1 { background: #582026; }
+.nba-root td.r2 { background: #75262d; }
+.nba-root td.r3 { background: #942f38; }
+.nba-root td.r4 { background: #b23943; }
+/* On the bright steps the sample size needs more weight to stay readable. */
+.nba-root td.g5 small, .nba-root td.g6 small { opacity: .75; }
 
 /* Streak: single-hue ordinal ramp, brighter = longer. 0 sits off the ramp. */
 .nba-root td.streak { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -121,10 +126,6 @@
 .nba-root td.streak.s3 { color: #c8aa6e; }
 .nba-root td.streak.s4 { color: #e8d5a8; }
 
-.nba-root .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
-.nba-root .dot.good { background: var(--good); }
-.nba-root .dot.bad { background: var(--bad); }
-.nba-root .dot.mid { background: var(--mid); }
 .nba-root .ring text { fill: var(--text); font-size: 11px; font-weight: 600; }
 /* ---- markets popover */
 .nba-root .pop { position: fixed; z-index: 50; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 220px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
