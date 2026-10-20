@@ -3,7 +3,7 @@ import { decimalOdds, fmt1, fmtOdds, gameText, pctText } from "../lib/format";
 import { HeatCell, MatchupCell, ScoreRing } from "./cells";
 
 // Each column: k (id), l (header), td(row, ctx) -> <td>, sort(row, ctx) -> value, csv(row, ctx) -> text.
-// ctx = { D, side, legs, custom, onAddLeg, onMarkets }
+// ctx = { D, side, legs, custom, onAddLeg, onMarkets, onScoreInfo }
 
 const sideChar = side => (side === "over" ? "o" : "u");
 const beats = (x, L, side) => (side === "over" ? x > L : x < L);
@@ -36,7 +36,15 @@ export function getColumns(D) {
         );
       },
     },
-    { k: "score", l: "Score", sort: r => r.c.score, csv: r => r.c.score, td: r => <td><ScoreRing score={r.c.score} /></td> },
+    {
+      k: "score", l: "Score", sort: r => r.c.score, csv: r => r.c.score,
+      td: (r, x) => (
+        <td className="scorecell" title="How is this worked out?"
+          onClick={e => { e.stopPropagation(); x.onScoreInfo(); }}>
+          <ScoreRing score={r.c.score} />
+        </td>
+      ),
+    },
     { k: "pos", l: "Pos", sort: r => P(r).p, csv: r => P(r).p, td: r => <td>{P(r).p}</td> },
     {
       k: "exp", l: "Exp", title: "Years in the NBA (R = rookie)", hidden: true,

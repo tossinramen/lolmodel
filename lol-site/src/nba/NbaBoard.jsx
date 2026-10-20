@@ -6,6 +6,7 @@ import { FilterBar } from "./components/FilterBar";
 import { MarketsPopover } from "./components/MarketsPopover";
 import { ParlayBuilder } from "./components/ParlayBuilder";
 import { ModelParlays } from "./components/ModelParlays";
+import { ScoreInfo } from "./components/ScoreInfo";
 import { PropTable } from "./components/PropTable";
 
 // Rows are revealed a chunk at a time as you scroll, rather than paged.
@@ -61,6 +62,7 @@ function Board({ D }) {
   const legs = useMemo(() => new Set(legList.map(l => l.k)), [legList]);
   const [parlayOpen, setParlayOpen] = useState(false);
   const [mpOpen, setMpOpen] = useState(false);
+  const [scoreInfo, setScoreInfo] = useState(false);
   const [mpTarget, setMpTarget] = useState(2);
   const [mpLegs, setMpLegs] = useState(3);
   // Stored as the HIDDEN set rather than the visible one: a column that appears
@@ -177,7 +179,8 @@ function Board({ D }) {
   // Columns with no header (the parlay + button) are not in the COLUMNS menu,
   // so they must stay visible whatever a saved hidden-set happens to contain.
   const shown = columns.filter(c => !c.l || !hiddenCols.includes(c.k));
-  const ctx = { D, side, legs, custom, onAddLeg, onMarkets };
+  const ctx = { D, side, legs, custom, onAddLeg, onMarkets,
+                onScoreInfo: () => setScoreInfo(true) };
 
   return (
     <>
@@ -197,6 +200,7 @@ function Board({ D }) {
 
 
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
+      {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
       {mpOpen && (
         <ModelParlays D={D} games={games} target={mpTarget} setTarget={setMpTarget}
           legs={mpLegs} setLegs={setMpLegs} onClose={() => setMpOpen(false)} />

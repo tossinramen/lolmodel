@@ -223,3 +223,22 @@
   .nba-root .parlay.mp { right: 8px; left: 8px; width: auto; }
   .nba-root .mp-name { width: 90px; }
 }
+
+/* ---- score explainer */
+.nba-root .parlay.info { width: 440px; }
+.nba-root .info-body { overflow: auto; padding: 12px; }
+.nba-root .info-body p { margin: 0 0 10px; line-height: 1.5; }
+.nba-root .info-tbl { width: 100%; margin: 0 0 10px; }
+.nba-root .info-tbl td { height: 22px; padding: 0; border: 0; text-align: left; }
+.nba-root .info-tbl td:last-child { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+.nba-root .info-warn { border-left: 2px solid var(--bad); padding-left: 10px; color: var(--muted); }
+.nba-root .info-warn b { color: var(--text); }
+.nba-root td.scorecell { cursor: help; }
+
+/* ---- per-season averages under the chart */
+.nba-root table.seasons { width: auto; margin: 14px 0 2px; border-collapse: collapse; }
+.nba-root table.seasons th { position: static; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 2px 12px 4px 0; font-size: 10px; letter-spacing: .06em; color: var(--muted); font-weight: 600; text-align: right; cursor: default; }
+.nba-root table.seasons th:first-child { text-align: left; }
+.nba-root table.seasons td { height: 24px; padding: 0 12px 0 0; border: 0; text-align: right; font-variant-numeric: tabular-nums; background: none; }
+.nba-root table.seasons td.l { text-align: left; color: var(--accent); }
+.nba-root .detail-head .who b { font-size: 14px; }

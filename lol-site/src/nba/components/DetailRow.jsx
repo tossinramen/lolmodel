@@ -1,12 +1,49 @@
 import { useEffect, useState } from "react";
-import { BOOKS, isHit } from "../lib/board";
-import { fmt1, fmtOdds } from "../lib/format";
+import { isHit } from "../lib/board";
+import { fmt1 } from "../lib/format";
 
-function seasonAvg(D, r, idx) {
-  const logs = D.logs[r.pid] || [], v = D.values(r.pid, r.cat);
-  let sum = 0, n = 0;
-  logs.forEach((g, i) => { if (g[3] === idx) { sum += v[i]; n++; } });
-  return n ? `${fmt1(sum / n)} avg · ${n} gp` : "no games";
+/** Per-season box-score averages, straight off the logs in board.json. */
+function seasonLines(D, pid) {
+  const logs = D.logs[pid] || [], I = D.I;
+  return D.meta.seasons.map((label, idx) => {
+    const g = logs.filter(x => x[3] === idx);
+    if (!g.length) return null;
+    const avg = f => g.reduce((a, x) => a + (x[I[f]] || 0), 0) / g.length;
+    const tot = f => g.reduce((a, x) => a + (x[I[f]] || 0), 0);
+    const pctOf = (made, att) => (tot(att) ? (100 * tot(made)) / tot(att) : null);
+    return {
+      label, gp: g.length, min: avg("min"), pts: avg("pts"), reb: avg("reb"),
+      ast: avg("ast"), stl: avg("stl"), blk: avg("blk"), tov: avg("tov"),
+      fg: pctOf("fgm", "fga"), tp: pctOf("fg3m", "fg3a"), ft: pctOf("ftm", "fta"),
+    };
+  }).filter(Boolean).reverse();
+}
+
+const COLS = [["GP", r => r.gp], ["MIN", r => fmt1(r.min)], ["PTS", r => fmt1(r.pts)],
+  ["REB", r => fmt1(r.reb)], ["AST", r => fmt1(r.ast)], ["STL", r => fmt1(r.stl)],
+  ["BLK", r => fmt1(r.blk)], ["TOV", r => fmt1(r.tov)],
+  ["FG%", r => (r.fg == null ? "—" : fmt1(r.fg))],
+  ["3P%", r => (r.tp == null ? "—" : fmt1(r.tp))],
+  ["FT%", r => (r.ft == null ? "—" : fmt1(r.ft))]];
+
+function SeasonTable({ D, pid }) {
+  const rows = seasonLines(D, pid);
+  if (!rows.length) return null;
+  return (
+    <table className="seasons">
+      <thead>
+        <tr><th>Season</th>{COLS.map(([h]) => <th key={h}>{h}</th>)}</tr>
+      </thead>
+      <tbody>
+        {rows.map(r => (
+          <tr key={r.label}>
+            <td className="l">{r.label}</td>
+            {COLS.map(([h, f]) => <td key={h}>{f(r)}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 /** Last 20 games as bars against the line, oldest on the left. */
@@ -49,16 +86,11 @@ export function DetailRow({ D, r, side, colSpan, hasCustom, onLine }) {
     if (Number.isNaN(x)) setDraft(String(r.c.L));
     else if (x !== r.c.L) onLine(x);
   };
-  const books = r.books.map(b => `${BOOKS[b.b] || b.b} ${fmtOdds(b.o)}/${fmtOdds(b.u)}`).join(" · ");
   return (
     <tr className="detail">
       <td colSpan={colSpan}>
         <div className="detail-head">
-          <span><b>{P.n}</b> · {P.t} · {P.p} · {P.x ? `${P.x} yrs` : "Rookie"}</span>
-          {D.meta.seasons.map((label, i) => (
-            <span key={label}>{label}: <b>{seasonAvg(D, r, i)}</b></span>
-          ))}
-          {books && <span>{books}</span>}
+          <span className="who"><b>{P.n}</b> {P.t} {P.p}</span>
           <label>
             Line{" "}
             <input type="number" step="0.5" value={draft} onChange={e => setDraft(e.target.value)}
@@ -67,6 +99,7 @@ export function DetailRow({ D, r, side, colSpan, hasCustom, onLine }) {
           {hasCustom && <button type="button" className="linkbtn" onClick={() => onLine(null)}>reset to {r.line}</button>}
         </div>
         <GameChart D={D} r={r} side={side} />
+        <SeasonTable D={D} pid={r.pid} />
       </td>
     </tr>
   );
