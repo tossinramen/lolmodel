@@ -32,20 +32,6 @@ export function FilterBar({ D, f, set, count, cols, parlay, modelParlays }) {
       <input className="field" placeholder="Search player or team" autoComplete="off"
         value={f.query} onChange={e => set.query(e.target.value)} />
 
-      <Dropdown label="Teams"
-        value={f.teams.length === D.teamList.length ? "all" : `${f.teams.length} selected`}>
-        <div className="acts">
-          <button type="button" className="linkbtn" onClick={() => set.teams(D.teamList)}>All</button>
-          <button type="button" className="linkbtn" onClick={() => set.teams([])}>None</button>
-        </div>
-        {D.teamList.map(t => (
-          <Check key={t} checked={f.teams.includes(t)}
-            onChange={on => set.teams(toggleIn(f.teams, t, on))}>
-            {t}
-          </Check>
-        ))}
-      </Dropdown>
-
       <Dropdown label="Categories" value={`${f.cats.length} selected`}>
         <div className="acts">
           <button type="button" className="linkbtn" onClick={() => set.cats(Object.keys(D.cats))}>All</button>

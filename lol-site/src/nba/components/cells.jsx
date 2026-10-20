@@ -1,11 +1,8 @@
-// Three bands rather than a two-armed diverging scale: under 50% is red,
-// 50-65% amber, 65%+ green, each deepening as it moves away from 50. The tone
-// and its opacity live in CSS; this only picks the band.
+// Three flat bands - red under 50%, yellow 50-65%, green 65%+. One shade per
+// band on purpose: the number and the bar carry the magnitude, the colour only
+// says which band it is in.
 export const heatStep = p =>
-  p == null ? "y1"
-    : p >= 0.90 ? "g4" : p >= 0.81 ? "g3" : p >= 0.73 ? "g2" : p >= 0.65 ? "g1"
-    : p >= 0.57 ? "y2" : p >= 0.50 ? "y1"
-    : p >= 0.43 ? "r1" : p >= 0.35 ? "r2" : p >= 0.27 ? "r3" : "r4";
+  p == null ? "y" : p >= 0.65 ? "g" : p >= 0.50 ? "y" : "r";
 
 /** Thin bar under the value, with a tick at the 50% baseline. */
 function Meter({ p }) {

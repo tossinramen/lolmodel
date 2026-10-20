@@ -54,9 +54,6 @@ function Board({ D }) {
   const [savedCats, setCats] = usePersistentState("cats", Object.keys(D.cats));
   const cats = useMemo(() => savedCats.filter(c => c in D.cats), [savedCats, D]);
   const [games, setGames] = useState(() => D.games.filter(g => g.date === firstDate).map(g => g.id));
-  // Every team selected by default, like Categories/Games. Not persisted, so a
-  // roster change can never leave a stale list filtering real players out.
-  const [teams, setTeams] = useState(() => D.teamList);
   const [alt, setAlt] = useState(false);
   const [all, setAll] = useState(D.bookRows.length === 0);
   const [legList, setLegList] = usePersistentState("parlay", []);
@@ -108,15 +105,13 @@ function Board({ D }) {
   const [markets, setMarkets] = useState(null); // { row, rect }
 
   // Back to page 1 whenever the filters change.
-  useEffect(() => setVisible(CHUNK), [side, query, cats, games, teams, alt, all, sort]);
+  useEffect(() => setVisible(CHUNK), [side, query, cats, games, alt, all, sort]);
 
   const rows = useMemo(() => {
     const gameSet = new Set(games), catSet = new Set(cats);
     const anyGames = D.games.length > 0;
     let out = D.bookRows.filter(r => (alt || r.main) && catSet.has(r.cat) && (!anyGames || gameSet.has(r.game)));
     if (all) out = out.concat(modelRows(D, gameSet, cats));
-    const teamSet = new Set(teams);
-    if (teams.length !== D.teamList.length) out = out.filter(r => teamSet.has(D.players[r.pid].t));
     const q = normalize(query.trim());
     if (q) out = out.filter(r => D.searchKey[r.pid].includes(q));
     out = out
@@ -129,7 +124,7 @@ function Board({ D }) {
       .map(r => [col.sort(r, ctx), r])
       .sort(([x], [y]) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x < y ? -1 : x > y ? 1 : 0) * sort.dir))
       .map(([, r]) => r);
-  }, [D, columns, side, query, cats, games, teams, alt, all, custom, sort]);
+  }, [D, columns, side, query, cats, games, alt, all, custom, sort]);
 
   const pageRows = rows.slice(0, visible);
 
@@ -188,9 +183,8 @@ function Board({ D }) {
   return (
     <>
       <FilterBar D={D}
-        f={{ side, query, cats, games, teams, alt, all }}
-        set={{ side: setSide, query: setQuery, cats: setCats, games: setGames, teams: setTeams,
-               alt: setAlt, all: setAll }}
+        f={{ side, query, cats, games, alt, all }}
+        set={{ side: setSide, query: setQuery, cats: setCats, games: setGames, alt: setAlt, all: setAll }}
         count={`${rows.length}/${D.bookRows.length}`}
         cols={{ all: columns, hidden: hiddenCols, setHidden: setHiddenCols, shownCount: shown.length }}
         parlay={{ open: parlayOpen, setOpen: setParlayOpen, count: legList.length }}
