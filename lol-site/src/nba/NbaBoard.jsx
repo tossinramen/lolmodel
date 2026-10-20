@@ -8,6 +8,9 @@ import { MarketsPopover } from "./components/MarketsPopover";
 import { Pager } from "./components/Pager";
 import { PropTable } from "./components/PropTable";
 
+// Fixed page size; the old picker was more clutter than the choice was worth.
+const PER_PAGE = 100;
+
 export default function App() {
   const [board, setBoard] = useState(null);
   const [error, setError] = useState(null);
@@ -79,7 +82,7 @@ function Board({ D }) {
   }, [columns]);
   const [hiddenCols, setHiddenCols] = usePersistentState("colsHidden", initialHidden);
   const [sort, setSort] = useState({ k: "score", dir: -1 });
-  const [per, setPer] = usePersistentState("per", 100);
+  const per = PER_PAGE;
   const [page, setPage] = useState(0);
   const [openKey, setOpenKey] = useState(null);
   const [custom, setCustom] = useState({}); // row key -> user-entered line
@@ -162,8 +165,7 @@ function Board({ D }) {
         emptyText={`No props match these filters.${D.games.length && !games.length ? " Pick a game." : ""}`} />
 
       <Pager page={pageNow} pages={pages} per={per} total={rows.length}
-        onPage={p => { setPage(p); document.querySelector(".wrap")?.scrollTo(0, 0); }}
-        onPer={n => { setPer(n); setPage(0); }} />
+        onPage={p => { setPage(p); document.querySelector(".wrap")?.scrollTo(0, 0); }} />
 
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
     </>

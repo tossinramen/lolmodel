@@ -107,7 +107,6 @@
 .nba-root .chart .val { fill: var(--text); font-size: 10px; font-weight: 600; }
 /* ---- pager / empty */
 .nba-root .pager { display: flex; justify-content: flex-end; align-items: center; gap: 14px; padding: 10px 16px; color: var(--muted); }
-.nba-root .pager select { background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
 .nba-root .pager button { background: none; border: 1px solid var(--line); border-radius: 5px; padding: 3px 10px; cursor: pointer; }
 .nba-root .pager button:disabled { opacity: .35; cursor: default; }
 .nba-root .empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 15px; }
