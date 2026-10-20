@@ -12,6 +12,11 @@ import { PropTable } from "./components/PropTable";
 // Fixed page size; the old picker was more clutter than the choice was worth.
 const PER_PAGE = 100;
 
+const HIDDEN_KEY = "nbaprops.colsHidden2";
+// Columns that became hidden-by-default after people already had saved state;
+// added to their hidden set once, on the upgrade to HIDDEN_KEY.
+const NEWLY_HIDDEN = ["exp"];
+
 export default function App() {
   const [board, setBoard] = useState(null);
   const [error, setError] = useState(null);
@@ -67,22 +72,35 @@ function Board({ D }) {
   // silently dropped because it was missing from a visible-list saved before it
   // existed. Migrates once from the old `cols` key so prior choices survive.
   const initialHidden = useMemo(() => {
-    try {
-      const old = localStorage.getItem("nbaprops.cols");
-      if (old) {
-        const wasVisible = new Set(JSON.parse(old));
-        // Only carry over hides for keys that old list could have known about.
-        // The season columns were re-keyed ("sLast"/"sCur" -> "s:<label>") when
-        // they became one-per-season, so they are absent from every saved list
-        // and must not be inferred as hidden - otherwise upgrading wipes them.
-        return columns
-          .filter(c => c.l && !c.k.startsWith("s:") && !wasVisible.has(c.k))
-          .map(c => c.k);
-      }
-    } catch { /* storage blocked */ }
-    return columns.filter(c => c.hidden).map(c => c.k);
+    const byDefault = () => columns.filter(c => c.hidden).map(c => c.k);
+    const read = k => {
+      try {
+        const raw = localStorage.getItem(k);
+        return raw ? JSON.parse(raw) : null;
+      } catch { return null; }      // storage blocked
+    };
+    // v2 is current. Older states are upgraded once rather than reset, so a
+    // column newly hidden by default (Exp) actually takes effect for people
+    // who already have a saved state, without discarding their own choices.
+    const v2 = read(HIDDEN_KEY);
+    if (v2) return v2;
+    const v1 = read("nbaprops.colsHidden");
+    if (v1) return [...new Set([...v1, ...NEWLY_HIDDEN])];
+    const legacyVisible = read("nbaprops.cols");
+    if (legacyVisible) {
+      const wasVisible = new Set(legacyVisible);
+      // Only carry over hides for keys that old list could have known about.
+      // The season columns were re-keyed ("sLast"/"sCur" -> "s:<label>") when
+      // they became one-per-season, so they are absent from every saved list
+      // and must not be inferred as hidden - otherwise upgrading wipes them.
+      return [...new Set([
+        ...columns.filter(c => c.l && !c.k.startsWith("s:") && !wasVisible.has(c.k)).map(c => c.k),
+        ...NEWLY_HIDDEN,
+      ])];
+    }
+    return byDefault();
   }, [columns]);
-  const [hiddenCols, setHiddenCols] = usePersistentState("colsHidden", initialHidden);
+  const [hiddenCols, setHiddenCols] = usePersistentState("colsHidden2", initialHidden);
   const [sort, setSort] = useState({ k: "score", dir: -1 });
   const per = PER_PAGE;
   const [page, setPage] = useState(0);
