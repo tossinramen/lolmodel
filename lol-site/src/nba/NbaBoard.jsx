@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BOOKS, calcRow, favKey, modelRows, normalize, prepareBoard } from "./lib/board";
+import { calcRow, favKey, modelRows, normalize, prepareBoard } from "./lib/board";
 import { usePersistentState } from "./lib/usePersistentState";
 import { ASCENDING_FIRST, getColumns } from "./components/columns";
 import { Check, Dropdown } from "./components/Dropdown";
@@ -134,7 +134,6 @@ function Board({ D }) {
 
   const shown = columns.filter(c => !hiddenCols.includes(c.k));
   const ctx = { D, side, favs, custom, onFav, onMarkets };
-  const books = [...new Set(D.props.flatMap(p => p.books.map(b => BOOKS[b.b] || b.b)))].join(", ") || "none";
 
   return (
     <>
@@ -155,9 +154,6 @@ function Board({ D }) {
         <button type="button" onClick={() => downloadCsv(rows, shown, ctx, `nba-props-${side}-${D.meta.today}.csv`)}>
           ⤓ EXPORT
         </button>
-        <span className="meta">
-          Updated {D.meta.updated} · stats: {D.meta.source} · {Object.keys(D.players).length} players · books: {books}
-        </span>
       </div>
 
       <PropTable D={D} rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
