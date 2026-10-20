@@ -80,6 +80,7 @@ NAME_ALIASES = {
     "bub carrington": "carlton carrington",
     "moe wagner": "moritz wagner",
     "alex sarr": "alexandre sarr",
+    "deuce mcbride": "miles mcbride",
 }
 
 # Basketball-Reference uses a few different team codes.
