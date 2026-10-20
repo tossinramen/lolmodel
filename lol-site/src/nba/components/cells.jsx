@@ -1,13 +1,11 @@
-// Hit rate drives a diverging fill: green above 50% and deeper green the
-// closer to 90%, red below and deeper red the further down. Steps are
-// lightness-monotone within each arm, and the two brightest greens carry dark
-// ink because light ink falls under 4.5:1 on them.
+// Three bands rather than a two-armed diverging scale: under 50% is red,
+// 50-65% amber, 65%+ green, each deepening as it moves away from 50. The tone
+// and its opacity live in CSS; this only picks the band.
 export const heatStep = p =>
-  p == null ? "mid"
-    : p >= 0.90 ? "g6" : p >= 0.81 ? "g5" : p >= 0.73 ? "g4"
-    : p >= 0.65 ? "g3" : p >= 0.57 ? "g2" : p >= 0.505 ? "g1"
-    : p <= 0.27 ? "r4" : p <= 0.35 ? "r3" : p <= 0.43 ? "r2" : p <= 0.495 ? "r1"
-    : "mid";
+  p == null ? "y1"
+    : p >= 0.90 ? "g4" : p >= 0.81 ? "g3" : p >= 0.73 ? "g2" : p >= 0.65 ? "g1"
+    : p >= 0.57 ? "y2" : p >= 0.50 ? "y1"
+    : p >= 0.43 ? "r1" : p >= 0.35 ? "r2" : p >= 0.27 ? "r3" : "r4";
 
 /** Thin bar under the value, with a tick at the 50% baseline. */
 function Meter({ p }) {
@@ -33,7 +31,7 @@ export function HeatCell({ a }) {
 export function ScoreRing({ score }) {
   if (score == null) return "—";
   // Same polarity reading as the heat cells: good / neutral / bad about the middle.
-  const color = score >= 60 ? "var(--good)" : score >= 45 ? "var(--muted)" : "var(--bad)";
+  const color = score >= 65 ? "var(--good)" : score >= 50 ? "var(--amber)" : "var(--bad)";
   return (
     <svg className="ring" width="32" height="32" viewBox="0 0 36 36" role="img" aria-label={`Score ${score}`}>
       <circle cx="18" cy="18" r="15" fill="none" stroke="var(--track)" strokeWidth="3" />

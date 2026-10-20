@@ -49,7 +49,8 @@ export function candidates(D, gameId, { minDec = MIN_LEG_DEC, maxDec = Infinity 
   const byPlayer = new Map();
   for (const r of D.bookRows) {
     if (r.game !== gameId || !r.books.length || !PARLAY_CATS.has(r.cat)) continue;
-    for (const side of ["over", "under"]) {
+    // Overs only - alt lines mostly, which is where the price lives.
+    for (const side of ["over"]) {
       const row = calcRow(D, r, side);
       const dec = decimalOdds(row.c.best?.o);
       const p = modelProb(row.c);
@@ -72,8 +73,11 @@ const prob = legs => legs.reduce((a, l) => a * l.p, 1);
 /** Build one game's parlay: seed with the model's most-liked legs, then take the
  *  move that buys the most price for the least probability - swapping a line or
  *  adding a player, whichever is better - until the target payout is reached. */
-export function buildParlay(D, gameId, { target = 2, minLegs = 3, maxLegs = MAX_LEGS } = {}) {
-  const players = candidates(D, gameId, { minDec: MIN_LEG_DEC, maxDec: target });
+export function buildParlay(D, gameId, { target = 2, minLegs = 3, maxLegs = MAX_LEGS,
+                                         exclude = [] } = {}) {
+  const banned = new Set(exclude);
+  const players = candidates(D, gameId, { minDec: MIN_LEG_DEC, maxDec: target })
+    .filter(pl => !banned.has(pl.pid));
   if (players.length < minLegs) return null;
 
   const best = players

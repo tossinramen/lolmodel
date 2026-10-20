@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { BOOKS } from "../lib/board";
 import { buildParlay } from "../lib/parlay";
 
@@ -9,7 +9,7 @@ const STEP = 0.5;
 const sideChar = side => (side === "over" ? "o" : "u");
 const pct = x => `${Math.round(x * 100)}%`;
 
-function Parlay({ D, built }) {
+function Parlay({ D, built, onDrop }) {
   const g = D.gamesById[built.game];
   return (
     <li>
@@ -33,6 +33,8 @@ function Parlay({ D, built }) {
               <span className="mp-est" title="Model estimate for this leg">{pct(l.p)}</span>
               <span className="mp-odds">{l.dec.toFixed(2)}</span>
               <span className="bk">{BOOKS[l.book] || l.book}</span>
+              <button type="button" className="swap" title={`Swap ${P.n} out and rebuild`}
+                onClick={() => onDrop(built.game, l.pid)}>⇄</button>
             </li>
           );
         })}
@@ -51,9 +53,14 @@ function Parlay({ D, built }) {
 }
 
 export function ModelParlays({ D, games, target, setTarget, legs, setLegs, onClose }) {
+  // Players swapped out per game, so a late scratch does not kill the slip.
+  const [dropped, setDropped] = useState({});
+  const onDrop = (game, pid) =>
+    setDropped(d => ({ ...d, [game]: [...(d[game] || []), pid] }));
   const built = useMemo(
-    () => games.map(id => buildParlay(D, id, { target, minLegs: legs })).filter(Boolean),
-    [D, games, target, legs]);
+    () => games.map(id =>
+      buildParlay(D, id, { target, minLegs: legs, exclude: dropped[id] || [] })).filter(Boolean),
+    [D, games, target, legs, dropped]);
 
   const isDefault = target === DEFAULT_TARGET && legs === DEFAULT_LEGS;
 
@@ -85,6 +92,11 @@ export function ModelParlays({ D, games, target, setTarget, legs, setLegs, onClo
               aria-label="More legs">+</button>
           </span>
         </label>
+        {Object.keys(dropped).length > 0 && (
+          <button type="button" className="linkbtn" onClick={() => setDropped({})}>
+            restore swapped-out players
+          </button>
+        )}
         {isDefault
           ? <span className="dim">default: {DEFAULT_LEGS} legs to {DEFAULT_TARGET.toFixed(2)}</span>
           : <button type="button" className="linkbtn"
@@ -97,7 +109,7 @@ export function ModelParlays({ D, games, target, setTarget, legs, setLegs, onClo
         <p className="parlay-empty">No games selected, or no priced lines to build from.</p>
       ) : (
         <ul className="mp-games">
-          {built.map(b => <Parlay key={b.game} D={D} built={b} />)}
+          {built.map(b => <Parlay key={b.game} D={D} built={b} onDrop={onDrop} />)}
         </ul>
       )}
 

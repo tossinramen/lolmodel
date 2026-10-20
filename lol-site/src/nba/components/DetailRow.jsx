@@ -62,7 +62,8 @@ function GameChart({ D, r, side }) {
         const g = logs[i], cx = 20 + i * step, yy = y(x);
         return (
           <g key={i}>
-            <rect x={cx} y={yy} width={bw} height={Math.max(1, H - bottom - yy)} rx="3" fill={hit(x) ? "#2c9a4e" : "#c9434c"}>
+            <rect className="bar" x={cx} y={yy} width={bw} height={Math.max(1, H - bottom - yy)} rx="3"
+              fill={hit(x) ? "var(--good)" : "var(--bad)"}>
               <title>{`${g[0]} ${g[2] ? "vs" : "@"} ${g[1]}: ${x} (${g[D.I.min]} min)`}</title>
             </rect>
             <text className="val" x={cx + bw / 2} y={yy - 4} textAnchor="middle">{x}</text>
@@ -71,7 +72,7 @@ function GameChart({ D, r, side }) {
           </g>
         );
       })}
-      <line x1="10" x2={W - 10} y1={y(L)} y2={y(L)} stroke="#e7e9ee" strokeDasharray="4 4" opacity=".7" />
+      <line className="lineMark" x1="10" x2={W - 10} y1={y(L)} y2={y(L)} />
       <text x={W - 12} y={y(L) - 4} textAnchor="end">{L}</text>
     </svg>
   );
@@ -90,7 +91,11 @@ export function DetailRow({ D, r, side, colSpan, hasCustom, onLine }) {
     <tr className="detail">
       <td colSpan={colSpan}>
         <div className="detail-head">
-          <span className="who"><b>{P.n}</b> {P.t} {P.p}</span>
+          <span className="who">
+            <b>{P.n}</b>
+            <span className="chip">{P.t}</span>
+            <span className="chip">{P.p}</span>
+          </span>
           <label>
             Line{" "}
             <input type="number" step="0.5" value={draft} onChange={e => setDraft(e.target.value)}
@@ -98,8 +103,12 @@ export function DetailRow({ D, r, side, colSpan, hasCustom, onLine }) {
           </label>
           {hasCustom && <button type="button" className="linkbtn" onClick={() => onLine(null)}>reset to {r.line}</button>}
         </div>
-        <GameChart D={D} r={r} side={side} />
-        <SeasonTable D={D} pid={r.pid} />
+        <div className="panelbox">
+          <GameChart D={D} r={r} side={side} />
+        </div>
+        <div className="panelbox">
+          <SeasonTable D={D} pid={r.pid} />
+        </div>
       </td>
     </tr>
   );

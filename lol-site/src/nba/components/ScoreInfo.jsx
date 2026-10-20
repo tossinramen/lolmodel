@@ -29,14 +29,6 @@ export function ScoreInfo({ onClose }) {
           projection is a recency-weighted average of the last 30 nudged by what
           this opponent allows to the position.
         </p>
-        <p className="info-warn">
-          <b>Known flaw.</b> Nothing here knows a player changed role. The history
-          is whatever they did before, so when a book sets a line well under a
-          player&apos;s old output - LeBron James is on 14.5 points after averaging
-          22.9 in the games on file - the old games clear it easily and the score
-          runs hot. Early in a season, with no games yet in the new role, the top
-          of this board is largely players whose role just shrank.
-        </p>
       </div>
     </aside>
   );

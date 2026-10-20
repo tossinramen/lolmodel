@@ -21,6 +21,7 @@
      on the baseline read as "nothing" instead of as a weak good/bad. Contrast
      on the cell surface: good 8.99:1, bad 4.78:1, mid 3.15:1. */
   --good: #3fbf6a;        /* green, 8.0:1 on the cell surface */
+  --amber: #e2ad3f;       /* middle band, 8.9:1 */
   --bad: #e84057;
   --mid: #5a6472;
   --track: #1e2328;       /* score-ring track, near-invisible */
@@ -30,25 +31,25 @@
   --detail-bg: #07101a;
   color-scheme: dark; }
 .nba-root, .nba-root * { box-sizing: border-box; }
-.nba-root { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.nba-root { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .nba-root button, .nba-root input, .nba-root select { font: inherit; color: inherit; }
 /* ---- filter bar */
 .nba-root .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
 .nba-root .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.nba-root .seg button { background: none; border: 0; padding: 7px 12px; font-weight: 700; font-size: 12px; letter-spacing: .04em; color: var(--muted); cursor: pointer; }
+.nba-root .seg button { background: none; border: 0; padding: 7px 12px; font-weight: 700; font-size: 14px; letter-spacing: .04em; color: var(--muted); cursor: pointer; }
 .nba-root .seg button.on { background: var(--accent); color: var(--bg); }
 .nba-root .field { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-width: 200px; }
 .nba-root .dd { position: relative; }
 .nba-root .dd > button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 30px 4px 10px; min-width: 190px; text-align: left; cursor: pointer; position: relative; }
-.nba-root .dd > button small { display: block; font-size: 10px; color: var(--muted); }
+.nba-root .dd > button small { display: block; font-size: 12px; color: var(--muted); }
 .nba-root .dd > button::after { content: "▾"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-.nba-root .menu { position: absolute; top: calc(100% + 4px); left: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 240px; max-height: 60vh; overflow: auto; z-index: 30; box-shadow: 0 10px 30px rgba(0,0,0,.5); color: var(--text); font-weight: 400; letter-spacing: 0; font-size: 13px; }
+.nba-root .menu { position: absolute; top: calc(100% + 4px); left: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 240px; max-height: 60vh; overflow: auto; z-index: 30; box-shadow: 0 10px 30px rgba(0,0,0,.5); color: var(--text); font-weight: 400; letter-spacing: 0; font-size: 15px; }
 .nba-root .menu label { display: flex; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .nba-root .menu label:hover { background: var(--line); }
 .nba-root .menu label small { color: var(--muted); margin-left: auto; padding-left: 10px; }
-.nba-root .menu .grp { font-size: 11px; color: var(--muted); padding: 8px 6px 2px; display: flex; justify-content: space-between; }
+.nba-root .menu .grp { font-size: 13px; color: var(--muted); padding: 8px 6px 2px; display: flex; justify-content: space-between; }
 .nba-root .menu .acts { display: flex; gap: 6px; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-.nba-root .linkbtn { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 2px 4px; font-size: 12px; }
+.nba-root .linkbtn { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 2px 4px; font-size: 14px; }
 .nba-root .toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; user-select: none; }
 .nba-root .toggle input { position: absolute; opacity: 0; pointer-events: none; }
 .nba-root .toggle i { width: 30px; height: 16px; border-radius: 8px; background: var(--line); position: relative; transition: .15s; }
@@ -58,7 +59,7 @@
 .nba-root .toggle input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nba-root .count { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
 /* ---- bar button (parlay) */
-.nba-root .barbtn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; color: var(--accent); font-weight: 700; font-size: 12px; letter-spacing: .04em; cursor: pointer; }
+.nba-root .barbtn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; color: var(--accent); font-weight: 700; font-size: 14px; letter-spacing: .04em; cursor: pointer; }
 .nba-root .barbtn:hover { border-color: var(--accent); }
 .nba-root .barbtn.on { background: var(--accent-dim); border-color: var(--accent); }
 
@@ -69,7 +70,7 @@
    no bottom border or radius, and no footer under it. */
 .nba-root .wrap { overflow: auto; margin: 0 16px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; flex: 1; min-height: 0; }
 .nba-root table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.nba-root th { position: sticky; top: 0; background: var(--panel); color: var(--text); font-weight: 600; font-size: 12px; padding: 12px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; cursor: pointer; z-index: 5; }
+.nba-root th { position: sticky; top: 0; background: var(--panel); color: var(--text); font-weight: 600; font-size: 14px; padding: 12px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; cursor: pointer; z-index: 5; }
 .nba-root th + th { border-left: 1px solid var(--grid); }
 .nba-root th.nosort { cursor: default; }
 .nba-root th .arr { color: var(--accent); margin-left: 3px; }
@@ -79,15 +80,15 @@
 .nba-root td + td { border-left: 1px solid var(--grid); }
 .nba-root tbody tr.row { cursor: pointer; }
 .nba-root tbody tr.row:hover td:not(.heat):not(.mu) { background: var(--row-hover); }
-.nba-root tbody tr.row.open td:not(.heat):not(.mu) { background: var(--row-open); }
+.nba-root tbody tr.row.open td:not(.heat):not(.mu) { background: linear-gradient(90deg, rgba(200,170,110,.16), rgba(200,170,110,.05) 55%, rgba(200,170,110,.10)); }
 .nba-root td.l { text-align: left; }
 .nba-root .player { display: flex; align-items: center; gap: 8px; }
 .nba-root .player img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--panel2); }
 /* ---- parlay + button (first column) */
-.nba-root .addleg { background: none; border: 1px solid var(--line); border-radius: 4px; width: 22px; height: 22px; line-height: 1; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--muted); }
+.nba-root .addleg { background: none; border: 1px solid var(--line); border-radius: 4px; width: 22px; height: 22px; line-height: 1; cursor: pointer; font-size: 16px; font-weight: 700; color: var(--muted); }
 .nba-root .addleg:hover { border-color: var(--accent); color: var(--accent); }
 .nba-root .addleg.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
-.nba-root .tag { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; margin-left: 5px; vertical-align: 1px; }
+.nba-root .tag { font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; margin-left: 5px; vertical-align: 1px; }
 .nba-root .tag.alt { background: var(--accent-dim); color: var(--accent); }
 .nba-root .tag.model { background: var(--line); color: var(--muted); }
 .nba-root .pos { color: var(--pos); }
@@ -96,8 +97,8 @@
 .nba-root .proj small { margin-left: 4px; }
 .nba-root .odds { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px 3px 8px; background: var(--panel2); cursor: pointer; position: relative; }
 .nba-root .odds b { min-width: 36px; }
-.nba-root .odds .bk { font-size: 9px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
-.nba-root .odds::before { content: "Markets"; position: absolute; top: -8px; left: 6px; font-size: 9px; color: var(--muted); background: var(--panel); padding: 0 3px; }
+.nba-root .odds .bk { font-size: 10px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+.nba-root .odds::before { content: "Markets"; position: absolute; top: -8px; left: 6px; font-size: 10px; color: var(--muted); background: var(--panel); padding: 0 3px; }
 /* Hit-rate cells are tinted rather than filled: a low-opacity gradient of the
    tone, glowing up from the bar, over the page background - the same treatment
    the draft page gives its player rows. Opacity carries the magnitude, so the
@@ -114,21 +115,20 @@
                                           rgba(var(--tone), 0) 72%),
     var(--bg);
 }
-.nba-root td.heat b, .nba-root td.mu b { display: block; font-size: 14px; font-weight: 600; line-height: 1.2; }
-.nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 11px; color: var(--muted); line-height: 1.3; }
+.nba-root td.heat b, .nba-root td.mu b { display: block; font-size: 16px; font-weight: 600; line-height: 1.2; }
+.nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 13px; color: var(--muted); line-height: 1.3; }
 
-/* Green above 50% deepening toward 90%, red below deepening downward. */
-.nba-root td.g1 { --tone: 63, 191, 106; --a: .10; }
-.nba-root td.g2 { --tone: 63, 191, 106; --a: .16; }
-.nba-root td.g3 { --tone: 63, 191, 106; --a: .22; }
-.nba-root td.g4 { --tone: 63, 191, 106; --a: .30; }
-.nba-root td.g5 { --tone: 63, 191, 106; --a: .38; }
-.nba-root td.g6 { --tone: 63, 191, 106; --a: .48; }
-.nba-root td.mid { --tone: 90, 100, 114; --a: .06; }
-.nba-root td.r1 { --tone: 232, 64, 87; --a: .12; }
-.nba-root td.r2 { --tone: 232, 64, 87; --a: .20; }
-.nba-root td.r3 { --tone: 232, 64, 87; --a: .30; }
+/* Under 50% red, 50-65% amber, 65%+ green - each deepening away from 50. */
 .nba-root td.r4 { --tone: 232, 64, 87; --a: .42; }
+.nba-root td.r3 { --tone: 232, 64, 87; --a: .32; }
+.nba-root td.r2 { --tone: 232, 64, 87; --a: .24; }
+.nba-root td.r1 { --tone: 232, 64, 87; --a: .14; }
+.nba-root td.y1 { --tone: 226, 173, 63; --a: .13; }
+.nba-root td.y2 { --tone: 226, 173, 63; --a: .21; }
+.nba-root td.g1 { --tone: 63, 191, 106; --a: .24; }
+.nba-root td.g2 { --tone: 63, 191, 106; --a: .32; }
+.nba-root td.g3 { --tone: 63, 191, 106; --a: .40; }
+.nba-root td.g4 { --tone: 63, 191, 106; --a: .50; }
 
 /* The bar sits inside the box under the value and wears the solid tone, so the
    exact figure stays readable while the tint carries the impression. */
@@ -144,7 +144,7 @@
 .nba-root td.streak.s3 { color: #c8aa6e; }
 .nba-root td.streak.s4 { color: #e8d5a8; }
 
-.nba-root .ring text { fill: var(--text); font-size: 11px; font-weight: 600; }
+.nba-root .ring text { fill: var(--text); font-size: 13px; font-weight: 600; }
 /* ---- markets popover */
 .nba-root .pop { position: fixed; z-index: 50; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 220px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .nba-root .pop table td { height: 28px; text-align: left; border: 0; padding: 0 8px; }
@@ -154,10 +154,10 @@
 .nba-root .detail-head { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; color: var(--muted); }
 .nba-root .detail-head b { color: var(--text); }
 .nba-root .detail-head input { width: 70px; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; }
-.nba-root .chart text { fill: var(--muted); font-size: 10px; }
-.nba-root .chart .val { fill: var(--text); font-size: 10px; font-weight: 600; }
+.nba-root .chart text { fill: var(--muted); font-size: 12px; }
+.nba-root .chart .val { fill: var(--text); font-size: 12px; font-weight: 600; }
 /* ---- pager / empty */
-.nba-root .empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 15px; }
+.nba-root .empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 17px; }
 .nba-root .empty code { background: var(--panel2); padding: 2px 6px; border-radius: 4px; color: var(--text); }
 @media (max-width: 700px) {
   .nba-root .bar { padding: 10px; }
@@ -171,9 +171,9 @@
 
 /* ---- parlay builder panel */
 .nba-root .parlay { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: 380px; max-height: min(70vh, 680px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
-.nba-root .parlay header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: .08em; color: var(--accent); }
+.nba-root .parlay header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13px; letter-spacing: .08em; color: var(--accent); }
 .nba-root .parlay header .dim { letter-spacing: 0; }
-.nba-root .parlay header .x, .nba-root .parlay .leg-right .x { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0 2px; }
+.nba-root .parlay header .x, .nba-root .parlay .leg-right .x { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0 2px; }
 .nba-root .parlay header .x:hover, .nba-root .parlay .leg-right .x:hover { color: var(--neg); }
 .nba-root .parlay-empty { margin: 0; padding: 28px 18px; text-align: center; color: var(--muted); }
 .nba-root .legs { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; }
@@ -183,15 +183,15 @@
 .nba-root .leg-top { display: flex; gap: 6px; align-items: baseline; }
 .nba-root .leg-top b { color: var(--text); }
 .nba-root .leg-prop { color: var(--accent); margin-top: 1px; }
-.nba-root .leg-stats { display: flex; flex-direction: column; gap: 1px; margin-top: 3px; font-size: 11px; color: var(--muted); }
+.nba-root .leg-stats { display: flex; flex-direction: column; gap: 1px; margin-top: 3px; font-size: 13px; color: var(--muted); }
 .nba-root .leg-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .nba-root .leg-right b { font-variant-numeric: tabular-nums; }
-.nba-root .leg-right .bk { font-size: 9px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+.nba-root .leg-right .bk { font-size: 10px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
 .nba-root .parlay footer { padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel2); border-radius: 0 0 7px 7px; }
 .nba-root .parlay-total { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); }
-.nba-root .parlay-total b { font-size: 20px; color: var(--accent); font-variant-numeric: tabular-nums; }
-.nba-root .parlay-sub { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 2px; }
-.nba-root .parlay-warn { margin-top: 6px; font-size: 11px; color: var(--neg); }
+.nba-root .parlay-total b { font-size: 23px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.nba-root .parlay-sub { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.nba-root .parlay-warn { margin-top: 6px; font-size: 13px; color: var(--neg); }
 
 @media (max-width: 700px) {
   .nba-root .parlay { right: 8px; left: 8px; width: auto; }
@@ -199,17 +199,17 @@
 
 /* ---- model's parlays panel (shares the .parlay chrome, wider) */
 .nba-root .parlay.mp { width: 520px; right: 16px; }
-.nba-root .mp-controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--line); background: var(--panel2); font-size: 11px; color: var(--muted); }
+.nba-root .mp-controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--line); background: var(--panel2); font-size: 13px; color: var(--muted); }
 .nba-root .mp-controls label { display: inline-flex; align-items: center; gap: 7px; }
 .nba-root .stepper { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.nba-root .stepper button { background: none; border: 0; color: var(--accent); cursor: pointer; width: 22px; height: 22px; font-size: 14px; line-height: 1; }
+.nba-root .stepper button { background: none; border: 0; color: var(--accent); cursor: pointer; width: 22px; height: 22px; font-size: 16px; line-height: 1; }
 .nba-root .stepper button:hover { background: var(--accent-dim); }
 .nba-root .stepper b { min-width: 38px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
 
 .nba-root .mp-games { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; }
 .nba-root .mp-games > li { padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .nba-root .mp-head { display: flex; align-items: baseline; gap: 8px; }
-.nba-root .mp-head .mp-total { margin-left: auto; font-size: 17px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.nba-root .mp-head .mp-total { margin-left: auto; font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 .nba-root .mp-legs { list-style: none; margin: 6px 0 0; padding: 0; }
 .nba-root .mp-legs li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .nba-root .mp-legs img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: var(--panel2); flex-shrink: 0; }
@@ -217,7 +217,7 @@
 .nba-root .mp-prop { color: var(--accent); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nba-root .mp-est { color: var(--muted); font-variant-numeric: tabular-nums; }
 .nba-root .mp-odds { color: var(--text); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
-.nba-root .mp-foot { display: flex; gap: 14px; margin-top: 7px; font-size: 11px; color: var(--muted); }
+.nba-root .mp-foot { display: flex; gap: 14px; margin-top: 7px; font-size: 13px; color: var(--muted); }
 
 @media (max-width: 700px) {
   .nba-root .parlay.mp { right: 8px; left: 8px; width: auto; }
@@ -237,25 +237,25 @@
 
 /* ---- per-season averages under the chart */
 .nba-root table.seasons { width: auto; margin: 14px 0 2px; border-collapse: collapse; }
-.nba-root table.seasons th { position: static; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 2px 12px 4px 0; font-size: 10px; letter-spacing: .06em; color: var(--muted); font-weight: 600; text-align: right; cursor: default; }
+.nba-root table.seasons th { position: static; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 2px 12px 4px 0; font-size: 12px; letter-spacing: .06em; color: var(--muted); font-weight: 600; text-align: right; cursor: default; }
 .nba-root table.seasons th:first-child { text-align: left; }
 .nba-root table.seasons td { height: 24px; padding: 0 12px 0 0; border: 0; text-align: right; font-variant-numeric: tabular-nums; background: none; }
 .nba-root table.seasons td.l { text-align: left; color: var(--accent); }
-.nba-root .detail-head .who b { font-size: 14px; }
+.nba-root .detail-head .who b { font-size: 16px; }
 
 /* ---- matchup popup */
 .nba-root .parlay.matchup { width: 720px; max-height: min(86vh, 920px); }
-.nba-root .parlay.matchup header .dim { font-size: 11px; letter-spacing: 0; }
+.nba-root .parlay.matchup header .dim { font-size: 13px; letter-spacing: 0; }
 .nba-root .mt-body { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 16px; }
 .nba-root td.mu.clickable { cursor: pointer; }
 
 .nba-root .mt-slots { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .nba-root .mt-slots .grp, .nba-root .mt-hist-head { color: var(--muted); }
-.nba-root .mt-slots button, .nba-root .mt-filters button { background: none; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); cursor: pointer; padding: 3px 9px; font-size: 11px; font-weight: 700; }
+.nba-root .mt-slots button, .nba-root .mt-filters button { background: none; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); cursor: pointer; padding: 3px 9px; font-size: 13px; font-weight: 700; }
 .nba-root .mt-slots button.on, .nba-root .mt-filters button.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 
 .nba-root table.mt-def, .nba-root table.mt-games { width: 100%; border-collapse: collapse; }
-.nba-root table.mt-def th, .nba-root table.mt-games th { position: static; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 3px 8px 5px; font-size: 10px; letter-spacing: .06em; color: var(--muted); text-align: right; cursor: default; }
+.nba-root table.mt-def th, .nba-root table.mt-games th { position: static; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 3px 8px 5px; font-size: 12px; letter-spacing: .06em; color: var(--muted); text-align: right; cursor: default; }
 .nba-root table.mt-def th:first-child, .nba-root table.mt-games th:first-child { text-align: left; }
 .nba-root table.mt-def td, .nba-root table.mt-games td { height: 26px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--line); text-align: right; background: none; font-variant-numeric: tabular-nums; }
 .nba-root table.mt-def td.l, .nba-root table.mt-games td.l { text-align: left; }
@@ -268,21 +268,41 @@
 .nba-root .mt-lineups, .nba-root .mt-depths { display: flex; gap: 14px; }
 .nba-root .mt-lineup, .nba-root .mt-depth { flex: 1; min-width: 0; }
 .nba-root .mt-lineup-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
-.nba-root .chip { font-size: 9px; font-weight: 700; letter-spacing: .06em; padding: 1px 5px; border-radius: 3px; }
+.nba-root .chip { font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 1px 5px; border-radius: 3px; }
 .nba-root .chip.ok { background: rgba(63,191,106,.18); color: var(--good); border: 1px solid rgba(63,191,106,.5); }
 .nba-root .chip.warn { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(200,170,110,.45); }
 .nba-root .mt-five, .nba-root .mt-depth ul { list-style: none; margin: 0 0 6px; padding: 0; }
 .nba-root .mt-five li, .nba-root .mt-depth li { display: flex; align-items: center; gap: 7px; padding: 2px 0; }
 .nba-root .mt-five li.out { color: var(--bad); }
-.nba-root .slot { display: inline-block; min-width: 24px; font-size: 10px; font-weight: 700; color: var(--muted); }
+.nba-root .slot { display: inline-block; min-width: 24px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .nba-root .mt-depth li.on { color: var(--accent); }
 .nba-root .mt-depth .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nba-root .tag.inj { background: rgba(232,64,87,.18); color: var(--bad); font-size: 9px; padding: 1px 4px; border-radius: 3px; }
+.nba-root .tag.inj { background: rgba(232,64,87,.18); color: var(--bad); font-size: 10px; padding: 1px 4px; border-radius: 3px; }
 .nba-root .mt-inj { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
-.nba-root .mt-inj-row { display: flex; gap: 8px; align-items: center; padding: 2px 0; font-size: 11px; }
+.nba-root .mt-inj-row { display: flex; gap: 8px; align-items: center; padding: 2px 0; font-size: 13px; }
 .nba-root .mt-inj-row span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 760px) {
   .nba-root .parlay.matchup { right: 8px; left: 8px; width: auto; }
   .nba-root .mt-lineups, .nba-root .mt-depths { flex-direction: column; }
 }
+
+/* ---- centred modals (score explainer, matchup) */
+.nba-root .parlay.info, .nba-root .parlay.matchup {
+  right: auto; bottom: auto; left: 50%; top: 50%; transform: translate(-50%, -50%);
+}
+
+/* ---- expanded-row furniture */
+.nba-root .panelbox { border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.015); padding: 12px 14px; margin-top: 10px; overflow-x: auto; }
+.nba-root .panelbox table.seasons { margin: 0; }
+.nba-root .detail-head .who { display: inline-flex; align-items: center; gap: 8px; }
+.nba-root .detail-head .who .chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 2px 7px; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--accent); }
+.nba-root tr.detail td { background: var(--detail-bg); }
+
+/* chart: gold line marker, gold highlight on the hovered game */
+.nba-root .chart .lineMark { stroke: var(--accent); stroke-dasharray: 5 4; opacity: .85; }
+.nba-root .chart .bar { transition: fill .12s; cursor: pointer; }
+.nba-root .chart .bar:hover { fill: var(--accent) !important; }
+.nba-root .chart g:hover .val { fill: var(--accent); font-weight: 700; }
+.nba-root .swap { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); cursor: pointer; width: 20px; height: 20px; line-height: 1; font-size: 11px; padding: 0; }
+.nba-root .swap:hover { border-color: var(--accent); color: var(--accent); }
