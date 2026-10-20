@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { calcRow, favKey, modelRows, normalize, prepareBoard } from "./lib/board";
+import { calcRow, legKey, modelRows, normalize, prepareBoard } from "./lib/board";
 import { usePersistentState } from "./lib/usePersistentState";
 import { ASCENDING_FIRST, getColumns } from "./components/columns";
 import { Check, Dropdown } from "./components/Dropdown";
 import { FilterBar } from "./components/FilterBar";
 import { MarketsPopover } from "./components/MarketsPopover";
 import { Pager } from "./components/Pager";
+import { ParlayBuilder } from "./components/ParlayBuilder";
 import { PropTable } from "./components/PropTable";
 
 // Fixed page size; the old picker was more clutter than the choice was worth.
@@ -58,8 +59,9 @@ function Board({ D }) {
   const [games, setGames] = useState(() => D.games.filter(g => g.date === firstDate).map(g => g.id));
   const [alt, setAlt] = useState(false);
   const [all, setAll] = useState(D.bookRows.length === 0);
-  const [favList, setFavList] = usePersistentState("favs", []);
-  const favs = useMemo(() => new Set(favList), [favList]);
+  const [legList, setLegList] = usePersistentState("parlay", []);
+  const legs = useMemo(() => new Set(legList.map(l => l.k)), [legList]);
+  const [parlayOpen, setParlayOpen] = useState(false);
   // Stored as the HIDDEN set rather than the visible one: a column that appears
   // later (a newly added season, say) is then shown by default, instead of being
   // silently dropped because it was missing from a visible-list saved before it
@@ -74,7 +76,7 @@ function Board({ D }) {
         // they became one-per-season, so they are absent from every saved list
         // and must not be inferred as hidden - otherwise upgrading wipes them.
         return columns
-          .filter(c => !c.k.startsWith("s:") && !wasVisible.has(c.k))
+          .filter(c => c.l && !c.k.startsWith("s:") && !wasVisible.has(c.k))
           .map(c => c.k);
       }
     } catch { /* storage blocked */ }
@@ -108,7 +110,7 @@ function Board({ D }) {
       .map(r => [col.sort(r, ctx), r])
       .sort(([x], [y]) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x < y ? -1 : x > y ? 1 : 0) * sort.dir))
       .map(([, r]) => r);
-  }, [D, columns, side, query, cats, games, alt, all, favs, custom, sort]);
+  }, [D, columns, side, query, cats, games, alt, all, custom, sort]);
 
   const pages = Math.max(1, Math.ceil(rows.length / per));
   const pageNow = Math.min(page, pages - 1);
@@ -121,10 +123,23 @@ function Board({ D }) {
     if (i >= 0) setPage(Math.floor(i / per));
   }, [custom]);
 
-  const onFav = useCallback(r => {
-    const k = favKey(r);
-    setFavList(list => (list.includes(k) ? list.filter(x => x !== k) : [...list, k]));
-  }, [setFavList]);
+  // Legs snapshot what was on screen when they were added, so they survive
+  // filter changes and an over/under flip - a leg is one specific bet.
+  const onAddLeg = useCallback((r, sideNow) => {
+    const k = legKey(r, sideNow);
+    setLegList(list => {
+      if (list.some(l => l.k === k)) return list.filter(l => l.k !== k);
+      return [...list, {
+        k, pid: r.pid, cat: r.cat, line: r.c.L, side: sideNow,
+        game: r.game, opp: r.opp, model: !!r.model,
+        book: r.c.best?.b ?? null, american: r.c.best?.o ?? null,
+        score: r.c.score, proj: r.c.proj,
+        l5avg: r.c.l5avg, l10avg: r.c.l10avg, l10: r.c.l10, rank: r.c.rank,
+      }];
+    });
+    setParlayOpen(true);
+  }, [setLegList]);
+  const onRemoveLeg = useCallback(k => setLegList(list => list.filter(l => l.k !== k)), [setLegList]);
   const onMarkets = useCallback((row, rect) => setMarkets({ row, rect }), []);
   const closeMarkets = useCallback(() => setMarkets(null), []);
   const onSort = k => setSort(s => (s.k === k ? { k, dir: -s.dir } : { k, dir: ASCENDING_FIRST.has(k) ? 1 : -1 }));
@@ -135,8 +150,10 @@ function Board({ D }) {
     return next;
   });
 
-  const shown = columns.filter(c => !hiddenCols.includes(c.k));
-  const ctx = { D, side, favs, custom, onFav, onMarkets };
+  // Columns with no header (the parlay + button) are not in the COLUMNS menu,
+  // so they must stay visible whatever a saved hidden-set happens to contain.
+  const shown = columns.filter(c => !c.l || !hiddenCols.includes(c.k));
+  const ctx = { D, side, legs, custom, onAddLeg, onMarkets };
 
   return (
     <>
@@ -157,6 +174,9 @@ function Board({ D }) {
         <button type="button" onClick={() => downloadCsv(rows, shown, ctx, `nba-props-${side}-${D.meta.today}.csv`)}>
           ⤓ EXPORT
         </button>
+        <button type="button" className={parlayOpen ? "on" : ""} onClick={() => setParlayOpen(x => !x)}>
+          ⊕ PARLAY{legList.length ? ` (${legList.length})` : ""}
+        </button>
       </div>
 
       <PropTable D={D} rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
@@ -168,6 +188,10 @@ function Board({ D }) {
         onPage={p => { setPage(p); document.querySelector(".wrap")?.scrollTo(0, 0); }} />
 
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
+      {parlayOpen && (
+        <ParlayBuilder D={D} legs={legList} onRemove={onRemoveLeg}
+          onClear={() => setLegList([])} onClose={() => setParlayOpen(false)} />
+      )}
     </>
   );
 }

@@ -77,8 +77,10 @@
 .nba-root td.l { text-align: left; }
 .nba-root .player { display: flex; align-items: center; gap: 8px; }
 .nba-root .player img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--panel2); }
-.nba-root .heart { background: none; border: 0; cursor: pointer; font-size: 17px; color: var(--muted); }
-.nba-root .heart.on { color: var(--neg); }
+/* ---- parlay + button (first column) */
+.nba-root .addleg { background: none; border: 1px solid var(--line); border-radius: 4px; width: 22px; height: 22px; line-height: 1; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--muted); }
+.nba-root .addleg:hover { border-color: var(--accent); color: var(--accent); }
+.nba-root .addleg.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 .nba-root .tag { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; margin-left: 5px; vertical-align: 1px; }
 .nba-root .tag.alt { background: var(--accent-dim); color: var(--accent); }
 .nba-root .tag.model { background: var(--line); color: var(--muted); }
@@ -121,3 +123,31 @@
 
 /* Fill the tab's flex cell; the standalone app relied on <body>. */
 .nba-root { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+
+/* ---- parlay builder panel */
+.nba-root .parlay { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: 380px; max-height: min(70vh, 680px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
+.nba-root .parlay header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: .08em; color: var(--accent); }
+.nba-root .parlay header .dim { letter-spacing: 0; }
+.nba-root .parlay header .x, .nba-root .parlay .leg-right .x { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0 2px; }
+.nba-root .parlay header .x:hover, .nba-root .parlay .leg-right .x:hover { color: var(--neg); }
+.nba-root .parlay-empty { margin: 0; padding: 28px 18px; text-align: center; color: var(--muted); }
+.nba-root .legs { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; }
+.nba-root .legs li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.nba-root .legs img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: var(--panel2); flex-shrink: 0; }
+.nba-root .leg-main { flex: 1; min-width: 0; }
+.nba-root .leg-top { display: flex; gap: 6px; align-items: baseline; }
+.nba-root .leg-top b { color: var(--text); }
+.nba-root .leg-prop { color: var(--accent); margin-top: 1px; }
+.nba-root .leg-stats { display: flex; flex-direction: column; gap: 1px; margin-top: 3px; font-size: 11px; color: var(--muted); }
+.nba-root .leg-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.nba-root .leg-right b { font-variant-numeric: tabular-nums; }
+.nba-root .leg-right .bk { font-size: 9px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+.nba-root .parlay footer { padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel2); border-radius: 0 0 7px 7px; }
+.nba-root .parlay-total { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); }
+.nba-root .parlay-total b { font-size: 20px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.nba-root .parlay-sub { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.nba-root .parlay-warn { margin-top: 6px; font-size: 11px; color: var(--neg); }
+
+@media (max-width: 700px) {
+  .nba-root .parlay { right: 8px; left: 8px; width: auto; }
+}

@@ -6,7 +6,9 @@ export const BOOKS = { FD: "FanDuel", UD: "Underdog" };
 
 export const normalize = s => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export const favKey = r => `${r.pid}|${r.cat}`;
+/** Identifies one parlay leg. Includes the side: over and under on the same
+    line are different bets. */
+export const legKey = (r, side) => `${r.key}|${side}`;
 
 export function prepareBoard(raw) {
   const I = {};

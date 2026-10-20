@@ -1,9 +1,9 @@
-import { favKey } from "../lib/board";
+import { legKey } from "../lib/board";
 import { decimalOdds, fmt1, fmtOdds, gameText, pctText } from "../lib/format";
 import { HeatCell, MatchupCell, ScoreRing } from "./cells";
 
 // Each column: k (id), l (header), td(row, ctx) -> <td>, sort(row, ctx) -> value, csv(row, ctx) -> text.
-// ctx = { D, side, favs, custom, onFav, onMarkets }
+// ctx = { D, side, legs, custom, onAddLeg, onMarkets }
 
 const sideChar = side => (side === "over" ? "o" : "u");
 const beats = (x, L, side) => (side === "over" ? x > L : x < L);
@@ -17,13 +17,16 @@ export function getColumns(D) {
   const P = r => D.players[r.pid];
   return [
     {
-      k: "fav", l: "", nosort: true,
+      k: "leg", l: "", nosort: true,
       td: (r, x) => {
-        const on = x.favs.has(favKey(r));
+        const on = x.legs.has(legKey(r, x.side));
         return (
           <td>
-            <button type="button" className={`heart${on ? " on" : ""}`} title="Favorite"
-              onClick={e => { e.stopPropagation(); x.onFav(r); }}>{on ? "♥" : "♡"}</button>
+            <button type="button" className={`addleg${on ? " on" : ""}`}
+              title={on ? "Remove from parlay" : "Add to parlay"}
+              onClick={e => { e.stopPropagation(); x.onAddLeg(r, x.side); }}>
+              {on ? "✓" : "+"}
+            </button>
           </td>
         );
       },
