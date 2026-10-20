@@ -9,12 +9,23 @@ export const heatStep = p =>
     : p <= 0.27 ? "r4" : p <= 0.35 ? "r3" : p <= 0.43 ? "r2" : p <= 0.495 ? "r1"
     : "mid";
 
+/** Thin bar under the value, with a tick at the 50% baseline. */
+function Meter({ p }) {
+  return (
+    <span className="meter" aria-hidden="true">
+      <span className="fill" style={{ width: `${Math.max(1.5, p * 100)}%` }} />
+      <span className="base" />
+    </span>
+  );
+}
+
 export function HeatCell({ a }) {
   if (!a.n) return <td className="heat"><span className="dim">—</span></td>;
   return (
     <td className={`heat ${heatStep(a.p)}`} title={`${a.h} of ${a.n}`}>
       <b>{Math.round(a.p * 100)}%</b>
       <small>{a.h}/{a.n}</small>
+      <Meter p={a.p} />
     </td>
   );
 }

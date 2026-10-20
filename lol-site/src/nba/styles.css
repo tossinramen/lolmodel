@@ -98,27 +98,43 @@
 .nba-root .odds b { min-width: 36px; }
 .nba-root .odds .bk { font-size: 9px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
 .nba-root .odds::before { content: "Markets"; position: absolute; top: -8px; left: 6px; font-size: 9px; color: var(--muted); background: var(--panel); padding: 0 3px; }
-/* Hit-rate cells carry a diverging fill: green above 50% deepening toward 90%,
-   red below deepening downward, with a neutral only at dead-even. Steps are
-   lightness-monotone per arm; each one's ink was picked so the value clears
-   4.5:1 on it, which is why the two brightest greens flip to dark ink. */
-.nba-root td.heat, .nba-root td.mu { color: var(--text); min-width: 84px; }
+/* Hit-rate cells are tinted rather than filled: a low-opacity gradient of the
+   tone, glowing up from the bar, over the page background - the same treatment
+   the draft page gives its player rows. Opacity carries the magnitude, so the
+   shade deepens toward 90% without the cell becoming a solid block. Every step
+   keeps light ink above 5.6:1. */
+.nba-root td.heat, .nba-root td.mu {
+  --tone: 90, 100, 114;          /* neutral by default */
+  --a: .06;
+  color: var(--text); min-width: 84px;
+  background:
+    linear-gradient(180deg, rgba(var(--tone), calc(var(--a) * .45)) 0%,
+                            rgba(var(--tone), var(--a)) 100%),
+    radial-gradient(130% 90% at 50% 118%, rgba(var(--tone), calc(var(--a) * .85)) 0%,
+                                          rgba(var(--tone), 0) 72%),
+    var(--bg);
+}
 .nba-root td.heat b, .nba-root td.mu b { display: block; font-size: 14px; font-weight: 600; line-height: 1.2; }
-.nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 11px; opacity: .85; line-height: 1.3; }
+.nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 11px; color: var(--muted); line-height: 1.3; }
 
-.nba-root td.g1 { background: #123d22; }
-.nba-root td.g2 { background: #15512c; }
-.nba-root td.g3 { background: #186938; }
-.nba-root td.g4 { background: #17743d; }
-.nba-root td.g5 { background: #219e53; color: var(--bg); }
-.nba-root td.g6 { background: #27b863; color: var(--bg); }
-.nba-root td.mid { background: #272d36; }
-.nba-root td.r1 { background: #582026; }
-.nba-root td.r2 { background: #75262d; }
-.nba-root td.r3 { background: #942f38; }
-.nba-root td.r4 { background: #b23943; }
-/* On the bright steps the sample size needs more weight to stay readable. */
-.nba-root td.g5 small, .nba-root td.g6 small { opacity: .75; }
+/* Green above 50% deepening toward 90%, red below deepening downward. */
+.nba-root td.g1 { --tone: 63, 191, 106; --a: .10; }
+.nba-root td.g2 { --tone: 63, 191, 106; --a: .16; }
+.nba-root td.g3 { --tone: 63, 191, 106; --a: .22; }
+.nba-root td.g4 { --tone: 63, 191, 106; --a: .30; }
+.nba-root td.g5 { --tone: 63, 191, 106; --a: .38; }
+.nba-root td.g6 { --tone: 63, 191, 106; --a: .48; }
+.nba-root td.mid { --tone: 90, 100, 114; --a: .06; }
+.nba-root td.r1 { --tone: 232, 64, 87; --a: .12; }
+.nba-root td.r2 { --tone: 232, 64, 87; --a: .20; }
+.nba-root td.r3 { --tone: 232, 64, 87; --a: .30; }
+.nba-root td.r4 { --tone: 232, 64, 87; --a: .42; }
+
+/* The bar sits inside the box under the value and wears the solid tone, so the
+   exact figure stays readable while the tint carries the impression. */
+.nba-root .meter { position: relative; display: block; height: 4px; margin: 5px auto 0; width: 58px; background: rgba(0, 0, 0, .35); border-radius: 2px; overflow: hidden; }
+.nba-root .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 2px 2px 0; background: rgb(var(--tone)); }
+.nba-root .meter .base { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: rgba(0, 0, 0, .55); }
 
 /* Streak: single-hue ordinal ramp, brighter = longer. 0 sits off the ramp. */
 .nba-root td.streak { font-weight: 700; font-variant-numeric: tabular-nums; }
