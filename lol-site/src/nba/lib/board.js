@@ -40,7 +40,10 @@ export function prepareBoard(raw) {
     cur: raw.meta.seasons.length - 1,
     last: raw.meta.seasons.length - 2,
     gamesById: Object.fromEntries(raw.games.map(g => [g.id, g])),
-    nameKey: Object.fromEntries(Object.entries(raw.players).map(([id, p]) => [id, normalize(p.n)])),
+    // Name AND team, so the search box matches "lebron" or "PHI" alike.
+    searchKey: Object.fromEntries(
+      Object.entries(raw.players).map(([id, p]) => [id, `${normalize(p.n)} ${normalize(p.t || "")}`])),
+    teamList: [...new Set(Object.values(raw.players).map(p => p.t).filter(Boolean))].sort(),
     mainLines: new Set(bookRows.filter(r => r.main).map(r => `${r.pid}|${r.cat}|${r.game}`)),
   };
 }

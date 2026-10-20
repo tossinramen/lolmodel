@@ -56,13 +56,12 @@
 .nba-root .toggle input:checked + i { background: var(--accent-dim); }
 .nba-root .toggle input:checked + i::after { left: 16px; background: var(--accent); }
 .nba-root .toggle input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
-.nba-root .count { color: var(--muted); font-variant-numeric: tabular-nums; }
-/* ---- toolbar */
-.nba-root .tools { display: flex; gap: 16px; align-items: center; padding: 8px 16px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .05em; flex-wrap: wrap; }
-.nba-root .tools > button, .nba-root .tools .dd > button { background: none; border: 0; color: var(--accent); font-weight: 700; cursor: pointer; padding: 4px 0; min-width: 0; }
-.nba-root .tools .dd > button::after { content: ""; }
-.nba-root .tools button.on { color: var(--text); }
-.nba-root .tools .meta { margin-left: auto; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+.nba-root .count { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
+/* ---- bar button (parlay) */
+.nba-root .barbtn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; color: var(--accent); font-weight: 700; font-size: 12px; letter-spacing: .04em; cursor: pointer; }
+.nba-root .barbtn:hover { border-color: var(--accent); }
+.nba-root .barbtn.on { background: var(--accent-dim); border-color: var(--accent); }
+
 /* ---- table */
 /* Was max-height: calc(100vh - 170px) when this app owned the viewport.
    Inside the LoL shell it sits under a 52px tab bar, so it flexes instead. */
@@ -141,7 +140,6 @@
   .nba-root .field, .nba-root .dd > button { min-width: 0; width: 100%; }
   .nba-root .bar .dd { flex: 1 1 45%; }
   .nba-root .wrap { margin: 0 8px; }
-  .nba-root .tools { padding: 8px; }
 }
 
 /* Fill the tab's flex cell; the standalone app relied on <body>. */

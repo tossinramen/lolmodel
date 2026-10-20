@@ -13,7 +13,7 @@ function Toggle({ checked, onChange, title, children }) {
 
 const toggleIn = (list, item, on) => (on ? [...list, item] : list.filter(x => x !== item));
 
-export function FilterBar({ D, f, set, count }) {
+export function FilterBar({ D, f, set, count, cols, parlay }) {
   const byDate = [];
   for (const g of D.games) {
     if (byDate.at(-1)?.date !== g.date) byDate.push({ date: g.date, games: [] });
@@ -29,8 +29,22 @@ export function FilterBar({ D, f, set, count }) {
         ))}
       </div>
 
-      <input className="field" placeholder="Search Player" autoComplete="off"
+      <input className="field" placeholder="Search player or team" autoComplete="off"
         value={f.query} onChange={e => set.query(e.target.value)} />
+
+      <Dropdown label="Teams"
+        value={f.teams.length === D.teamList.length ? "all" : `${f.teams.length} selected`}>
+        <div className="acts">
+          <button type="button" className="linkbtn" onClick={() => set.teams(D.teamList)}>All</button>
+          <button type="button" className="linkbtn" onClick={() => set.teams([])}>None</button>
+        </div>
+        {D.teamList.map(t => (
+          <Check key={t} checked={f.teams.includes(t)}
+            onChange={on => set.teams(toggleIn(f.teams, t, on))}>
+            {t}
+          </Check>
+        ))}
+      </Dropdown>
 
       <Dropdown label="Categories" value={`${f.cats.length} selected`}>
         <div className="acts">
@@ -69,12 +83,25 @@ export function FilterBar({ D, f, set, count }) {
         )}
       </Dropdown>
 
+      <Dropdown label="Columns" value={`${cols.shownCount} shown`}>
+        {cols.all.filter(c => c.l).map(c => (
+          <Check key={c.k} checked={!cols.hidden.includes(c.k)}
+            onChange={on => cols.setHidden(h => (on ? h.filter(x => x !== c.k) : [...h, c.k]))}>
+            {c.l}
+          </Check>
+        ))}
+      </Dropdown>
+
       <Toggle checked={f.alt} onChange={set.alt}>Show Alt Lines</Toggle>
       <Toggle checked={f.all} onChange={set.all}
         title="Add every rostered player in the selected games, using a model line where no book has one">
         All Players
       </Toggle>
       <span className="count">{count}</span>
+      <button type="button" className={`barbtn${parlay.open ? " on" : ""}`}
+        onClick={() => parlay.setOpen(x => !x)}>
+        ⊕ PARLAY{parlay.count ? ` (${parlay.count})` : ""}
+      </button>
     </header>
   );
 }
