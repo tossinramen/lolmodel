@@ -18,10 +18,10 @@ export function HeatCell({ a }) {
 
 export function ScoreRing({ score }) {
   if (score == null) return "—";
-  const color = score >= 70 ? "#3fbf68" : score >= 60 ? "#e0b030" : "#d0505a";
+  const color = score >= 70 ? "var(--pos)" : score >= 60 ? "var(--accent)" : "var(--neg)";
   return (
     <svg className="ring" width="32" height="32" viewBox="0 0 36 36" role="img" aria-label={`Score ${score}`}>
-      <circle cx="18" cy="18" r="15" fill="none" stroke="#2a2e37" strokeWidth="3" />
+      <circle cx="18" cy="18" r="15" fill="none" stroke="var(--line)" strokeWidth="3" />
       <circle cx="18" cy="18" r="15" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round"
         strokeDasharray={`${(score / 100) * 94.25} 94.25`} transform="rotate(-90 18 18)" />
       <text x="18" y="22" textAnchor="middle">{score}</text>
@@ -40,7 +40,8 @@ export function MatchupCell({ D, r, side }) {
   if (rank) {
     const good = side === "over" ? rank >= 21 : rank <= 10;
     const bad = side === "over" ? rank <= 10 : rank >= 21;
-    bg = good ? "var(--g2)" : bad ? "var(--r1)" : "var(--gold)";
+    // Not var(--gold): these cells print white text, which is unreadable on it.
+    bg = good ? "var(--g2)" : bad ? "var(--r1)" : "var(--accent-dim)";
   }
   const tip = rank
     ? `${r.opp} allows ${allowed} ${D.cats[r.cat]} per game to ${GROUP_NAME[D.players[r.pid].g]} (rank ${rank}/30, 30 = most allowed)`
