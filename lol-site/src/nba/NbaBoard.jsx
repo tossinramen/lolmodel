@@ -58,7 +58,27 @@ function Board({ D }) {
   const [favOnly, setFavOnly] = useState(false);
   const [favList, setFavList] = usePersistentState("favs", []);
   const favs = useMemo(() => new Set(favList), [favList]);
-  const [visible, setVisible] = usePersistentState("cols", columns.filter(c => !c.hidden).map(c => c.k));
+  // Stored as the HIDDEN set rather than the visible one: a column that appears
+  // later (a newly added season, say) is then shown by default, instead of being
+  // silently dropped because it was missing from a visible-list saved before it
+  // existed. Migrates once from the old `cols` key so prior choices survive.
+  const initialHidden = useMemo(() => {
+    try {
+      const old = localStorage.getItem("nbaprops.cols");
+      if (old) {
+        const wasVisible = new Set(JSON.parse(old));
+        // Only carry over hides for keys that old list could have known about.
+        // The season columns were re-keyed ("sLast"/"sCur" -> "s:<label>") when
+        // they became one-per-season, so they are absent from every saved list
+        // and must not be inferred as hidden - otherwise upgrading wipes them.
+        return columns
+          .filter(c => !c.k.startsWith("s:") && !wasVisible.has(c.k))
+          .map(c => c.k);
+      }
+    } catch { /* storage blocked */ }
+    return columns.filter(c => c.hidden).map(c => c.k);
+  }, [columns]);
+  const [hiddenCols, setHiddenCols] = usePersistentState("colsHidden", initialHidden);
   const [sort, setSort] = useState({ k: "score", dir: -1 });
   const [per, setPer] = usePersistentState("per", 100);
   const [page, setPage] = useState(0);
@@ -114,7 +134,7 @@ function Board({ D }) {
     return next;
   });
 
-  const shown = columns.filter(c => visible.includes(c.k));
+  const shown = columns.filter(c => !hiddenCols.includes(c.k));
   const ctx = { D, side, favs, custom, onFav, onMarkets };
   const books = [...new Set(D.props.flatMap(p => p.books.map(b => BOOKS[b.b] || b.b)))].join(", ") || "none";
 
@@ -128,8 +148,8 @@ function Board({ D }) {
       <div className="tools">
         <Dropdown value="▥ COLUMNS">
           {columns.filter(c => c.l).map(c => (
-            <Check key={c.k} checked={visible.includes(c.k)}
-              onChange={on => setVisible(v => (on ? [...v, c.k] : v.filter(x => x !== c.k)))}>
+            <Check key={c.k} checked={!hiddenCols.includes(c.k)}
+              onChange={on => setHiddenCols(h => (on ? h.filter(x => x !== c.k) : [...h, c.k]))}>
               {c.l}
             </Check>
           ))}

@@ -100,10 +100,15 @@ export function calcRow(D, r, side, customLine) {
     return s.length ? s.reduce((a, b) => a + b, 0) / s.length : null;
   };
 
+  // One entry per season in meta.seasons (oldest first), so adding a season to
+  // SEASONS in nbaprops/config.py surfaces a column without touching this file.
+  // sLast/sCur stay as named aliases because the score below weights them.
+  const bySeason = D.meta.seasons.map((_, i) => agg(g => g[3] === i));
   const c = {
     L,
-    sLast: D.last >= 0 ? agg(g => g[3] === D.last) : none,
-    sCur: agg(g => g[3] === D.cur),
+    seasons: bySeason,
+    sLast: D.last >= 0 ? bySeason[D.last] : none,
+    sCur: bySeason[D.cur],
     h2h: r.opp ? agg(g => g[1] === r.opp) : none,
     l5: agg(null, 5), l10: agg(null, 10), l20: agg(null, 20),
     l5avg: avg(5), l10avg: avg(10),

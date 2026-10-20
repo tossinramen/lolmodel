@@ -94,8 +94,9 @@ export function getColumns(D) {
       csv: r => `${r.opp} ${r.c.rank ?? ""}`.trim(),
       td: (r, x) => <MatchupCell D={D} r={r} side={x.side} />,
     },
-    ...(D.last >= 0 ? [heatColumn("sLast", D.meta.seasons[D.last], r => r.c.sLast)] : []),
-    heatColumn("sCur", D.meta.seasons[D.cur], r => r.c.sCur),
+    // One column per season, oldest first. Keyed by the season label so the key
+    // stays meaningful as seasons roll over.
+    ...D.meta.seasons.map((label, i) => heatColumn(`s:${label}`, label, r => r.c.seasons[i])),
     heatColumn("h2h", "H2H", r => r.c.h2h),
     heatColumn("l5", "L5", r => r.c.l5),
     heatColumn("l10", "L10", r => r.c.l10),

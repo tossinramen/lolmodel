@@ -15,7 +15,7 @@ ET = ZoneInfo("America/New_York")
 
 # Oldest first. The last entry is treated as the current season and is
 # re-downloaded on every run; earlier seasons are cached after the first pull.
-SEASONS = ["2025-26", "2026-27"]
+SEASONS = ["2024-25", "2025-26", "2026-27"]
 CURRENT_SEASON = SEASONS[-1]
 
 # nba_api season types to pull for every season.

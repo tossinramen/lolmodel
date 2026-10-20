@@ -55,8 +55,9 @@ export function DetailRow({ D, r, side, colSpan, hasCustom, onLine }) {
       <td colSpan={colSpan}>
         <div className="detail-head">
           <span><b>{P.n}</b> · {P.t} · {P.p} · {P.x ? `${P.x} yrs` : "Rookie"}</span>
-          {D.last >= 0 && <span>{D.meta.seasons[D.last]}: <b>{seasonAvg(D, r, D.last)}</b></span>}
-          <span>{D.meta.seasons[D.cur]}: <b>{seasonAvg(D, r, D.cur)}</b></span>
+          {D.meta.seasons.map((label, i) => (
+            <span key={label}>{label}: <b>{seasonAvg(D, r, i)}</b></span>
+          ))}
           {books && <span>{books}</span>}
           <label>
             Line{" "}
