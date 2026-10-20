@@ -5,6 +5,8 @@ import { decimalOdds } from "./format";
 
 const PRIOR_GAMES = 10;   // pseudo-games pulling a thin sample back toward 50%
 const MAX_LEGS = 6;
+// Legs cheaper than this barely move the payout and just pad the slip.
+const MIN_LEG_DEC = 1.1;
 
 /** Blend of the hit rates we actually have, shrunk toward 50% by sample size.
  *  This is the Score column's hit-rate half on its own - Score also folds in
@@ -36,8 +38,10 @@ function paretoFront(legs) {
   return out;
 }
 
-/** Every priced line in a game, both sides, as candidate legs grouped by player. */
-export function candidates(D, gameId) {
+/** Every priced line in a game, both sides, as candidate legs grouped by player.
+ *  `minDec` drops near-certain filler; `maxDec` keeps any single leg from being
+ *  longer than the whole parlay is meant to pay. */
+export function candidates(D, gameId, { minDec = MIN_LEG_DEC, maxDec = Infinity } = {}) {
   const byPlayer = new Map();
   for (const r of D.bookRows) {
     if (r.game !== gameId || !r.books.length) continue;
@@ -45,7 +49,7 @@ export function candidates(D, gameId) {
       const row = calcRow(D, r, side);
       const dec = decimalOdds(row.c.best?.o);
       const p = modelProb(row.c);
-      if (dec == null || p == null) continue;
+      if (dec == null || p == null || dec < minDec || dec > maxDec) continue;
       const leg = { pid: r.pid, cat: r.cat, line: row.c.L, side, dec, p,
                     book: row.c.best.b, american: row.c.best.o, main: r.main,
                     game: gameId, opp: r.opp, key: `${r.key}|${side}` };
@@ -65,7 +69,7 @@ const prob = legs => legs.reduce((a, l) => a * l.p, 1);
  *  move that buys the most price for the least probability - swapping a line or
  *  adding a player, whichever is better - until the target payout is reached. */
 export function buildParlay(D, gameId, { target = 2, minLegs = 3, maxLegs = MAX_LEGS } = {}) {
-  const players = candidates(D, gameId);
+  const players = candidates(D, gameId, { minDec: MIN_LEG_DEC, maxDec: target });
   if (players.length < minLegs) return null;
 
   const best = players

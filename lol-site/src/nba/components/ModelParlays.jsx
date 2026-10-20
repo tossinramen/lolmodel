@@ -101,14 +101,6 @@ export function ModelParlays({ D, games, target, setTarget, legs, setLegs, onClo
         </ul>
       )}
 
-      <footer>
-        <div className="parlay-warn">
-          The estimate is past hit rates, not a calibrated forecast, and legs from
-          one game move together - so it reads higher than the real chance and
-          sits above what the book implies almost every time. Use it to rank
-          these against each other, not as an edge over the book.
-        </div>
-      </footer>
     </aside>
   );
 }
