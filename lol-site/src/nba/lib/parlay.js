@@ -7,6 +7,10 @@ const PRIOR_GAMES = 10;   // pseudo-games pulling a thin sample back toward 50%
 const MAX_LEGS = 6;
 // Legs cheaper than this barely move the payout and just pad the slip.
 const MIN_LEG_DEC = 1.1;
+// Scoring/rebounding/assist markets only. Steals, blocks, turnovers and the
+// double/triple-double markets are low-count and swingy, so they are left out
+// of suggestions even though the board still lists them.
+const PARLAY_CATS = new Set(["pts", "reb", "ast", "pr", "pa", "ra", "pra"]);
 
 /** Blend of the hit rates we actually have, shrunk toward 50% by sample size.
  *  This is the Score column's hit-rate half on its own - Score also folds in
@@ -44,7 +48,7 @@ function paretoFront(legs) {
 export function candidates(D, gameId, { minDec = MIN_LEG_DEC, maxDec = Infinity } = {}) {
   const byPlayer = new Map();
   for (const r of D.bookRows) {
-    if (r.game !== gameId || !r.books.length) continue;
+    if (r.game !== gameId || !r.books.length || !PARLAY_CATS.has(r.cat)) continue;
     for (const side of ["over", "under"]) {
       const row = calcRow(D, r, side);
       const dec = decimalOdds(row.c.best?.o);
