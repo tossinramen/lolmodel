@@ -13,7 +13,7 @@ function Toggle({ checked, onChange, title, children }) {
 
 const toggleIn = (list, item, on) => (on ? [...list, item] : list.filter(x => x !== item));
 
-export function FilterBar({ D, f, set, count, cols, parlay, modelParlays, injuries }) {
+export function FilterBar({ D, f, set, count, cols, parlay, modelParlays, injuries, searchRef }) {
   const byDate = [];
   for (const g of D.games) {
     if (byDate.at(-1)?.date !== g.date) byDate.push({ date: g.date, games: [] });
@@ -29,7 +29,7 @@ export function FilterBar({ D, f, set, count, cols, parlay, modelParlays, injuri
         ))}
       </div>
 
-      <input className="field" placeholder="Search player or team" autoComplete="off"
+      <input ref={searchRef} className="field" placeholder="Search player or team" autoComplete="off"
         value={f.query} onChange={e => set.query(e.target.value)} />
 
       <Dropdown label="Categories" value={`${f.cats.length} selected`}>

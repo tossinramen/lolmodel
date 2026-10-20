@@ -53,6 +53,39 @@ function Board({ D }) {
 
   const [side, setSide] = useState("over");
   const [query, setQuery] = useState("");
+  const searchRef = useRef(null);
+
+  // Start typing anywhere and it lands in the search box, as on the draft
+  // page: only the first keystroke needs catching, since once the box has focus
+  // the browser types into it natively. Space is left alone so it still
+  // scrolls, modifier chords pass through, and Escape clears.
+  useEffect(() => {
+    const onKey = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = document.activeElement;
+      const inField = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" || el.isContentEditable);
+      if (e.key === "Escape") {
+        if (el === searchRef.current) { setQuery(""); searchRef.current.blur(); }
+        else if (!inField) setQuery("");
+        return;
+      }
+      if (inField) return;
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        setQuery(q => q.slice(0, -1));
+        return;
+      }
+      if (e.key.length === 1 && e.key !== " ") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        setQuery(q => q + e.key);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const [savedCats, setCats] = usePersistentState("cats", Object.keys(D.cats));
   const cats = useMemo(() => savedCats.filter(c => c in D.cats), [savedCats, D]);
   const [games, setGames] = useState(() => D.games.filter(g => g.date === firstDate).map(g => g.id));
@@ -202,6 +235,7 @@ function Board({ D }) {
       <FilterBar D={D}
         f={{ side, query, cats, games, alt, all }}
         set={{ side: setSide, query: setQuery, cats: setCats, games: setGames, alt: setAlt, all: setAll }}
+        searchRef={searchRef}
         count={`${rows.length}/${D.bookRows.length}`}
         cols={{ all: columns, hidden: hiddenCols, setHidden: setHiddenCols, shownCount: shown.length }}
         parlay={{ open: parlayOpen, setOpen: setParlayOpen, count: legList.length }}

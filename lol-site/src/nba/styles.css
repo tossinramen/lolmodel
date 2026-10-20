@@ -26,8 +26,8 @@
   --mid: #5a6472;
   --track: #1e2328;       /* score-ring track, near-invisible */
   --grid: #313a45;        /* hairline gridline, 1.64:1 - visible but recessive */
-  --rule: #3a4553;        /* 2px cell/row rules - neutral, no gold */
-  --rule-strong: #4f5d6e; /* outer table frame and box borders */
+  --rule: #574623;        /* 2px cell/row rules - dark gold, 2.19:1 on the page */
+  --rule-strong: #6b5629; /* outer frame, header rule, box borders - 2.83:1 */
   --row-hover: #10161d;
   --row-open: #141c24;
   --detail-bg: #07101a;
@@ -407,3 +407,8 @@
 .nba-root table.h2h-tbl td, .nba-root table.h2h-tbl th { white-space: nowrap; }
 .nba-root td.heat.clickable { cursor: pointer; }
 .nba-root td.heat.clickable:hover { filter: brightness(1.25); }
+
+/* Scrollbars hidden everywhere on the board - wheel, drag-to-pan, touch and
+   keyboard scrolling all still work. */
+.nba-root, .nba-root * { scrollbar-width: none; -ms-overflow-style: none; }
+.nba-root ::-webkit-scrollbar, .nba-root::-webkit-scrollbar { display: none; width: 0; height: 0; }
