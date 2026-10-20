@@ -4,13 +4,14 @@ import { usePersistentState } from "./lib/usePersistentState";
 import { ASCENDING_FIRST, getColumns } from "./components/columns";
 import { FilterBar } from "./components/FilterBar";
 import { MarketsPopover } from "./components/MarketsPopover";
-import { Pager } from "./components/Pager";
 import { ParlayBuilder } from "./components/ParlayBuilder";
 import { ModelParlays } from "./components/ModelParlays";
 import { PropTable } from "./components/PropTable";
 
-// Fixed page size; the old picker was more clutter than the choice was worth.
-const PER_PAGE = 100;
+// Rows are revealed a chunk at a time as you scroll, rather than paged.
+const CHUNK = 100;
+// How close to the bottom (px) before the next chunk is appended.
+const LOAD_AHEAD = 700;
 
 const HIDDEN_KEY = "nbaprops.colsHidden2";
 // Columns that became hidden-by-default after people already had saved state;
@@ -97,14 +98,13 @@ function Board({ D }) {
   }, [columns]);
   const [hiddenCols, setHiddenCols] = usePersistentState("colsHidden2", initialHidden);
   const [sort, setSort] = useState({ k: "score", dir: -1 });
-  const per = PER_PAGE;
-  const [page, setPage] = useState(0);
+  const [visible, setVisible] = useState(CHUNK);
   const [openKey, setOpenKey] = useState(null);
   const [custom, setCustom] = useState({}); // row key -> user-entered line
   const [markets, setMarkets] = useState(null); // { row, rect }
 
   // Back to page 1 whenever the filters change.
-  useEffect(() => setPage(0), [side, query, cats, games, teams, alt, all]);
+  useEffect(() => setVisible(CHUNK), [side, query, cats, games, teams, alt, all, sort]);
 
   const rows = useMemo(() => {
     const gameSet = new Set(games), catSet = new Set(cats);
@@ -127,15 +127,24 @@ function Board({ D }) {
       .map(([, r]) => r);
   }, [D, columns, side, query, cats, games, teams, alt, all, custom, sort]);
 
-  const pages = Math.max(1, Math.ceil(rows.length / per));
-  const pageNow = Math.min(page, pages - 1);
-  const pageRows = rows.slice(pageNow * per, (pageNow + 1) * per);
+  const pageRows = rows.slice(0, visible);
 
-  // After a custom line re-sorts the table, jump to wherever the open row landed.
+  // Append the next chunk as the bottom comes into view, and close any open
+  // markets popover - it is anchored to a row that has just moved.
+  const onScroll = e => {
+    if (markets) closeMarkets();
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < LOAD_AHEAD) {
+      setVisible(v => (v < rows.length ? v + CHUNK : v));
+    }
+  };
+
+  // After a custom line re-sorts the table, make sure the open row is still
+  // within the revealed range instead of falling past the end of it.
   useEffect(() => {
     if (!openKey) return;
     const i = rows.findIndex(r => r.key === openKey);
-    if (i >= 0) setPage(Math.floor(i / per));
+    if (i >= 0) setVisible(v => (i >= v ? i + CHUNK : v));
   }, [custom]);
 
   // Legs snapshot what was on screen when they were added, so they survive
@@ -183,11 +192,9 @@ function Board({ D }) {
 
       <PropTable D={D} rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
         openKey={openKey} onOpen={k => setOpenKey(o => (o === k ? null : k))} onLine={onLine}
-        onScroll={markets ? closeMarkets : undefined}
+        onScroll={onScroll}
         emptyText={`No props match these filters.${D.games.length && !games.length ? " Pick a game." : ""}`} />
 
-      <Pager page={pageNow} pages={pages} per={per} total={rows.length}
-        onPage={p => { setPage(p); document.querySelector(".wrap")?.scrollTo(0, 0); }} />
 
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
       {mpOpen && (

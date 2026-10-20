@@ -65,7 +65,9 @@
 /* ---- table */
 /* Was max-height: calc(100vh - 170px) when this app owned the viewport.
    Inside the LoL shell it sits under a 52px tab bar, so it flexes instead. */
-.nba-root .wrap { overflow: auto; margin: 0 16px; border: 1px solid var(--line); border-radius: 8px; flex: 1; min-height: 0; }
+/* Runs off the bottom of the viewport rather than sitting in a closed box:
+   no bottom border or radius, and no footer under it. */
+.nba-root .wrap { overflow: auto; margin: 0 16px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; flex: 1; min-height: 0; }
 .nba-root table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .nba-root th { position: sticky; top: 0; background: var(--panel); color: var(--text); font-weight: 600; font-size: 12px; padding: 12px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; cursor: pointer; z-index: 5; }
 .nba-root th + th { border-left: 1px solid var(--grid); }
@@ -139,9 +141,6 @@
 .nba-root .chart text { fill: var(--muted); font-size: 10px; }
 .nba-root .chart .val { fill: var(--text); font-size: 10px; font-weight: 600; }
 /* ---- pager / empty */
-.nba-root .pager { display: flex; justify-content: flex-end; align-items: center; gap: 14px; padding: 10px 16px; color: var(--muted); }
-.nba-root .pager button { background: none; border: 1px solid var(--line); border-radius: 5px; padding: 3px 10px; cursor: pointer; }
-.nba-root .pager button:disabled { opacity: .35; cursor: default; }
 .nba-root .empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 15px; }
 .nba-root .empty code { background: var(--panel2); padding: 2px 6px; border-radius: 4px; color: var(--text); }
 @media (max-width: 700px) {
