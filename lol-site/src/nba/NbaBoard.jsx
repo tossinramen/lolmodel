@@ -55,7 +55,6 @@ function Board({ D }) {
   const [games, setGames] = useState(() => D.games.filter(g => g.date === firstDate).map(g => g.id));
   const [alt, setAlt] = useState(false);
   const [all, setAll] = useState(D.bookRows.length === 0);
-  const [favOnly, setFavOnly] = useState(false);
   const [favList, setFavList] = usePersistentState("favs", []);
   const favs = useMemo(() => new Set(favList), [favList]);
   // Stored as the HIDDEN set rather than the visible one: a column that appears
@@ -87,7 +86,7 @@ function Board({ D }) {
   const [markets, setMarkets] = useState(null); // { row, rect }
 
   // Back to page 1 whenever the filters change.
-  useEffect(() => setPage(0), [side, query, cats, games, alt, all, favOnly]);
+  useEffect(() => setPage(0), [side, query, cats, games, alt, all]);
 
   const rows = useMemo(() => {
     const gameSet = new Set(games), catSet = new Set(cats);
@@ -96,7 +95,6 @@ function Board({ D }) {
     if (all) out = out.concat(modelRows(D, gameSet, cats));
     const q = normalize(query.trim());
     if (q) out = out.filter(r => D.nameKey[r.pid].includes(q));
-    if (favOnly) out = out.filter(r => favs.has(favKey(r)));
     out = out
       .map(r => calcRow(D, r, side, custom[r.key]))
       // Over-only markets (alt ladders, FanDuel DD/TD) can't be bet as unders, and vice versa.
@@ -107,7 +105,7 @@ function Board({ D }) {
       .map(r => [col.sort(r, ctx), r])
       .sort(([x], [y]) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x < y ? -1 : x > y ? 1 : 0) * sort.dir))
       .map(([, r]) => r);
-  }, [D, columns, side, query, cats, games, alt, all, favOnly, favs, custom, sort]);
+  }, [D, columns, side, query, cats, games, alt, all, favs, custom, sort]);
 
   const pages = Math.max(1, Math.ceil(rows.length / per));
   const pageNow = Math.min(page, pages - 1);
@@ -157,7 +155,6 @@ function Board({ D }) {
         <button type="button" onClick={() => downloadCsv(rows, shown, ctx, `nba-props-${side}-${D.meta.today}.csv`)}>
           ⤓ EXPORT
         </button>
-        <button type="button" className={favOnly ? "on" : ""} onClick={() => setFavOnly(x => !x)}>♥ FAVORITES</button>
         <span className="meta">
           Updated {D.meta.updated} · stats: {D.meta.source} · {Object.keys(D.players).length} players · books: {books}
         </span>
