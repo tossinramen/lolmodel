@@ -1,0 +1,206 @@
+"""Possession-by-possession NBA game engine.
+
+Each sim of a game:
+  - draws every player's minutes (around his projection; questionable players
+    may sit; minutes rescaled so each side fills 240), and the game's pace;
+  - plays possessions in turn. On each one a player on the floor uses it
+    (chance ~ his minutes share x usage rate): a turnover (maybe a steal),
+    free throws, or a 2 or 3. Misses are rebounded (offensive boards keep the
+    possession alive), makes are maybe assisted. Shooters, rebounders,
+    passers, stealers and blockers are chosen in proportion to their own
+    rates and time on the floor;
+  - late in a blowout the starters sit and the bench plays;
+  - a tie after 48 minutes goes to overtime.
+
+The result is a full box score per sim, so a player's points, rebounds,
+assists, threes and the team score all come out of the same game.
+"""
+import math
+import random
+from bisect import bisect_left
+from itertools import accumulate
+
+# stats per player, in this order
+MIN, PTS, REB, AST, STL, BLK, TOV, FGM, FGA, FG3M, FG3A, FTM, FTA, OREB, DREB, ACT = range(16)
+NSTAT = 16
+STAT_NAMES = ["min", "pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta",
+              "oreb", "dreb", "active"]
+
+MIN_SD = 0.16            # minutes spread as a share of a player's projection (on top of his own history)
+PACE_SD = 4.0            # possessions per team
+FORM_SD = 0.025          # per-game shooting form (multiplier sd) per side
+BLOWOUT = 18             # margin entering the 4th that empties the benches
+BLOWOUT_STARTER = 0.45   # starters' share of their usual floor time once it's out of hand
+AST_2, AST_3 = 0.52, 0.82
+P_STEAL = 0.52           # turnovers that are steals
+P_BLOCK = 0.115          # missed twos that were blocked
+P_AND1 = 0.022           # made shots with a free throw added
+
+
+class Side:
+    def __init__(self, team, players, tm):
+        """players: list of dicts (pid, min, min_sd, p_play, use, p3, p_ft, p_tov, fg2, fg3, ft,
+        oreb, dreb, ast, stl, blk); tm: team dict (pace, oreb_pct, mult)."""
+        self.team = team
+        self.players = players
+        self.tm = tm
+
+
+class Game:
+    def __init__(self, home, away, neutral=False):
+        self.sides = (home, away)
+        self.players = [p["pid"] for s in self.sides for p in s.players]
+        self.pidx = {p: i for i, p in enumerate(self.players)}
+        self.adj = [1.0, 1.0]        # offence make-probability multipliers (market anchoring)
+        self.neutral = neutral
+
+    def _minutes(self, R, side):
+        out = []
+        for p in side.players:
+            if p["p_play"] < 1.0 and R.random() >= p["p_play"]:
+                out.append(0.0)
+                continue
+            sd = math.hypot(p["min_sd"], MIN_SD * p["min"])
+            out.append(min(max(R.gauss(p["min"], sd), 0.0), 46.0) if p["min"] > 0 else 0.0)
+        tot = sum(out)
+        if tot <= 0:
+            return out
+        scale = 240.0 / tot
+        out = [min(m * scale, 46.0) for m in out]
+        return out
+
+    def run(self, R):
+        stats = [0] * (len(self.players) * NSTAT)
+        sides = self.sides
+        mins = [self._minutes(R, s) for s in sides]
+        base = [p["pid"] for p in sides[0].players], [p["pid"] for p in sides[1].players]
+        for si, s in enumerate(sides):
+            for j, p in enumerate(s.players):
+                i = self.pidx[p["pid"]] * NSTAT
+                if mins[si][j] > 0:
+                    stats[i + ACT] = 1
+        pace = (sides[0].tm["pace"] + sides[1].tm["pace"]) / 2
+        n_poss = max(int(round(R.gauss(pace, PACE_SD))), 70)
+        form = [R.gauss(1.0, FORM_SD) * self.adj[0], R.gauss(1.0, FORM_SD) * self.adj[1]]
+        score = [0, 0]
+
+        def weights(si, garbage):
+            ms = list(mins[si])
+            if garbage:
+                order = sorted(range(len(ms)), key=lambda j: -ms[j])[:5]
+                for j in order:
+                    ms[j] *= BLOWOUT_STARTER
+                tot = sum(ms) or 1.0
+                ms = [m * 240.0 / tot for m in ms]
+            P = sides[si].players
+            share = [m / 48.0 for m in ms]
+            return {
+                "use": list(accumulate(sh * p["use"] for sh, p in zip(share, P))),
+                "oreb": list(accumulate(sh * p["oreb"] for sh, p in zip(share, P))),
+                "dreb": list(accumulate(sh * p["dreb"] for sh, p in zip(share, P))),
+                "ast": [sh * p["ast"] for sh, p in zip(share, P)],
+                "stl": list(accumulate(sh * p["stl"] for sh, p in zip(share, P))),
+                "blk": list(accumulate(sh * p["blk"] for sh, p in zip(share, P))),
+                "min": ms,
+            }
+
+        W = [weights(0, False), weights(1, False)]
+        garbage = False
+
+        def pick(cum):
+            if not cum or cum[-1] <= 0:
+                return None
+            return bisect_left(cum, R.random() * cum[-1])
+
+        def possession(off):
+            de = 1 - off
+            P, D = sides[off].players, sides[de].players
+            w, wd = W[off], W[de]
+            tm = sides[off].tm
+            pts = 0
+            for _ in range(6):                     # offensive rebounds can extend it
+                j = pick(w["use"])
+                if j is None:
+                    return 0
+                p = P[j]
+                i = self.pidx[p["pid"]] * NSTAT
+                x = R.random()
+                if x < p["p_tov"]:
+                    stats[i + TOV] += 1
+                    if R.random() < P_STEAL:
+                        k = pick(wd["stl"])
+                        if k is not None:
+                            stats[self.pidx[D[k]["pid"]] * NSTAT + STL] += 1
+                    return pts
+                if x < p["p_tov"] + p["p_ft"]:
+                    for _ in range(2):
+                        stats[i + FTA] += 1
+                        if R.random() < p["ft"]:
+                            stats[i + FTM] += 1
+                            stats[i + PTS] += 1
+                            pts += 1
+                    return pts
+                three = R.random() < p["p3"]
+                stats[i + FGA] += 1
+                if three:
+                    stats[i + FG3A] += 1
+                make = R.random() < (p["fg3"] if three else p["fg2"]) * form[off]
+                if make:
+                    v = 3 if three else 2
+                    stats[i + FGM] += 1
+                    stats[i + PTS] += v
+                    pts += v
+                    if three:
+                        stats[i + FG3M] += 1
+                    if R.random() < (AST_3 if three else AST_2) * tm.get("ast_mult", 1.0):
+                        aw = list(w["ast"])
+                        aw[j] = 0.0
+                        k = pick(list(accumulate(aw)))
+                        if k is not None:
+                            stats[self.pidx[P[k]["pid"]] * NSTAT + AST] += 1
+                    if R.random() < P_AND1:
+                        stats[i + FTA] += 1
+                        if R.random() < p["ft"]:
+                            stats[i + FTM] += 1
+                            stats[i + PTS] += 1
+                            pts += 1
+                    return pts
+                if not three and R.random() < P_BLOCK:
+                    k = pick(wd["blk"])
+                    if k is not None:
+                        stats[self.pidx[D[k]["pid"]] * NSTAT + BLK] += 1
+                # rebound
+                if R.random() < tm["oreb_pct"]:
+                    k = pick(w["oreb"])
+                    if k is not None:
+                        ii = self.pidx[P[k]["pid"]] * NSTAT
+                        stats[ii + OREB] += 1
+                        stats[ii + REB] += 1
+                    continue
+                k = pick(wd["dreb"])
+                if k is not None:
+                    ii = self.pidx[D[k]["pid"]] * NSTAT
+                    stats[ii + DREB] += 1
+                    stats[ii + REB] += 1
+                return pts
+            return pts
+
+        q4 = int(n_poss * 0.75)
+        for t in range(n_poss):
+            if t == q4 and abs(score[0] - score[1]) >= BLOWOUT:
+                garbage = True
+                W = [weights(0, True), weights(1, True)]
+            first = 0 if t % 2 == 0 else 1
+            score[first] += possession(first)
+            score[1 - first] += possession(1 - first)
+        ot = 0
+        while score[0] == score[1] and ot < 4:
+            ot += 1
+            for t in range(max(int(round(n_poss * 5 / 48)), 8)):
+                score[t % 2] += possession(t % 2)
+        # minutes played (garbage time took some from the starters)
+        for si, s in enumerate(sides):
+            ms = W[si]["min"] if not garbage else [0.75 * a + 0.25 * b for a, b in zip(mins[si], W[si]["min"])]
+            for j, p in enumerate(s.players):
+                stats[self.pidx[p["pid"]] * NSTAT + MIN] = int(round(ms[j] + (5 * ot if ms[j] > 30 else 0)))
+        return score, stats
