@@ -153,13 +153,17 @@ def main():
     rows.sort(key=lambda r: (r["date"], r["home"]), reverse=True)
     rec = lambda xs: {"w": sum(x["result"] == "W" for x in xs), "l": sum(x["result"] == "L" for x in xs),
                       "p": sum(x["result"] == "P" for x in xs)}
+    def season_picks(xs):
+        return {"spread": rec(xs),
+                "by_edge": [{"label": lab, **rec([r for r in xs if lo <= r["edge"] < hi])}
+                            for lab, lo, hi in (("under 2", 0, 2), ("2 to 4", 2, 4), ("4 to 7", 4, 7), ("7+", 7, 99))],
+                "by_week": [{"week": wk, **rec([r for r in xs if r["week"] == wk])} for wk in sorted({r["week"] for r in xs})],
+                "list": xs}
+    by_season = {s_: season_picks([r for r in rows if r["season"] == s_]) for s_ in SEASONS
+                 if any(r["season"] == s_ for r in rows)}
     cur = [r for r in rows if r["season"] == SEASONS[-1]] or [r for r in rows if r["season"] == SEASONS[0]]
     show_season = cur[0]["season"] if cur else SEASONS[0]
-    picks = {"spread": rec(cur),
-             "by_edge": [{"label": lab, **rec([r for r in cur if lo <= r["edge"] < hi])}
-                         for lab, lo, hi in (("under 2", 0, 2), ("2 to 4", 2, 4), ("4 to 7", 4, 7), ("7+", 7, 99))],
-             "by_week": [{"week": wk, **rec([r for r in cur if r["week"] == wk])} for wk in sorted({r["week"] for r in cur})],
-             "list": cur}
+    picks = season_picks(cur)
     long_run = []
     for s_, x in D[D.pred.notna() & D.margin.notna() & D.home_line.notna()].groupby("season"):
         sp = -x.home_line
@@ -184,7 +188,7 @@ def main():
         props = json.loads(OUT_JSON.read_text(encoding="utf-8")).get("props_check") if OUT_JSON.exists() else None
     out = {"meta": {"sport": "nba", "season": show_season, "seasons": SEASONS, "sims": args.sims, "unit": "week",
                     "generated": datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET")},
-           "picks": picks if cur else None, "long_run": long_run, "props_check": props, "rule": {"shrink": M.SHRINK},
+           "picks": picks if cur else None, "picks_by_season": by_season, "long_run": long_run, "props_check": props, "rule": {"shrink": M.SHRINK},
            "weeks": weeks[::-1]}
     OUT_JSON.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     sp = picks["spread"]

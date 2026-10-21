@@ -497,7 +497,8 @@ function PastResults() {
   if (!past) return <p className="dim sim-empty">Loading past sims…</p>;
   const games = wk === "season" ? [] : (wkObj?.games || wkData?.games || []);
   const g = games.find(x => x.game_id === sel) || games[0];
-  const rec = past.picks?.by_week?.find(w => w.week === wk) || (wkObj && wkObj.w != null ? wkObj : null);
+  const rec = (past.picks_by_season?.[curSeason] || past.picks)?.by_week?.find(w => w.week === wk)
+    || (wkObj && wkObj.w != null ? wkObj : null);
   const pick = w => { setWeek(w); setSel(null); };
   return (
     <>
@@ -521,7 +522,7 @@ function PastResults() {
         <span className="dim sim-weeknote">{past.meta.sims.toLocaleString()} sims per game, using only what was known before {nba ? "tip-off" : "kickoff"}</span>
       </div>
       {wk === "season" ? (
-        <div className="sim-body"><PastSummary past={past} /></div>
+        <div className="sim-body"><PastSummary past={past} season={curSeason} /></div>
       ) : wkObj?.file && !wkObj.games && !wkData ? (
         <p className="dim sim-empty">{wkErr ? "Couldn't load this week." : "Loading week…"}</p>
       ) : (
@@ -536,16 +537,16 @@ function PastResults() {
   );
 }
 
-function PastSummary({ past }) {
+function PastSummary({ past, season }) {
   const nba = useContext(SportCtx) === "nba";
-  const pk = past.picks;
+  const pk = (season && past.picks_by_season?.[season]) || past.picks;
   if (!pk) return <div className="sim-detail"><p className="dim">No finished games yet.</p></div>;
   const lr = past.long_run || [];
   const tot = lr.reduce((t, x) => ({ w: t.w + x.spread.W, l: t.l + x.spread.L, p: t.p + x.spread.P }), { w: 0, l: 0, p: 0 });
   return (
     <div className="sim-detail">
       <section className="panelbox">
-        <div className="sec-title">{past.meta.season} SPREAD PICKS · showing every pick · {wl(pk.spread)} · {rate1(pk.spread)}</div>
+        <div className="sec-title">{season || past.meta.season} SPREAD PICKS · showing every pick · {wl(pk.spread)} · {rate1(pk.spread)}</div>
         <div className="sim-kpis">
           <Kpi label="Spread picks" v={wl(pk.spread)} sub={rate1(pk.spread)} />
         </div>
