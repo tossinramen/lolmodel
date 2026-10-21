@@ -30,6 +30,9 @@ from bisect import bisect_left
 from itertools import accumulate
 
 # --- between-game variance, calibrated by the backtest
+# Home field, as a form offset for the home side (and against the visitor).
+# Sized so two equal teams produce the real home margin (~1.7 pts, 2024-26).
+HOME_EDGE = 0.05
 FORM_SD = 0.20            # logit-scale sd of a team's offence/defence form
 PLAN_CONC = 35.0          # Dirichlet concentration of per-game usage (higher = steadier)
 
@@ -130,7 +133,7 @@ def build_side(params, team, players, qb_id, posmap, names):
 class Game:
     """Everything fixed for one matchup; `run` simulates it once."""
 
-    def __init__(self, params, home, away, playoff=False):
+    def __init__(self, params, home, away, playoff=False, neutral=False):
         self.p = params
         self.sides = (home, away)
         self.playoff = playoff
@@ -162,6 +165,10 @@ class Game:
         self.players = players
         self.pidx = {p: i for i, p in enumerate(players)}
         self.diag = None      # set to a dict to count what happens, for validation
+        self.home_edge = 0.0 if neutral else HOME_EDGE
+        self.rec = None       # set to a dict to record scoring plays and drives (one game)
+        self._act = None      # what ended the last possession / scored, for the recorder
+        self._who = None      # (kind, scorer, passer) on an offensive touchdown
         self._ko_time = 0.0
         self._dd = "1_3"      # down & distance bucket of the current snap
         self._ddi = 3         # the same bucket as an index (down-1)*4 + to-go band
@@ -249,10 +256,17 @@ class Game:
         last_poss = poss
         drive_poss, drive_rz, drive_snaps = None, False, 0
         plays = 0
-        log = []          # (quarter, gsr, poss, description) for the representative game
+        rs = None
+        if self.rec is not None:
+            self.rec.clear()
+            self.rec.update(scores=[], drives=[])
+            rs = {"score": [0, 0], "drive": None}
+        self._act = None
 
         while True:
             plays += 1
+            if rs is not None and self._act is not None:
+                self._rec_tick(rs, score, gsr, ot)
             if plays > 400:
                 break
             # Current OT rules: each team gets a possession, then sudden death.
@@ -285,6 +299,9 @@ class Game:
 
             # --- halftime / end of regulation
             if not ot and not half2_started and gsr <= 1800:
+                if rs is not None:
+                    self._act = "half"
+                    self._rec_tick(rs, score, gsr, ot)
                 if self.diag is not None and drive_rz:
                     self.diag["rz_end_clock"] = self.diag.get("rz_end_clock", 0) + 1
                     self.diag["rz_end_clock_h1"] = self.diag.get("rz_end_clock_h1", 0) + 1
@@ -339,6 +356,7 @@ class Game:
                     down += 1
                     togo += 1
                     if down > 4:
+                        self._act = "downs"
                         poss, yl, down, togo = 1 - poss, 100 - yl, 1, 10
                     continue
             # end of the first half deep in your own end: kneel it out
@@ -351,6 +369,7 @@ class Game:
                 if not (gsr <= 1800 and sd < -3):
                     res = self._field_goal(R, off, yl)
                     gsr = self._advance(gsr, 5.0, two_min_done)
+                    self._act, self._fgd = ("fg" if res else "fg_miss"), yl + 17
                     if res:
                         score[poss] += 3
                         poss, yl, down, togo = 1 - poss, self._kickoff_start(R), 1, 10
@@ -382,9 +401,12 @@ class Game:
                 gsr = self._advance(gsr, self.clock["t_punt"], two_min_done)
                 b = min(int(yl // 5) * 5, 95)
                 pool = self.sp["punt_pool"].get(b) or self.sp["punt_pool"][50]
+                self._act = "punt"
                 if R.random() < self.sp["punt_block"]:
+                    self._act = "punt_block"
                     poss, yl, down, togo = 1 - poss, max(1, 100 - yl - 5), 1, 10
                 elif R.random() < self.sp["punt_return_td"]:
+                    self._act = "punt_ret_td"
                     score[1 - poss] += 6
                     score[1 - poss] += self._pat(R, de, score, 1 - poss, gsr)
                     yl, down, togo = self._kickoff_start(R), 1, 10
@@ -394,7 +416,9 @@ class Game:
                 continue
             if kind == "fg":
                 gsr = self._advance(gsr, self.clock["t_fg"], two_min_done)
-                if self._field_goal(R, off, yl):
+                made = self._field_goal(R, off, yl)
+                self._act, self._fgd = ("fg" if made else "fg_miss"), yl + 17
+                if made:
                     if D is not None:
                         D["fg_made"] = D.get("fg_made", 0) + 1
                     score[poss] += 3
@@ -437,7 +461,11 @@ class Game:
                     D["third"] = D.get("third", 0) + 1
                 if yl <= 20:
                     D["rz_" + kind] = D.get("rz_" + kind, 0) + 1
-            fo = form_off[poss] - form_def[1 - poss]
+            if rs is not None:
+                if rs["drive"] is None:
+                    rs["drive"] = {"team": poss, "start": yl, "cur": yl, "gsr": gsr, "ot": ot, "plays": 0}
+                rs["drive"]["plays"] += 1
+            fo = form_off[poss] - form_def[1 - poss] + (self.home_edge if poss == 0 else -self.home_edge)
             if kind == "pass":
                 tb = 0 if togo <= 2 else 1 if togo <= 5 else 2 if togo <= 9 else 3
                 self._dd = f"{min(down, 4)}_{tb}"
@@ -447,6 +475,8 @@ class Game:
                 self._togo, self._down = togo, down
                 res = self._run(R, off, de, yl, fo, poss, stats, pidx, car_cum)
             gained, td, turnover, stop, safety, kind_out = res
+            if rs is not None and not turnover:
+                rs["drive"]["cur"] = yl - gained
             # Recorded gains rarely land exactly on the marker (spots are in inches):
             # about 60% of them end a yard either side. Which side is not
             # identifiable from the counts, so split evenly.
@@ -501,6 +531,7 @@ class Game:
             gsr = self._advance(gsr, dt, two_min_done)
 
             if safety:
+                self._act = "safety"
                 score[1 - poss] += 2
                 if ot:
                     break
@@ -508,6 +539,7 @@ class Game:
                 poss, yl, down, togo = 1 - poss, 58, 1, 10
                 continue
             if turnover:
+                self._act = "pick6" if turnover == "pick6" else ("int" if kind_out == "int" else "fum")
                 if turnover == "pick6":
                     score[1 - poss] += 6
                     score[1 - poss] += self._pat(R, de, score, 1 - poss, gsr)
@@ -521,6 +553,7 @@ class Game:
                 if self.diag is not None and drive_rz:
                     self.diag["rz_td"] = self.diag.get("rz_td", 0) + 1
                     self.diag["rz_td_" + self._rz_eb] = self.diag.get("rz_td_" + self._rz_eb, 0) + 1
+                self._act = "td"
                 score[poss] += 6
                 score[poss] += self._pat(R, off, score, poss, gsr)
                 kicker = poss
@@ -539,14 +572,75 @@ class Game:
             else:
                 down += 1
                 if down > 4:
+                    self._act = "downs"
                     poss, yl, down, togo = 1 - poss, 100 - yl, 1, 10
 
+        if rs is not None:
+            if self._act is None:
+                self._act = "end"
+            self._rec_tick(rs, score, gsr, ot)
         if self.diag is not None:
             D = self.diag
             D["games"] = D.get("games", 0) + 1
             D["ot"] = D.get("ot", 0) + (1 if ot else 0)
             D["tie"] = D.get("tie", 0) + (1 if score[0] == score[1] else 0)
         return score, stats
+
+    # ------------------------------------------------------------ recorder
+    RESULT = {"td": "Touchdown", "fg": "Field goal", "fg_miss": "Missed FG", "punt": "Punt",
+              "punt_block": "Blocked punt", "punt_ret_td": "Punt, returned for TD", "int": "Interception",
+              "fum": "Fumble", "pick6": "Interception, returned for TD", "downs": "Downs",
+              "safety": "Safety", "half": "End of half", "end": "End of game"}
+
+    @staticmethod
+    def _qclock(gsr, ot):
+        if ot:
+            q, left = 5, gsr
+        else:
+            q = 1 if gsr > 2700 else 2 if gsr > 1800 else 3 if gsr > 900 else 4
+            left = gsr - (4 - q) * 900
+        left = max(int(round(left)), 0)
+        return q, f"{left // 60}:{left % 60:02d}"
+
+    def _rec_tick(self, rs, score, gsr, ot):
+        """Write down what the last possession-ending event did: any points
+        (with the scorer), and close the drive it ended."""
+        act, rec = self._act, self.rec
+        self._act = None
+        q, clock = self._qclock(gsr, ot)
+        teams = (self.sides[0].team, self.sides[1].team)
+        names = {**self.sides[0].names, **self.sides[1].names}
+        nm = lambda pid: names.get(pid, "?")
+        for t in (0, 1):
+            pts = score[t] - rs["score"][t]
+            if pts <= 0:
+                continue
+            if act == "td" and self._who:
+                kind, a, b, yds = self._who
+                text = f"{nm(a)} {yds}-yd pass from {nm(b)}" if kind == "pass" else f"{nm(a)} {yds}-yd run"
+            elif act == "fg":
+                text = f"{self._fgd}-yd field goal"
+            else:
+                text = {"pick6": "Interception returned for TD", "punt_ret_td": "Punt returned for TD",
+                        "safety": "Safety"}.get(act, "Score")
+            if pts >= 6:
+                text += {7: " (kick)", 8: " (2-pt conversion)", 6: " (try failed)"}.get(pts, "")
+            rec["scores"].append({"q": q, "clock": clock, "team": teams[t], "pts": pts, "text": text,
+                                  "home": score[0], "away": score[1]})
+        rs["score"] = list(score)
+        d = rs["drive"]
+        if d is not None:
+            sq, sclock = self._qclock(d["gsr"], d["ot"])
+            st = d["start"]
+            own, opp = teams[d["team"]], teams[1 - d["team"]]
+            rec["drives"].append({
+                "team": own, "q": sq, "clock": sclock,
+                "start": "50" if st == 50 else (f"{own} {100 - st}" if st > 50 else f"{opp} {st}"),
+                "plays": d["plays"], "yards": int(d["start"] - (0 if act == "td" else d["cur"])),
+                "secs": int(max(d["gsr"] - gsr, 0)) if d["ot"] == ot else None,
+                "result": self.RESULT.get(act, act)})
+            rs["drive"] = None
+        self._who = None
 
     # ------------------------------------------------------------ pieces
     def _advance(self, gsr, dt, two_min_done):
@@ -624,6 +718,7 @@ class Game:
                 if qi is not None:
                     stats[qi * NSTAT + RY] += yl
                     stats[qi * NSTAT + RT] += 1
+                self._who = ("run", qb, None, yl)
                 return yl, True, None, True, False, "scramble"
             if qi is not None:
                 stats[qi * NSTAT + RY] += yds
@@ -686,6 +781,7 @@ class Game:
             if qi is not None:
                 stats[qi * NSTAT + PY] += yl
                 stats[qi * NSTAT + PT] += 1
+            self._who = ("pass", rid, qb, yl)
             return yl, True, None, True, False, "td"
         stats[ri * NSTAT + RECY] += yds
         if qi is not None:
@@ -728,6 +824,7 @@ class Game:
         if yds >= yl:
             stats[ri * NSTAT + RY] += yl
             stats[ri * NSTAT + RT] += 1
+            self._who = ("run", rid, None, yl)
             return yl, True, None, True, False, "td"
         stats[ri * NSTAT + RY] += yds
         if R.random() < pools["fum_run"]:

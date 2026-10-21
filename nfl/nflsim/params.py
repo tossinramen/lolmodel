@@ -731,7 +731,8 @@ def fit_usage(activity, df, asof, widx):
     team_car = runs.groupby(["game_id", "posteam"]).size()
     tg = pa.groupby(["game_id", "posteam", "receiver_player_id"]).size()
     cr = runs.groupby(["game_id", "posteam", "rusher_player_id"]).size()
-    act = activity.copy()
+    # only games before the week being predicted (the snap table runs to today)
+    act = activity[(activity.season < asof[0]) | ((activity.season == asof[0]) & (activity.week < asof[1]))].copy()
     act["w"] = recency(act, asof, "usage", widx)
     usage = {}
     for (pid, team), g in act.groupby(["player_id", "team"]):
