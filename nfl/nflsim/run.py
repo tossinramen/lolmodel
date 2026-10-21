@@ -91,6 +91,13 @@ def pct(a, qs=(10, 25, 50, 75, 90)):
     return [round(float(x), 1) for x in np.percentile(a, qs)]
 
 
+def proj_of(x, cat):
+    """The single best guess for a player's stat line: the median. On the
+    2025-26 backtest it missed by slightly less than the average on yardage
+    (skewed by long plays) and the same on counts; it is also the 50/50 line."""
+    return float(np.median(x))
+
+
 def stat_col(stats, pi, cat):
     cols = [pi * engine.NSTAT + c for c in CATS[cat]]
     return stats[:, cols].sum(axis=1).astype(np.int32)
@@ -100,6 +107,51 @@ def american_to_prob(ml):
     if ml is None or ml != ml:
         return None
     return 100 / (ml + 100) if ml > 0 else -ml / (-ml + 100)
+
+
+def american_to_decimal(ml):
+    if ml is None or ml != ml:
+        return None
+    return 1 + (ml / 100 if ml > 0 else 100 / -ml)
+
+
+def market_of(r):
+    """Lines and prices for one schedule row (nflverse/nfldata, closing for past games)."""
+    if r is None:
+        return None
+    f = lambda v: None if v != v or v is None else float(v)
+    return {"spread": f(r.spread_line), "total": f(r.total_line),
+            "ml_home": f(r.home_moneyline), "ml_away": f(r.away_moneyline),
+            "sp_home_odds": f(r.home_spread_odds), "sp_away_odds": f(r.away_spread_odds),
+            "over_odds": f(r.over_odds), "under_odds": f(r.under_odds)}
+
+
+def bet_options(h, a, mk, home, away):
+    """Every side of ML, spread and total with the sim's win/push chances and
+    the expected return per 1 staked at the posted price (a push returns the
+    stake). `spread` is nflverse's: positive = home favoured by that much."""
+    margin, total = h - a, h + a
+    out = []
+
+    def add(kind, side, label, win, push, odds):
+        dec = american_to_decimal(odds)
+        p, q = float(win.mean()), float(push.mean())
+        out.append({"type": kind, "side": side, "label": label, "p": round(p, 4), "push": round(q, 4),
+                    "odds": odds, "ev": round(p * dec + q - 1, 4) if dec else None,
+                    "fair": round((1 - q) / p, 2) if p > 0 else None})
+    if mk.get("ml_home") is not None:
+        add("ml", "home", f"{home} ML", margin > 0, margin == 0, mk["ml_home"])
+        add("ml", "away", f"{away} ML", margin < 0, margin == 0, mk["ml_away"])
+    sp = mk.get("spread")
+    if sp is not None:
+        hl = -sp
+        add("spread", "home", f"{home} {hl:+g}", margin > sp, margin == sp, mk.get("sp_home_odds") or -110)
+        add("spread", "away", f"{away} {-hl:+g}", margin < sp, margin == sp, mk.get("sp_away_odds") or -110)
+    tot = mk.get("total")
+    if tot is not None:
+        add("total", "over", f"Over {tot:g}", total > tot, total == tot, mk.get("over_odds") or -110)
+        add("total", "under", f"Under {tot:g}", total < tot, total == tot, mk.get("under_odds") or -110)
+    return out
 
 
 def team_of(g):
@@ -200,7 +252,7 @@ def summarize(g, scores, stats, base, gi, props, market, board_id):
             m = float(x.mean())
             if m < (0.3 if c in ("ptd", "int", "cmp", "att", "car", "rec", "tgt") else 2.0) and c != SHOW[pos][0]:
                 continue
-            line[c] = {"m": round(m, 1), "q": pct(x)}
+            line[c] = {"m": round(m, 1), "q": pct(x), "proj": proj_of(x, c)}
         tds = stat_col(stats, pi, "td")
         offers = []
         for pr in pprops.get(p, []):
@@ -233,12 +285,18 @@ def summarize(g, scores, stats, base, gi, props, market, board_id):
     if market:
         sp, tot = market.get("spread"), market.get("total")
         mh, ma = american_to_prob(market.get("ml_home")), american_to_prob(market.get("ml_away"))
+        bets = bet_options(h, a, market, home, away)
+        priced = [b for b in bets if b["ev"] is not None]
         out["market"] = {
-            "spread": sp, "total": tot,
+            "spread": sp, "total": tot, **{k: market.get(k) for k in ("ml_home", "ml_away")},
             "win_home": round(mh / (mh + ma), 4) if mh and ma else None,
             "home_cover": round(float((margin > sp).mean()), 4) if sp is not None else None,
+            "away_cover": round(float((margin < sp).mean()), 4) if sp is not None else None,
             "push": round(float((margin == sp).mean()), 4) if sp is not None else None,
             "over": round(float((total > tot).mean()), 4) if tot is not None else None,
+            "under": round(float((total < tot).mean()), 4) if tot is not None else None,
+            "bets": bets,
+            "best": max(priced, key=lambda b: b["ev"]) if priced else None,
         }
     return out
 
@@ -293,11 +351,7 @@ def main():
     for gi, (g, (sc, st)) in enumerate(zip(games, results)):
         gid = g.meta["game_id"]
         r = sched.loc[gid] if gid in sched.index else None
-        market = None if r is None else {
-            "spread": None if r.spread_line != r.spread_line else float(r.spread_line),
-            "total": None if r.total_line != r.total_line else float(r.total_line),
-            "ml_home": None if r.home_moneyline != r.home_moneyline else float(r.home_moneyline),
-            "ml_away": None if r.away_moneyline != r.away_moneyline else float(r.away_moneyline)}
+        market = market_of(r)
         bid = board_ids.get((g.meta["home"], g.meta["away"]), gid)
         gp = [p for p in props if p.get("game") == bid]
         out_games.append(summarize(g, sc, st, base, gi, gp, market, bid))

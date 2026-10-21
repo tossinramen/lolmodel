@@ -1,0 +1,194 @@
+"""Past results: this season's finished games from week 2 on, each simulated
+5,000 times from only what was known before it (fit as of that week, that
+week's injury report and roster), next to what actually happened.
+
+    python -m nflsim.past              # adds any newly finished weeks
+    python -m nflsim.past --rebuild    # re-simulate every week (after engine changes)
+
+Writes lol-site/public/nfl_past.json. Each week is cached in nfl/data/past/
+and only re-simulated when missing or when the engine settings change.
+"""
+import argparse
+import json
+import os
+import sys
+import time
+from datetime import datetime
+
+import numpy as np
+import pandas as pd
+
+from nflprops import config
+from nflprops import source as props_source
+
+from . import data, engine
+from .backtest import BT_DIR, bet_result, forecast_games, params_for, weeks_to_test, WEEKLY_COL
+from .run import CATS, market_of, simulate, summarize
+
+PAST_DIR = config.DATA_DIR / "past"
+OUT_JSON = config.ROOT.parent / "lol-site" / "public" / "nfl_past.json"
+FIRST_WEEK = 2          # every team's 2nd game on: week 1 has no current-season data
+ACT_CATS = ["pyd", "ptd", "cmp", "att", "int", "ryd", "car", "rec", "tgt", "reyd"]
+
+
+def settings():
+    return {k: getattr(engine, k) for k in ("STRENGTH", "RZ_EDGE", "PLAN_SD", "CARRY_CONC", "PLAN_CONC",
+                                            "FORM_SD", "HOME_EDGE", "CLOCK_SCALE")}
+
+
+def actual_lines(weekly, gid):
+    real = weekly[weekly.game_id == gid]
+    out = {}
+    for r in real.itertuples():
+        line = {c: int(round(float(getattr(r, WEEKLY_COL[c]) or 0))) for c in ACT_CATS}
+        line["td"] = int((r.rushing_tds or 0) + (r.receiving_tds or 0))
+        out[r.player_id] = line
+    return out
+
+
+def grade(s, r, weekly):
+    """Attach the real result to one game summary, and how the sim's calls did."""
+    ah, aa = int(r.home_score), int(r.away_score)
+    s["actual"] = {"home": ah, "away": aa}
+    win = s["win"]
+    pick = s["home"] if win["home"] >= win["away"] else s["away"]
+    winner = s["home"] if ah > aa else s["away"] if aa > ah else None
+    s["calls"] = {"pick": pick, "pick_p": round(max(win["home"], win["away"]), 4), "winner": winner,
+                  "pick_right": None if winner is None else pick == winner,
+                  "margin_err": round(s["score"]["margin"]["m"] - (ah - aa), 1),
+                  "total_err": round(s["score"]["total"]["m"] - (ah + aa), 1)}
+    mk = market_of(r)
+    m = s.get("market")
+    if m:
+        for b in m["bets"]:
+            if b["ev"] is not None:
+                b["profit"], b["result"] = bet_result(b, ah, aa, mk)
+        if m.get("best"):
+            m["best"] = next(b for b in m["bets"] if b["label"] == m["best"]["label"])
+    real = actual_lines(weekly, s["game_id"])
+    for p in s["players"]:
+        p["act"] = real.get(p["pid"])          # None: simmed but didn't play
+    return s
+
+
+def build_week(asof, sched, act, pm, names, weekly, sims, workers):
+    prm = params_for(asof)
+    games = forecast_games(prm, asof, act, pm, names, sched)
+    for g in games:
+        g.names = {**g.sides[0].names, **g.sides[1].names}
+    base = asof[0] * 100 + asof[1]
+    res = simulate(games, sims, workers, base)
+    s_idx = sched.set_index("game_id")
+    out = []
+    for gi, (g, (sc, st)) in enumerate(zip(games, res)):
+        r = s_idx.loc[g.meta["game_id"]]
+        g.meta.update(date=r.gameday, time=r.gametime, out=g.meta.get("out", {}))
+        s = summarize(g, sc, st, base, gi, [], market_of(r), g.meta["game_id"])
+        out.append(grade(s, r, weekly))
+    out.sort(key=lambda s: (s["date"], s["time"] or "", s["game_id"]))
+    return out
+
+
+def summary(games):
+    """Season-to-date record of the sim's calls."""
+    done = [g for g in games if g["calls"]["winner"] is not None]
+    right = sum(g["calls"]["pick_right"] for g in done)
+    out = {"games": len(games), "straight_up": f"{right}-{len(done) - right}",
+           "margin_mae": round(float(np.mean([abs(g["calls"]["margin_err"]) for g in games])), 2),
+           "total_mae": round(float(np.mean([abs(g["calls"]["total_err"]) for g in games])), 2)}
+    act = lambda g: g["actual"]["home"] - g["actual"]["away"]
+    out["market_margin_mae"] = round(float(np.mean([abs(g["market"]["spread"] - act(g)) for g in games
+                                                     if g.get("market") and g["market"]["spread"] is not None])), 2)
+    out["market_total_mae"] = round(float(np.mean([abs(g["market"]["total"] - g["actual"]["home"] - g["actual"]["away"])
+                                                    for g in games if g.get("market") and g["market"]["total"] is not None])), 2)
+    bets = {}
+    for g in games:
+        m = g.get("market") or {}
+        if m.get("best") and "result" in m["best"]:
+            for key in ("all", m["best"]["type"]):
+                b = bets.setdefault(key, {"w": 0, "l": 0, "p": 0, "units": 0.0, "n": 0})
+                b[{"W": "w", "L": "l", "P": "p"}[m["best"]["result"]]] += 1
+                b["units"] = round(b["units"] + m["best"]["profit"], 2)
+                b["n"] += 1
+    out["best_bets"] = bets
+    inside = {c: [0, 0] for c in ACT_CATS}
+    for g in games:
+        for p in g["players"]:
+            if not p.get("act"):
+                continue
+            for c, st in p["s"].items():
+                if c in inside and st["m"] >= 1:
+                    y = p["act"][c]
+                    inside[c][0] += st["q"][0] <= y <= st["q"][4]
+                    inside[c][1] += 1
+    out["players_in_80"] = {c: round(a / n, 3) for c, (a, n) in inside.items() if n}
+    return out
+
+
+def backtest_record():
+    """The same best-bet rule over the whole 2025-26 backtest, for context."""
+    path = BT_DIR / "bets_forecast_v2.parquet"
+    if not path.exists():
+        return None
+    B = pd.read_parquet(path)
+    best = B.loc[B.groupby("game_id").ev.idxmax()]
+    out = {}
+    for key, sl in [("all", best)] + list(best.groupby("type")):
+        for thr in (0.0, 0.05):
+            x = sl[sl.ev > thr]
+            if len(x):
+                out[f"{key}_ev{int(thr * 100)}"] = {
+                    "n": int(len(x)), "w": int((x.result == "W").sum()), "l": int((x.result == "L").sum()),
+                    "p": int((x.result == "P").sum()), "units": round(float(x.profit.sum()), 2),
+                    "roi": round(float(x.profit.mean()), 4)}
+    out["seasons"] = sorted(B.season.unique().tolist())
+    return out
+
+
+def main():
+    sys.stdout.reconfigure(errors="replace")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--season", type=int, default=config.CURRENT_SEASON)
+    ap.add_argument("--sims", type=int, default=5000)
+    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    ap.add_argument("--rebuild", action="store_true")
+    args = ap.parse_args()
+    t0 = time.time()
+    PAST_DIR.mkdir(parents=True, exist_ok=True)
+    BT_DIR.mkdir(parents=True, exist_ok=True)
+    weeks, sched = weeks_to_test((args.season, FIRST_WEEK), (args.season, 99))
+    act = data.load_activity(args.season - 2)
+    pl = data.load_players()
+    pm = data.position_map(pl)
+    names = dict(zip(pl.gsis_id, pl.display_name))
+    weekly = props_source.weekly_stats()
+    want = {"settings": settings(), "sims": args.sims}
+    all_weeks = []
+    for asof in weeks:
+        path = PAST_DIR / f"{asof[0]}_{asof[1]:02d}.json"
+        cached = json.loads(path.read_text(encoding="utf-8")) if path.exists() and not args.rebuild else None
+        if cached and cached.get("key") == want:
+            games = cached["games"]
+        else:
+            t = time.time()
+            games = build_week(asof, sched, act, pm, names, weekly, args.sims, args.workers)
+            path.write_text(json.dumps({"key": want, "games": games}, separators=(",", ":")), encoding="utf-8")
+            print(f"  {asof[0]} wk {asof[1]}: {len(games)} games ({time.time() - t:.0f}s)", flush=True)
+        all_weeks.append({"week": asof[1], "games": games})
+    flat = [g for w in all_weeks for g in w["games"]]
+    out = {"meta": {"season": args.season, "sims": args.sims, "from_week": FIRST_WEEK,
+                    "generated": datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET")},
+           "summary": summary(flat) if flat else None, "backtest": backtest_record(),
+           "weeks": all_weeks[::-1]}
+    tmp = OUT_JSON.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(OUT_JSON)
+    s = out["summary"]
+    if s:
+        print(f"{s['games']} games: straight up {s['straight_up']}, margin MAE {s['margin_mae']} "
+              f"(market {s['market_margin_mae']}), best bets {s['best_bets'].get('all')}")
+    print(f"Wrote {OUT_JSON.name} ({OUT_JSON.stat().st_size / 1e6:.1f} MB) in {time.time() - t0:.0f}s")
+
+
+if __name__ == "__main__":
+    main()

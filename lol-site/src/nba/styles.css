@@ -476,3 +476,31 @@
   .nba-root .sim-card { min-width: 200px; }
   .nba-root .sim-charts, .nba-root .box-cols { grid-template-columns: 1fr; flex-direction: column; }
 }
+.nba-root .sim-tabs button { padding: 4px 12px; font-size: 13px; }
+.nba-root .sim-sub { padding: 6px 14px; font-size: 13px; border-bottom: 1px solid var(--line); }
+.nba-root .sim-card-final { display: flex; justify-content: space-between; font-size: 13px; }
+.nba-root .sim-card-bet { font-size: 12px; font-weight: 700; color: var(--accent); }
+.nba-root .sim-week .grp { font-size: 12px; color: var(--muted); letter-spacing: .08em; padding: 6px 2px 2px; text-transform: uppercase; }
+.nba-root .sim-list .sim-week { display: flex; flex-direction: column; gap: 6px; }
+.nba-root .sim-final { margin-left: auto; font-size: 16px; font-weight: 800; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 2px 8px; }
+.nba-root .sim-split { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.nba-root .sim-split small { width: 56px; flex: none; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.nba-root .outcome { flex: 1; display: flex; height: 24px; gap: 2px; border-radius: 4px; overflow: hidden; font-size: 12px; font-weight: 800; }
+.nba-root .outcome span { display: flex; align-items: center; padding: 0 6px; white-space: nowrap; overflow: hidden; min-width: 0; background: #2a3038; color: var(--text); }
+.nba-root .outcome .o-r { justify-content: flex-end; }
+.nba-root .outcome .o-p { background: #1a1f25; color: var(--muted); justify-content: center; }
+.nba-root .bestbet { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; border: 2px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
+.nba-root .bestbet small { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.nba-root .bestbet b { font-size: 19px; }
+.nba-root .bestbet.g { border-color: rgba(63,191,106,.8); background: rgba(63,191,106,.12); }
+.nba-root .bestbet.y { border-color: rgba(226,173,63,.6); }
+.nba-root table.bets td, .nba-root table.bets th { height: auto; padding: 4px 10px; font-size: 14px; position: static; cursor: default; border-bottom: 1px solid var(--line); }
+.nba-root table.bets tr.best td { color: var(--accent); }
+.nba-root table.bets td.ev.g { color: #fff; background: rgba(63,191,106,.35); }
+.nba-root table.bets td.ev.r { color: #fff; background: rgba(232,64,87,.28); }
+.nba-root .chart .actMark { stroke: #5fb4ff; }
+.nba-root .act-key { color: #5fb4ff; }
+.nba-root .stat .act { font-weight: 800; }
+.nba-root .stat .act.in { color: var(--accent); }
+.nba-root .stat .act.out { color: var(--neg); }
+.nba-root table.psims tr.dnp td { opacity: .55; }

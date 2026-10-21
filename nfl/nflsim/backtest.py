@@ -34,7 +34,7 @@ from nflprops import source as props_source
 from . import data, engine, matchups, roster
 from . import params as P
 from .fit import fit_week
-from .run import CATS, simulate
+from .run import CATS, american_to_decimal, bet_options, market_of, simulate
 
 BT_DIR = config.DATA_DIR / "backtest"
 ROSTER_URL = f"{config.NFLVERSE}/weekly_rosters/roster_weekly_{{season}}.parquet"
@@ -117,8 +117,22 @@ def pit(x, y, u):
     return float((x < y).mean() + u * (x == y).mean())
 
 
+def bet_result(b, ah, aa, mk):
+    """Profit per 1 staked on one bet option, given the final score."""
+    m, t = ah - aa, ah + aa
+    if b["type"] == "ml":
+        won, push = (m > 0, m == 0) if b["side"] == "home" else (m < 0, m == 0)
+    elif b["type"] == "spread":
+        sp = mk["spread"]
+        won, push = (m > sp, m == sp) if b["side"] == "home" else (m < sp, m == sp)
+    else:
+        tl = mk["total"]
+        won, push = (t > tl, t == tl) if b["side"] == "over" else (t < tl, t == tl)
+    return 0.0 if push else (american_to_decimal(b["odds"]) - 1 if won else -1.0), ("P" if push else "W" if won else "L")
+
+
 def grade_week(asof, games, results, sched, weekly, rng):
-    grows, prows = [], []
+    grows, prows, brows = [], [], []
     s = sched.set_index("game_id")
     for g, (sc, st) in zip(games, results):
         gid = g.meta["game_id"]
@@ -141,7 +155,16 @@ def grade_week(asof, games, results, sched, weekly, rng):
             "pit_home": pit(h, ah, rng.random()), "pit_away": pit(a, aa, rng.random()),
             "p_cover": float((margin > r.spread_line).mean()) if r.spread_line == r.spread_line else np.nan,
             "p_over": float((total > r.total_line).mean()) if r.total_line == r.total_line else np.nan,
+            "sim_home": float(h.mean()), "sim_away": float(a.mean()),
+            "med_home": float(np.median(h)), "med_away": float(np.median(a)),
+            "med_margin": float(np.median(margin)), "med_total": float(np.median(total)),
         })
+        mk = market_of(r)
+        for b in bet_options(h, a, mk, g.meta["home"], g.meta["away"]):
+            if b["ev"] is None:
+                continue
+            profit, res = bet_result(b, ah, aa, mk)
+            brows.append({"season": asof[0], "week": asof[1], "game_id": gid, **b, "profit": profit, "result": res})
         real = weekly[weekly.game_id == gid].set_index("player_id")
         for pid, pi in g.pidx.items():
             played = pid in real.index
@@ -157,12 +180,13 @@ def grade_week(asof, games, results, sched, weekly, rng):
             for c in GRADE_CATS:
                 x = st[:, [pi * engine.NSTAT + k for k in CATS[c]]].sum(axis=1).astype(int)
                 row[c + "_m"] = float(x.mean())
+                row[c + "_med"] = float(np.median(x))
                 if played:
                     y = int(round(float(rr[WEEKLY_COL[c]] or 0)))
                     row[c] = y
                     row[c + "_pit"] = pit(x, y, rng.random())
             prows.append(row)
-    return grows, prows
+    return grows, prows, brows
 
 
 def logloss(p, y):
@@ -286,7 +310,7 @@ def main():
     names = dict(zip(pl.gsis_id, pl.display_name))
     weekly = props_source.weekly_stats()
     rng = random.Random(7)
-    G, Pl = [], []
+    G, Pl, B = [], [], []
     t0 = time.time()
     for asof in weeks:
         t = time.time()
@@ -299,14 +323,16 @@ def main():
             for g in games:
                 g.home_edge = args.home_edge
         res = simulate(games, args.sims, args.workers, asof[0] * 100 + asof[1], overrides)
-        gr, pr = grade_week(asof, games, res, sched, weekly, rng)
+        gr, pr, br = grade_week(asof, games, res, sched, weekly, rng)
         G += gr
         Pl += pr
+        B += br
         print(f"  {asof[0]} wk {asof[1]:>2}: {len(games)} games  ({time.time() - t:.0f}s)", flush=True)
-    G, Pl = pd.DataFrame(G), pd.DataFrame(Pl)
+    G, Pl, B = pd.DataFrame(G), pd.DataFrame(Pl), pd.DataFrame(B)
     tag = f"{args.mode}{'_' + args.tag if args.tag else ''}"
     G.to_parquet(BT_DIR / f"games_{tag}.parquet")
     Pl.to_parquet(BT_DIR / f"players_{tag}.parquet")
+    B.to_parquet(BT_DIR / f"bets_{tag}.parquet")
     rep = report(G, Pl)
     rep["settings"] = {"mode": args.mode, "sims": args.sims, "weeks": [list(w) for w in weeks],
                        "FORM_SD": engine.FORM_SD, "PLAN_CONC": engine.PLAN_CONC, "STRENGTH": engine.STRENGTH,
