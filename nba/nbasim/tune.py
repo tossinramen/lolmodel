@@ -11,7 +11,7 @@ import pandas as pd
 
 from . import data, model as M
 
-GRID = {"PM_WEIGHT": [0.0, 0.03, 0.1, 0.3], "LAM_PLAYER": [4.0, 8.0], "HALF_LIFE": [180.0, 365.0]}
+GRID = {"PM_WEIGHT": [0.0, 0.05, 0.15, 0.4], "LAM_PLAYER": [8.0, 25.0]}
 _G = _PG = None
 
 
@@ -20,6 +20,7 @@ def _init():
     P, T, L = data.player_logs(data.SEASONS[:-1]), data.team_logs(data.SEASONS[:-1]), data.all_lines(data.SEASONS[:-1])
     _G = M.build_games(P, T, L)
     _PG = M.player_games(P)
+    M.prep_for(_G, _PG)          # from the disk cache built before the pool starts
 
 
 def score(D, seasons):
@@ -44,6 +45,7 @@ def run(cfg):
 def main():
     sys.stdout.reconfigure(errors="replace")
     cfgs = [dict(zip(GRID, v)) for v in itertools.product(*GRID.values())]
+    _init()                      # build (or load) the shared regression rows once, here
     with ProcessPoolExecutor(max_workers=9, initializer=_init) as ex:
         out = list(ex.map(run, cfgs))
     out.sort(key=lambda r: r[1]["mae"])

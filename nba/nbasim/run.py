@@ -169,23 +169,51 @@ def main():
             for r in rows:
                 if r.get("pid"):
                     inj[int(r["pid"])] = p_play_of(r.get("status"))
-    seasons = data.SEASONS[-3:]
-    P, T = data.player_logs(seasons), data.team_logs(seasons)
+    P, T = data.player_logs(), data.team_logs()       # all seasons: the spread model reuses its cached rows
     L = data.all_lines(data.SEASONS)
     book = PR.PlayerBook(P)
+    cur = P[(P.SEASON == data.CURRENT) & (P.MIN > 0)]
+    played_in = cur.groupby("GAME_ID").PLAYER_ID.apply(set).to_dict()
+    season_games = {t: x.sort_values("GAME_DATE").GAME_ID.unique().tolist() for t, x in cur.groupby("TEAM_ABBREVIATION")}
+    # Rotowire's expected lineups: the five starters play; listed players carry a play chance
+    by_name = {(p["t"], p["n"].lower()): int(pid) for pid, p in board["players"].items()}
+    starters, lineup_pct = set(), {}
+    for lu in board.get("lineups", []):
+        for key in ("away", "home"):
+            team = lu[key]
+            for k, pl in enumerate((lu.get("sides", {}).get(key) or {}).get("players", [])):
+                pid = by_name.get((team, (pl.get("name") or "").lower()))
+                if pid is None:
+                    continue
+                lineup_pct[pid] = (pl.get("pct") or 0) / 100
+                if k < 5 and (pl.get("pct") or 0) >= 50:
+                    starters.add(pid)
+
+    def rotation_chance(pid, team, recent):
+        """How likely he gets into the game at all (coach's decision, not injury)."""
+        if pid in starters:
+            return 1.0
+        if len(recent) >= 3:                       # this season's own record
+            share = sum(pid in played_in.get(g_, ()) for g_ in recent) / len(recent)
+            return max(share, 0.1)
+        r_ = book.rates(pid, games_meta[0]["date"])
+        if r_ is None:
+            return 0.5                             # rookie / no NBA games yet
+        m = r_["min"]
+        return 0.95 if m >= 24 else 0.85 if m >= 16 else 0.65 if m >= 10 else 0.4 if m >= 5 else 0.2
     games, metas, markets = [], [], []
     for gm in games_meta:
         d = gm["date"]
-        # long absences the report doesn't list: no game in 3 weeks -> probably not in the rotation
-        pp = {}
+        pp, mo = {}, {}
         for team in (gm["home"], gm["away"]):
+            recent = season_games.get(team, [])[-5:]
             for pid in roster.get(team, []):
-                x = book.h.get(pid)
-                last = x[0][-1] if x else None
-                stale = last is None or (pd.Timestamp(d) - pd.Timestamp(last)).days > 21
-                pp[pid] = min(inj.get(pid, 1.0), 0.35 if stale and last is not None else 1.0)
+                pp[pid] = min(inj.get(pid, 1.0), lineup_pct.get(pid, 1.0)) * rotation_chance(pid, team, recent)
+                if pid in starters:
+                    r_ = book.rates(pid, d)
+                    mo[pid] = max(r_["min"] if r_ else 0.0, 26.0)
         g = sim.build_game(book, T, d, gm["home"], gm["away"],
-                           {t: roster.get(t, []) for t in (gm["home"], gm["away"])}, pp)
+                           {t: roster.get(t, []) for t in (gm["home"], gm["away"])}, pp, mo, starters=starters)
         games.append(g)
         metas.append(dict(gm, out={t: [names.get(str(p), str(p)) for p in roster.get(t, []) if pp.get(p, 1) == 0]
                                    for t in (gm["home"], gm["away"])}))

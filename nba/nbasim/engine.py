@@ -35,6 +35,7 @@ AST_2, AST_3 = 0.52, 0.82
 P_STEAL = 0.52           # turnovers that are steals
 P_BLOCK = 0.115          # missed twos that were blocked
 P_AND1 = 0.022           # made shots with a free throw added
+ROTATION = 11            # most players a side uses in a game (the drawn minutes' top 11 play)
 
 
 class Side:
@@ -55,18 +56,36 @@ class Game:
         self.neutral = neutral
 
     def _minutes(self, R, side):
+        """Each player's minutes this game: drawn around his projection (a
+        questionable player may sit), the 11 biggest roles play, starters keep
+        theirs and the bench is stretched or squeezed to fill 240."""
+        P = side.players
         out = []
-        for p in side.players:
+        for p in P:
             if p["p_play"] < 1.0 and R.random() >= p["p_play"]:
                 out.append(0.0)
                 continue
             sd = math.hypot(p["min_sd"], MIN_SD * p["min"])
-            out.append(min(max(R.gauss(p["min"], sd), 0.0), 46.0) if p["min"] > 0 else 0.0)
-        tot = sum(out)
-        if tot <= 0:
-            return out
-        scale = 240.0 / tot
-        out = [min(m * scale, 46.0) for m in out]
+            out.append(min(max(R.gauss(p["min"], sd), 0.0), 44.0) if p["min"] > 0 else 0.0)
+        starter = [p.get("starter", False) for p in P]
+        if not any(starter):                     # no lineup: the five biggest projected roles start
+            for j in sorted(range(len(P)), key=lambda j: -P[j]["min"])[:5]:
+                starter[j] = True
+        starter = [st and out[j] > 0 for j, st in enumerate(starter)]
+        # a coach plays about ten or eleven: beyond that, the smallest roles sit
+        if sum(m > 0 for m in out) > ROTATION:
+            order = sorted(range(len(out)), key=lambda j: (not starter[j], -out[j]))
+            keep = set(order[:ROTATION])
+            out = [m if j in keep else 0.0 for j, m in enumerate(out)]
+        s_tot = sum(m for m, st in zip(out, starter) if st)
+        b_tot = sum(m for m, st in zip(out, starter) if not st)
+        if b_tot > 0 and s_tot < 240 and s_tot + b_tot > 240:
+            f = (240.0 - s_tot) / b_tot              # too many minutes: the bench gives them up
+            out = [m if st else m * f for m, st in zip(out, starter)]
+        else:
+            tot = s_tot + b_tot
+            if tot > 0:
+                out = [min(m * 240.0 / tot, 46.0) for m in out]
         return out
 
     def run(self, R):

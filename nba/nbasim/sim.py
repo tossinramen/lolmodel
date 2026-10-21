@@ -18,8 +18,9 @@ CATS = {"pts": (E.PTS,), "reb": (E.REB,), "ast": (E.AST,), "fg3m": (E.FG3M,), "s
 _GAMES = None
 
 
-def build_game(book, T, d, home, away, rosters, p_play=None, min_override=None, neutral=False):
-    """rosters: {team: [player ids expected to dress]}; p_play: {pid: chance he plays}."""
+def build_game(book, T, d, home, away, rosters, p_play=None, min_override=None, neutral=False, starters=None):
+    """rosters: {team: [player ids expected to dress]}; p_play: {pid: chance he plays};
+    starters: ids expected to start (else the five biggest projected roles)."""
     sides = []
     for team, opp in ((home, away), (away, home)):
         pl = []
@@ -27,7 +28,7 @@ def build_game(book, T, d, home, away, rosters, p_play=None, min_override=None, 
             x = book.rates(pid, d)
             if x is None:
                 x = rookie_rates()
-            x = dict(x, pid=pid, p_play=(p_play or {}).get(pid, 1.0))
+            x = dict(x, pid=pid, p_play=(p_play or {}).get(pid, 1.0), starter=pid in (starters or ()))
             if min_override and pid in min_override:
                 x["min"] = min_override[pid]
             pl.append(x)

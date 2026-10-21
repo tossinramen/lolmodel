@@ -29,7 +29,7 @@ from . import data
 
 HALF_LIFE = 180.0       # days for a game's weight to halve
 CARRY = 0.8             # extra weight factor per season back
-LAM_PLAYER = 8.0       # ridge strength (in game-equivalents) toward the box-score prior
+LAM_PLAYER = 25.0      # ridge strength (in game-equivalents) toward the box-score prior
 LAM_TEAM = 25.0
 MIN_HL = 10.0           # games: half-life of the minutes projection
 REFIT_DAYS = 7
@@ -96,109 +96,136 @@ def box_rates(pg, w):
 
 
 # ------------------------------------------------------------------ ridge fits
-def _design(rows_games, pg, players, sign_home=True):
-    """Sparse X: game x player, +share for home, -share for away."""
-    gi = {g: i for i, g in enumerate(rows_games.game_id)}
-    pi = {p: j for j, p in enumerate(players)}
-    sub = pg[pg.GAME_ID.isin(gi)]
-    home_of = dict(zip(rows_games.game_id, rows_games.home))
-    sign = np.where(sub.TEAM_ABBREVIATION.to_numpy() == sub.GAME_ID.map(home_of).to_numpy(), 1.0, -1.0)
-    X = sparse.csr_matrix((sign * sub.share.to_numpy(), (sub.GAME_ID.map(gi).to_numpy(), sub.PLAYER_ID.map(pi).to_numpy())),
-                          shape=(len(gi), len(pi)))
-    return X
-
-
-PM_WEIGHT = 0.0          # weight of player plus-minus rows relative to game rows (tuned)
+PM_WEIGHT = 0.15         # weight of player plus-minus rows relative to game rows (tuned)
 PM_MIN = 6.0             # minutes a player needs in a game for his plus-minus row
 
 
-def _pm_rows(past, sub, w, players):
-    """Rows from each player's on-court plus-minus: his own rating counts fully,
-    teammates by their share of the other four spots, opponents by their
-    minutes share of five. y = on-court net points per 100 possessions."""
-    pi = {p: j for j, p in enumerate(players)}
-    gw = dict(zip(past.game_id, w))
-    gp = dict(zip(past.game_id, past.poss))
-    home_of = dict(zip(past.game_id, past.home))
-    neutral = dict(zip(past.game_id, past.neutral))
-    rows, cols, vals, ys, ws, hs = [], [], [], [], [], []
-    r = 0
-    for gid, g in sub.groupby("GAME_ID"):
-        if gid not in gw:
-            continue
-        teams = {t: x for t, x in g.groupby("TEAM_ABBREVIATION")}
-        if len(teams) != 2:
-            continue
-        (ta, xa), (tb, xb) = teams.items()
-        for team, mine, theirs in ((ta, xa, xb), (tb, xb, xa)):
-            ids, mins, pm = mine.PLAYER_ID.to_numpy(), mine.MIN.to_numpy(float), mine.PLUS_MINUS.to_numpy(float)
-            oid, omin = theirs.PLAYER_ID.to_numpy(), theirs.MIN.to_numpy(float)
-            tot, otot = mins.sum(), omin.sum()
-            hsign = 0.0 if neutral[gid] else (1.0 if team == home_of[gid] else -1.0)
-            for k in range(len(ids)):
-                if mins[k] < PM_MIN:
-                    continue
-                rest = tot - mins[k]
-                rows += [r] * (len(ids) + len(oid))
-                cols += [pi[p] for p in ids] + [pi[p] for p in oid]
-                tm = 4 * mins / max(rest, 1e-9)
-                tm[k] = 1.0
-                vals += list(tm) + list(-5 * omin / max(otot, 1e-9))
-                ys.append(100 * pm[k] / max(gp[gid] * mins[k] / 48, 1.0))
-                ws.append(gw[gid] * PM_WEIGHT * mins[k] / 48)
-                hs.append(hsign)
-                r += 1
-    X = sparse.csr_matrix((vals, (rows, cols)), shape=(r, len(players)))
-    return X, np.array(ys), np.array(ws), np.array(hs)
+class Prep:
+    """Every game's regression rows, built once and sliced by date for each refit:
+    game rows (minutes shares, + home / - away, y = net points per 100) and
+    plus-minus rows (a player's own rating counts fully, teammates by their
+    share of the other four spots, opponents by their share of five;
+    y = his on-court net per 100)."""
+
+    def __init__(self, G, pg):
+        self.G = G.reset_index(drop=True)
+        self.players = np.array(sorted(pg.PLAYER_ID.unique()))
+        pi = {p: j for j, p in enumerate(self.players)}
+        gi = {g: i for i, g in enumerate(self.G.game_id)}
+        sub = pg[pg.GAME_ID.isin(gi)]
+        home_of = dict(zip(self.G.game_id, self.G.home))
+        sign = np.where(sub.TEAM_ABBREVIATION.to_numpy() == sub.GAME_ID.map(home_of).to_numpy(), 1.0, -1.0)
+        self.Xg = sparse.csr_matrix((sign * sub.share.to_numpy(), (sub.GAME_ID.map(gi).to_numpy(),
+                                     sub.PLAYER_ID.map(pi).to_numpy())), shape=(len(gi), len(pi)))
+        self.box = sub[["GAME_ID", "PLAYER_ID", "MIN"] + BOX].assign(gidx=sub.GAME_ID.map(gi).to_numpy(),
+                                                                     pidx=sub.PLAYER_ID.map(pi).to_numpy())
+        # plus-minus rows, vectorised: every qualifying player-game paired with
+        # everyone in that game (himself 1, teammates 4 x their share of the
+        # other minutes, opponents -5 x their share)
+        df = pd.DataFrame({"g": sub.GAME_ID.map(gi).to_numpy(), "team": sub.TEAM_ABBREVIATION.to_numpy(),
+                           "p": sub.PLAYER_ID.map(pi).to_numpy(), "m": sub.MIN.to_numpy(float),
+                           "pm": sub.PLUS_MINUS.to_numpy(float)})
+        df["tot"] = df.groupby(["g", "team"]).m.transform("sum")
+        gtot = df.groupby("g").m.transform("sum")
+        df["otot"] = gtot - df.tot
+        poss = self.G.poss.to_numpy()
+        neutral = self.G.neutral.to_numpy()
+        home = self.G.home.to_numpy()
+        me = df[(df.m >= PM_MIN) & df.pm.notna() & (df.otot > 0)].reset_index(drop=True)
+        me = me[np.isfinite(poss[me.g.to_numpy()]) & (poss[me.g.to_numpy()] > 0)].reset_index(drop=True)
+        me["r"] = np.arange(len(me))
+        pairs = me[["r", "g", "team", "p", "m", "tot", "otot"]].merge(
+            df[["g", "team", "p", "m"]].rename(columns={"team": "t2", "p": "p2", "m": "m2"}), on="g")
+        same = (pairs.t2 == pairs.team).to_numpy()
+        val = np.where(pairs.p2 == pairs.p, 1.0,
+                       np.where(same, 4 * pairs.m2 / np.maximum(pairs.tot - pairs.m, 1e-9), -5 * pairs.m2 / pairs.otot))
+        self.Xp = sparse.csr_matrix((val, (pairs.r.to_numpy(), pairs.p2.to_numpy())), shape=(len(me), len(pi)))
+        gg = me.g.to_numpy()
+        self.yp = (100 * me.pm / np.maximum(poss[gg] * me.m / 48, 1.0)).to_numpy()
+        self.fp = (me.m / 48).to_numpy()
+        self.hp = np.where(neutral[gg], 0.0, np.where(me.team.to_numpy() == home[gg], 1.0, -1.0))
+        self.gp = gg
 
 
-def fit_ratings(G, pg, asof):
+_PREPS = {}
+
+
+def prep_for(G, pg):
+    """The Prep for these tables: in memory, else from disk if the games haven't changed, else built (~4 min)."""
+    import pickle
+    key = (id(G), id(pg))
+    if key not in _PREPS:
+        _PREPS.clear()
+        sig = (len(G), str(G.date.max()), len(pg), int(G.margin.notna().sum()))
+        path = data.CACHE / "prep.pkl"
+        prep = None
+        if path.exists():
+            try:
+                saved_sig, prep = pickle.loads(path.read_bytes())
+                prep = prep if saved_sig == sig else None
+            except Exception:
+                prep = None
+        if prep is None:
+            prep = Prep(G, pg)
+            path.write_bytes(pickle.dumps((sig, prep)))
+        _PREPS[key] = prep
+    return _PREPS[key]
+
+
+def fit_ratings(G, pg, asof, prep=None):
     """Player ratings (net points per 100 possessions on the floor, relative to average),
     team residual ratings and home court, from games before `asof`."""
-    past = G[(G.date < asof) & G.net100.notna()]
-    past = past[pd.to_datetime(past.date) >= pd.Timestamp(asof) - pd.Timedelta(days=3 * 365)]
-    days = (pd.Timestamp(asof) - pd.to_datetime(past.date)).dt.days.to_numpy()
-    seasons_back = (int(asof[:4]) - past.season.str[:4].astype(int)).to_numpy()
+    prep = prep or prep_for(G, pg)
+    GG = prep.G
+    dates = pd.to_datetime(GG.date)
+    ok = ((GG.date < asof) & GG.net100.notna() & (dates >= pd.Timestamp(asof) - pd.Timedelta(days=3 * 365))).to_numpy()
+    idx = np.flatnonzero(ok)
+    past = GG.iloc[idx]
+    days = (pd.Timestamp(asof) - dates.iloc[idx]).dt.days.to_numpy()
     # a season started in October: a game in Jan 2026 belongs to 2025-26
     cur_start = int(asof[:4]) if int(asof[5:7]) >= 8 else int(asof[:4]) - 1
     seasons_back = cur_start - past.season.str[:4].astype(int).to_numpy()
     w = 0.5 ** (days / HALF_LIFE) * CARRY ** seasons_back
-    sub = pg[pg.GAME_ID.isin(set(past.game_id))]
-    players = sorted(sub.PLAYER_ID.unique())
-    X = _design(past, sub, players)
+    wg = np.zeros(len(GG))
+    wg[idx] = w
+    X = prep.Xg[idx]
     hfa = np.where(past.neutral.to_numpy(), 0.0, 1.0)
     y = past.net100.to_numpy()
-    # box-score prior: per-36 rates -> rating, refit each time on the previous pass
-    gw = pd.Series(w, index=past.game_id.to_numpy())
-    pw = sub.GAME_ID.map(gw).fillna(0).to_numpy()
-    R = box_rates(sub, pw).reindex(players).fillna(0)
-    Z = np.c_[R[BOX].to_numpy(), np.ones(len(players))]
-    prior = np.zeros(len(players))
-    # stack the player plus-minus rows under the game rows (same unknowns)
     if PM_WEIGHT > 0:
-        Xp, yp, wp, hp = _pm_rows(past, sub, w, players)
-        Xall = sparse.vstack([X, Xp]).tocsr()
-        yall, wall, hall = np.r_[y, yp], np.r_[w, wp], np.r_[hfa, hp]
+        sel = ok[prep.gp]
+        Xall = sparse.vstack([X, prep.Xp[sel]]).tocsr()
+        yall = np.r_[y, prep.yp[sel]]
+        wall = np.r_[w, wg[prep.gp[sel]] * PM_WEIGHT * prep.fp[sel]]
+        hall = np.r_[hfa, prep.hp[sel]]
     else:
         Xall, yall, wall, hall = X, y, w, hfa
+    # only players who appear in the window
+    cols = np.unique(Xall.indices)
+    Xall = Xall[:, cols]
+    X = X[:, cols]
+    players = prep.players[cols]
+    bx = prep.box[ok[prep.box.gidx.to_numpy()]]
+    R = box_rates(bx, wg[bx.gidx.to_numpy()]).reindex(players)
+    R = R.fillna(R.mean())
+    Z = np.c_[R[BOX].to_numpy(), np.ones(len(players))]
+    prior = np.zeros(len(players))
     sw = np.sqrt(wall)
+    A = sparse.hstack([Xall, sparse.csr_matrix(hall[:, None])]).tocsr()
+    Aw = sparse.diags(sw) @ A
+    M = (Aw.T @ Aw).toarray() + np.diag(np.r_[np.full(len(players), LAM_PLAYER), 1e-6])
     for _ in range(2):
         # ridge toward prior: beta = prior + delta
         resid = yall - Xall @ prior
-        A = sparse.hstack([Xall, sparse.csr_matrix(hall[:, None])]).tocsr()
-        Aw = sparse.diags(sw) @ A
-        reg = np.r_[np.full(len(players), LAM_PLAYER), 1e-6]
-        M = (Aw.T @ Aw).toarray() + np.diag(reg)
         sol = np.linalg.solve(M, Aw.T @ (resid * sw))
         beta = prior + sol[:-1]
         h = sol[-1]
         # refit the prior: regress beta on box rates, weighted by minutes
-        mw = np.sqrt(R.mins.to_numpy() + 1.0)
+        mw = np.sqrt(R.mins.fillna(0).to_numpy() + 1.0)
         coef, *_ = np.linalg.lstsq(Z * mw[:, None], beta * mw, rcond=None)
         prior = Z @ coef
     ratings = pd.Series(beta, index=players)
     prior_s = pd.Series(prior, index=players)
-    # team residual ratings: what players don't explain
+    # team residual ratings: what players don't explain (game rows only)
     res = y - X @ beta - h * hfa
     teams = sorted(set(past.home) | set(past.away))
     ti = {t: i for i, t in enumerate(teams)}
@@ -209,10 +236,9 @@ def fit_ratings(G, pg, asof):
     TA = TX * swg[:, None]
     tcoef = np.linalg.solve(TA.T @ TA + LAM_TEAM * np.eye(len(teams)), TA.T @ (res * swg))
     team = pd.Series(tcoef, index=teams)
-    # pace: possessions per game by team (recency weighted), and the box prior coefficients
     pace = {}
     for t in teams:
-        m = (past.home == t) | (past.away == t)
+        m = ((past.home == t) | (past.away == t)).to_numpy()
         pace[t] = float(np.average(past.poss[m], weights=w[m])) if m.any() else float(past.poss.mean())
     return {"player": ratings, "prior": prior_s, "box_coef": dict(zip(BOX + ["const"], coef)), "team": team,
             "hfa": float(h), "pace": pace, "league_pace": float(np.average(past.poss, weights=w)), "asof": asof}
@@ -263,10 +289,11 @@ def build_features(G, pg, first="2021-10-01"):
     fit = None
     fit_day = None
     book = MinutesBook(pg)
+    prep = prep_for(G, pg)
     by_game = {k: v.PLAYER_ID.tolist() for k, v in pg.groupby(["GAME_ID", "TEAM_ABBREVIATION"])}
     for d in dates:
         if fit is None or (pd.Timestamp(d) - pd.Timestamp(fit_day)).days >= REFIT_DAYS:
-            fit = fit_ratings(G, pg, d)
+            fit = fit_ratings(G, pg, d, prep)
             fit_day = d
         day = G[G.date == d]
         for r in day.itertuples():

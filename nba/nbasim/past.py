@@ -34,8 +34,8 @@ GRADE = ["pts", "reb", "ast", "fg3m", "stl", "blk", "tov", "pra"]
 
 
 def settings():
-    return {"engine": [E.MIN_SD, E.PACE_SD, E.FORM_SD, E.BLOWOUT, E.BLOWOUT_STARTER],
-            "model": [M.HALF_LIFE, M.CARRY, M.LAM_PLAYER, M.PM_WEIGHT, M.SHRINK], "v": 1}
+    """What the cached sims depend on (the spread model's picks are recomputed every run)."""
+    return {"engine": [E.MIN_SD, E.PACE_SD, E.FORM_SD, E.BLOWOUT, E.BLOWOUT_STARTER, E.ROTATION], "v": 2}
 
 
 def week_of(d):

@@ -51,6 +51,36 @@ streaks and the 2026-27 column move forward automatically.
 | `--source bbref` | use the Basketball-Reference backup instead of nba_api |
 | `--refresh` | re-download cached past seasons (normally pulled once) |
 
+## Game sims and spread picks (`nba/nbasim/`)
+
+After the board update, from `nba/`:
+
+```
+python -m nbasim.run        # upcoming games: 5,000 sims each -> lol-site/public/nba_sims.json (~2 min)
+python -m nbasim.past       # finished games, 2025-26 on -> nba_past.json + nba_past/<week>.json
+```
+
+Commit `lol-site/public/nba_sims.json`, `nba_past.json` and `nba_past/`. On the NBA tab,
+**▶ GAME SIMS** and **◷ PAST SIMS** open them; the prop table's **Sim** column shows the
+sims' median for each posted line (green = sims go over, red = under).
+
+- **Sim** (`engine.py`): possession by possession. Each player's minutes are drawn
+  around his projection (questionable players may sit), a player on the floor uses
+  each possession (turnover, free throws, a 2 or a 3) in proportion to his usage, and
+  rebounds, assists, steals and blocks go to players by their own rates. Starters sit
+  in blowouts. Each game is anchored to the market spread and total; a player's prop
+  numbers come only from the sims he plays in (a prop is void if he sits).
+- **Spread pick** (`model.py`): every player rated by ridge regression on game margins
+  and on-court plus-minus per 100 possessions, pulled toward a box-score prior; the
+  expected lineup's minutes-weighted rating, team form, rest and home court give a
+  projected margin; the pick is the side of the spread it favours. Walk-forward
+  against ESPN's closing lines, 2022-23 to 2025-26: 2635-2590 ATS (50.4%), winners
+  63.6-68.9% vs the market favourite's 66.1-68.9%.
+- **Data** (`data.py`, cached in `nba/data/sim/`): stats.nba.com player and team logs
+  2019-20 on, ESPN closing spreads/totals/moneylines for every game.
+- `python -m nbasim.model` re-runs the walk-forward evaluation; `python -m nbasim.tune`
+  grids its settings; `python -m nbasim.backtest` grades the player lines.
+
 ## Columns
 
 | Column | Meaning |
