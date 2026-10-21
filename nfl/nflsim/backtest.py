@@ -34,7 +34,7 @@ from nflprops import source as props_source
 from . import data, engine, matchups, roster
 from . import params as P
 from .fit import fit_week
-from .run import CATS, american_to_decimal, anchor, bet_options, market_of, simulate
+from .run import CATS, active_rows, american_to_decimal, anchor, bet_options, market_of, simulate
 
 BT_DIR = config.DATA_DIR / "backtest"
 ROSTER_URL = f"{config.NFLVERSE}/weekly_rosters/roster_weekly_{{season}}.parquet"
@@ -135,6 +135,7 @@ def bet_result(b, ah, aa, mk):
 
 
 SNAPPED = set()          # (game_id, player_id) with offensive snaps - filled in main()
+COND = True              # grade each player on the sims he played in (props are void if he sits)
 
 
 def grade_week(asof, games, results, sched, weekly, rng):
@@ -177,7 +178,8 @@ def grade_week(asof, games, results, sched, weekly, rng):
             played = in_stats or (gid, pid) in SNAPPED
             row = {"season": asof[0], "week": asof[1], "game_id": gid, "pid": pid, "played": played,
                    "pos": next((sd.pl[pid]["pos"] for sd in g.sides if pid in sd.pl), "WR")}
-            tds = (st[:, pi * engine.NSTAT + engine.RT] + st[:, pi * engine.NSTAT + engine.RECT]).astype(int)
+            own = active_rows(st, pi) if COND else st
+            tds = (own[:, pi * engine.NSTAT + engine.RT] + own[:, pi * engine.NSTAT + engine.RECT]).astype(int)
             row["p_td"] = float((tds >= 1).mean())
             if played:
                 rr = real.loc[pid] if in_stats else pd.Series(0, index=real.columns)
@@ -185,7 +187,7 @@ def grade_week(asof, games, results, sched, weekly, rng):
                     rr = rr.iloc[0]
                 row["td"] = int((rr.rushing_tds or 0) + (rr.receiving_tds or 0) > 0)
             for c in GRADE_CATS:
-                x = st[:, [pi * engine.NSTAT + k for k in CATS[c]]].sum(axis=1).astype(int)
+                x = own[:, [pi * engine.NSTAT + k for k in CATS[c]]].sum(axis=1).astype(int)
                 row[c + "_m"] = float(x.mean())
                 row[c + "_med"] = float(np.median(x))
                 if played:
@@ -304,10 +306,12 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--params-sub", default="")
     ap.add_argument("--anchor", action="store_true", help="anchor each game to its closing spread and total")
+    ap.add_argument("--unconditional", action="store_true", help="grade players on all sims, sat-out ones too")
     args = ap.parse_args()
     BT_DIR.mkdir(parents=True, exist_ok=True)
-    global PARAMS_SUB
+    global PARAMS_SUB, COND
     PARAMS_SUB = args.params_sub
+    COND = not args.unconditional
     overrides = {k: v for k, v in (("FORM_SD", args.form_sd), ("PLAN_CONC", args.plan_conc),
                                    ("STRENGTH", args.strength), ("PLAN_SD", args.plan_sd),
                                    ("RZ_EDGE", args.rz_edge)) if v is not None}

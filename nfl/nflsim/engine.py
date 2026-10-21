@@ -55,10 +55,10 @@ FORM_SD = 0.20            # logit-scale sd of a team's offence/defence form
 PLAN_CONC = 35.0          # Dirichlet concentration of per-game usage (higher = steadier)
 
 # --- stat columns recorded per player per game
-PA, PC, PY, PT, PI, RA, RY, RT, TG, RC, RECY, RECT = range(12)
-NSTAT = 12
+PA, PC, PY, PT, PI, RA, RY, RT, TG, RC, RECY, RECT, ACT = range(13)
+NSTAT = 13
 STAT_NAMES = ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int",
-              "rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td"]
+              "rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td", "active"]
 
 QTR_ENDS = (2700, 1800, 900, 0)
 # Snap-to-snap samples already carry stops at the two-minute warning and half
@@ -266,6 +266,11 @@ class Game:
             for pid, pp in s.p_play.items():
                 if pp < 1.0 and R.random() >= pp:
                     sits.add(pid)
+        # mark who played: a prop on a player who sits is void, so his own
+        # numbers are read only from the sims he played in (run.active_rows)
+        for pid, i in pidx.items():
+            if pid not in sits:
+                stats[i * NSTAT + ACT] = 1
         tgt_cum = [None, None]
         car_cum = []
         for s in sides:

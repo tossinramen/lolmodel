@@ -388,7 +388,13 @@ function PlayerSims({ g }) {
         <tbody>
           {rows.map(p => (
             <tr key={p.pid} className={past && !p.act ? "dnp" : ""}>
-              <td className="l"><b>{p.n}</b> <span className="dim">{p.p}</span>{past && !p.act && <span className="dim"> · did not play</span>}</td>
+              <td className="l"><b>{p.n}</b> <span className="dim">{p.p}</span>{past && !p.act && <span className="dim"> · did not play</span>}
+                {p.plays != null && p.plays < 0.9 && (
+                  <div className="dim plays-note" title="Lines assume he plays: a prop is void if he sits, so his numbers come only from the sims he played in">
+                    plays in {Math.round(p.plays * 100)}% of sims
+                  </div>
+                )}
+              </td>
               <td className="l">
                 {Object.entries(p.s).map(([c, s]) => {
                   const y = p.act?.[c];

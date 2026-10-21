@@ -539,3 +539,5 @@
 .nba-root table.picklist { margin-top: 10px; }
 .nba-root table.picklist td, .nba-root table.picklist th { font-size: 13px; padding: 3px 8px; }
 .nba-root .sim-card-picks .pick b { color: var(--accent); }
+
+.nba-root .plays-note { font-size: 11px; color: var(--amber); }

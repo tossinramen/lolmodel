@@ -135,6 +135,14 @@ def proj_of(x, cat):
     return float(np.median(x))
 
 
+def active_rows(stats, pi, min_rows=100):
+    """The sims a player was in uniform for. Books void a prop when the player
+    doesn't play, so his own lines come from these; his absences still shape
+    his teammates' (they inherit his volume in the other sims)."""
+    act = stats[:, pi * engine.NSTAT + engine.ACT] == 1
+    return stats[act] if act.sum() >= min_rows else stats
+
+
 def stat_col(stats, pi, cat):
     cols = [pi * engine.NSTAT + c for c in CATS[cat]]
     return stats[:, cols].sum(axis=1).astype(np.int32)
@@ -305,27 +313,29 @@ def summarize(g, scores, stats, base, gi, props, market, board_id):
     players = []
     for p, pi in g.pidx.items():
         pos = pos_of(g, p)
-        touches = stat_col(stats, pi, "att").mean() + stat_col(stats, pi, "car").mean() + stat_col(stats, pi, "tgt").mean()
+        plays = float((stats[:, pi * engine.NSTAT + engine.ACT] == 1).mean())
+        own = active_rows(stats, pi)
+        touches = stat_col(own, pi, "att").mean() + stat_col(own, pi, "car").mean() + stat_col(own, pi, "tgt").mean()
         if touches < 0.4 and p not in pprops:
             continue
         line = {}
         for c in SHOW.get(pos, SHOW["WR"]):
-            x = stat_col(stats, pi, c)
+            x = stat_col(own, pi, c)
             m = float(x.mean())
             if m < (0.3 if c in ("ptd", "int", "cmp", "att", "car", "rec", "tgt") else 2.0) and c != SHOW[pos][0]:
                 continue
             line[c] = {"m": round(m, 1), "q": pct(x), "proj": proj_of(x, c)}
-        tds = stat_col(stats, pi, "td")
+        tds = stat_col(own, pi, "td")
         offers = []
         for pr in pprops.get(p, []):
             if pr["cat"] not in CATS:
                 continue
-            x = stat_col(stats, pi, pr["cat"])
+            x = stat_col(own, pi, pr["cat"])
             po = float((x > pr["line"]).mean())
             best = max((b.get("o") or -10_000 for b in pr.get("books", [])), default=None)
             offers.append({"cat": pr["cat"], "line": pr["line"], "over": round(po, 4), "main": bool(pr.get("main")),
                            "med": float(np.median(x)), "best_o": best if best and best > -10_000 else None})
-        players.append({"pid": p, "n": g.names.get(p, p), "t": tmap[p], "p": pos, "s": line,
+        players.append({"pid": p, "n": g.names.get(p, p), "t": tmap[p], "p": pos, "s": line, "plays": round(plays, 3),
                         "td": round(float((tds >= 1).mean()), 4), "props": offers})
     players.sort(key=lambda r: (r["t"] != home, -(r["s"].get("pyd", {}).get("m", 0) +
                                                   r["s"].get("ryd", {}).get("m", 0) + r["s"].get("reyd", {}).get("m", 0))))
