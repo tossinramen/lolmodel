@@ -40,6 +40,10 @@ STAT_NAMES = ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int",
               "rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td"]
 
 QTR_ENDS = (2700, 1800, 900, 0)
+# Snap-to-snap samples already carry stops at the two-minute warning and half
+# ends, which the engine applies again; this restores the lost ~3% so a game
+# has as many snaps as real ones (checked against 2025-26: ~60.5 per team).
+CLOCK_SCALE = 1.03
 CENSORED = 1000.0           # pool flag: a touchdown sample, "at least this far" (see params.cens)
 ONSIDE_RECOVER = 0.10      # success rate under the current kickoff rules
 # Margins (after the touchdown) where the standard chart goes for two in the 4th.
@@ -141,6 +145,8 @@ class Game:
         self.sack_dd = params["league"].get("sack_dd") or [0.0] * 16
         self.scr_dd = params["league"].get("scr_dd") or [0.0] * 16
         self.sack_rz = params["league"].get("sack_rz", 0.0)
+        self.int_dd = params["league"].get("int_dd") or [0.0] * 16
+        self.int_rz = params["league"].get("int_rz", 0.0)
         self.sneak_adj = params["league"].get("sneak_adj", {"early1": -1.2, "two": -1.0})
         self._togo, self._down = 10, 1
         self._srt = {}        # sorted views of yardage pools, for censored draws
@@ -204,7 +210,7 @@ class Game:
         dt = pool[int(R.random() * len(pool))]
         if not stop and sit == "neutral":
             dt *= tempo
-        return max(dt, 1.0)
+        return max(dt * CLOCK_SCALE, 1.0)
 
     # ------------------------------------------------------------ one game
     def run(self, R):
@@ -266,11 +272,12 @@ class Game:
             if self.diag is not None:
                 Dg = self.diag
                 if poss != drive_poss:
-                    Dg["drives"] = Dg.get("drives", 0) + 1
-                    Dg["drive_start_sum"] = Dg.get("drive_start_sum", 0) + yl
-                    drive_poss, drive_rz = poss, False
+                    drive_poss, drive_rz, drive_snaps = poss, False, 0
                 if yl <= 20 and not drive_rz:
                     Dg["rz_trips"] = Dg.get("rz_trips", 0) + 1
+                    eb = "1-5" if yl <= 5 else "6-10" if yl <= 10 else "11-15" if yl <= 15 else "16-20"
+                    Dg["rz_entry_" + eb] = Dg.get("rz_entry_" + eb, 0) + 1
+                    self._rz_eb = eb
                     drive_rz = True
                 self._drive_rz = drive_rz
             off, de = sides[poss], sides[1 - poss]
@@ -421,6 +428,10 @@ class Game:
 
             # --- the snap
             if D is not None:
+                if drive_snaps == 0:          # a drive counts once it has a real snap
+                    D["drives"] = D.get("drives", 0) + 1
+                    D["drive_start_sum"] = D.get("drive_start_sum", 0) + yl
+                drive_snaps += 1
                 D["k_" + kind] = D.get("k_" + kind, 0) + 1
                 if down == 3:
                     D["third"] = D.get("third", 0) + 1
@@ -509,6 +520,7 @@ class Game:
             if td:
                 if self.diag is not None and drive_rz:
                     self.diag["rz_td"] = self.diag.get("rz_td", 0) + 1
+                    self.diag["rz_td_" + self._rz_eb] = self.diag.get("rz_td_" + self._rz_eb, 0) + 1
                 score[poss] += 6
                 score[poss] += self._pat(R, off, score, poss, gsr)
                 kicker = poss
@@ -626,7 +638,7 @@ class Game:
         ri = pidx[rid]
         stats[ri * NSTAT + TG] += 1
         if yl <= 20:
-            pool = pools["rz_air"][int(yl)]
+            pool = pools["rz_air"][(int(yl), self._ddi >= 8)]
             air = int(pool[int(R.random() * len(pool))])
         else:
             air = self._draw(R, r["air"], r["air_a"], pools["air_by_pos"].get(r["pos"], pools["air_by_pos"]["WR"]))
@@ -639,7 +651,8 @@ class Game:
             D["air_sum"] = D.get("air_sum", 0) + air
         # interception
         p_int = self.int_curve[a_i]
-        if R.random() < _sig(_logit(p_int) + q["int_off"] + de.def_int - 0.5 * fo):
+        if R.random() < _sig(_logit(p_int) + self.int_dd[self._ddi] + (self.int_rz if yl <= 20 else 0.0)
+                             + q["int_off"] + de.def_int - 0.5 * fo):
             if qi is not None:
                 stats[qi * NSTAT + PI] += 1
             if R.random() < pools["int_return_td"]:

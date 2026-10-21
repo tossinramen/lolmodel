@@ -225,13 +225,16 @@ def fit_completion(df, asof):
     import lightgbm as lgb
     d = df[df.pass_att & df.air_yards.notna() & df.receiver_player_id.notna() & df.down.notna()]
     d = d[d.season >= asof[0] - 4]
-    f = pd.DataFrame({"air": d.air_yards.clip(-5, 60), "yl": d.yardline_100,
-                      "dd": dd_bucket(d.down.to_numpy(), d.ydstogo.to_numpy())})
+    def feats(air, yl, dd):
+        # depth past the goal line: end-zone throws are a different catch
+        return pd.DataFrame({"air": air, "yl": yl, "dd": dd, "past_goal": np.asarray(air) - np.asarray(yl)})
+    f = feats(d.air_yards.clip(-5, 60).to_numpy(), d.yardline_100.to_numpy(),
+              dd_bucket(d.down.to_numpy(), d.ydstogo.to_numpy()))
     m = lgb.LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=31,
                            min_child_samples=200, verbose=-1)
     m.fit(f, d.complete_pass.astype(int))
-    grid = pd.DataFrame([(a, y, k) for a in AIR for y in range(1, 100) for k in range(16)],
-                        columns=["air", "yl", "dd"])
+    g = np.array([(a, y, k) for a in AIR for y in range(1, 100) for k in range(16)])
+    grid = feats(g[:, 0], g[:, 1], g[:, 2])
     return m.predict_proba(grid)[:, 1].reshape(len(AIR), 99, 16).astype(np.float32)
 
 
@@ -329,10 +332,13 @@ def fit_pools(df, asof):
     # both - open-field samples would hand out touchdowns too freely.
     # Depth is relative to the goal line here, so neighbouring yard lines are
     # pooled on (air - distance to goal) and re-anchored at y.
+    # Split by down: early downs take what's there, 3rd/4th attack the end zone.
     pools["rz_air"] = {}
     for y in range(1, 21):
-        w = pa[(pa.yardline_100 >= y - 1) & (pa.yardline_100 <= y + 1)]
-        pools["rz_air"][y] = _sample_pool((w.air_yards - w.yardline_100 + y).clip(-10, y + 10), cap=1500)
+        for late in (False, True):
+            span = 1 if not late else 2          # fewer late-down throws: a wider window
+            w = pa[(pa.yardline_100 >= y - span) & (pa.yardline_100 <= y + span) & ((pa.down >= 3) == late)]
+            pools["rz_air"][(y, late)] = _sample_pool((w.air_yards - w.yardline_100 + y).clip(-10, y + 10), cap=1500)
     rem = (comp.yardline_100 - comp.air_yards)
     # YAC on catches short of the goal line, kept as (YAC - yards left), so 0 is
     # a touchdown and neighbouring distances pool without blurring that line.
@@ -513,6 +519,21 @@ def fit_teams(df, asof, widx, grids):
     exp_sk = np.array([1 / (1 + np.exp(-(logit(base_sk) + league["sack_dd"][k]))) for k in cell])
     inrz = (rec.yardline_100 <= 20).to_numpy()
     league["sack_rz"] = float(logit(rec.sk.to_numpy()[inrz].mean()) - logit(exp_sk[inrz].mean()))
+    # Interceptions the same way, over the air-yards curve: forced throws on
+    # 3rd & long, and a compressed field inside the 20.
+    ia = df[df.pass_att & df.air_yards.notna() & df.down.notna() & (df.season >= asof[0] - 3)]
+    curve = np.asarray(fit_int_curve(df, asof))
+    ia_exp = curve[(ia.air_yards.clip(-5, 60).round().astype(int) + 5).to_numpy()]
+    ia_int = (ia.interception == 1).to_numpy()
+    icell = dd_bucket(ia.down.to_numpy(), ia.ydstogo.to_numpy())
+    league["int_dd"] = []
+    for k in range(16):
+        m = icell == k
+        e = float(ia_exp[m].mean()) if m.any() else float(ia_exp.mean())
+        league["int_dd"].append(logit(shrink(float(ia_int[m].sum()), float(m.sum()), e, 400)) - logit(e))
+    adj = np.array([1 / (1 + np.exp(-(logit(e) + league["int_dd"][k]))) for e, k in zip(ia_exp, icell)])
+    irz = (ia.yardline_100 <= 20).to_numpy()
+    league["int_rz"] = float(logit(ia_int[irz].mean()) - logit(adj[irz].mean()))
     off_sack = {t: logit(shrink(float((g.sk * g.w).sum()), float(g.w.sum()), league["sack"], K["off_sack"]))
                 - logit(league["sack"]) for t, g in db.groupby("posteam")}
     def_sack = {t: logit(shrink(float((g.sk * g.w).sum()), float(g.w.sum()), league["sack"], K["def_sack"]))
@@ -556,13 +577,20 @@ def fit_teams(df, asof, widx, grids):
     f4["w"] = recency(f4, asof, "team", widx)
     f4["go"] = f4.play_type.isin(["pass", "run"]).astype(float)
     f4["exp_go"] = expected_fourth(f4, grids["fourth"])[:, 0]
+    # The league keeps getting more aggressive faster than a pooled grid can
+    # follow: an era offset from recent (recency-weighted) decisions, and team
+    # tendencies measured on top of it.
+    era = logit(float((f4.go * f4.w).sum() / f4.w.sum())) - logit(float((f4.exp_go * f4.w).sum() / f4.w.sum()))
+    league["fourth_era"] = float(era)
     fourth = {}
     for t, g in f4.groupby("posteam"):
         num = float((g.go * g.w).sum())
-        exp = float((g.exp_go * g.w).sum())
         den = float(g.w.sum())
-        act = shrink(num, den, exp / den if den else 0.2, K["fourth"])
-        fourth[t] = logit(act) - logit(exp / den if den else 0.2)
+        eg = g.exp_go.clip(1e-4, 1 - 1e-4)
+        exp_era = float((1 / (1 + np.exp(-(np.log(eg / (1 - eg)) + era))) * g.w).sum())
+        prior = exp_era / den if den else 0.2
+        act = shrink(num, den, prior, K["fourth"])
+        fourth[t] = logit(act) - logit(prior) + era
 
     # Sneak rate on 3rd/4th & 1 runs by team, and how much less often the same
     # call comes on early downs or at 2 to go (league ratios).
