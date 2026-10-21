@@ -32,6 +32,15 @@ SHOW = ["pts", "reb", "ast", "fg3m", "stl", "blk", "tov", "pra"]
 BOX = ["min", "pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb"]
 
 
+def norm_name(n):
+    """'Jaime Jaquez Jr.' and 'Jaime Jaquez' match: no accents, punctuation or suffixes."""
+    import unicodedata
+    n = unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode().lower()
+    n = "".join(ch for ch in n if ch.isalnum() or ch == " ")
+    parts = [w for w in n.split() if w not in ("jr", "sr", "ii", "iii", "iv", "v")]
+    return " ".join(parts)
+
+
 def p_play_of(status):
     s = (status or "").strip().lower()
     for k, v in P_STATUS.items():
@@ -176,13 +185,13 @@ def main():
     played_in = cur.groupby("GAME_ID").PLAYER_ID.apply(set).to_dict()
     season_games = {t: x.sort_values("GAME_DATE").GAME_ID.unique().tolist() for t, x in cur.groupby("TEAM_ABBREVIATION")}
     # Rotowire's expected lineups: the five starters play; listed players carry a play chance
-    by_name = {(p["t"], p["n"].lower()): int(pid) for pid, p in board["players"].items()}
+    by_name = {(p["t"], norm_name(p["n"])): int(pid) for pid, p in board["players"].items()}
     starters, lineup_pct = set(), {}
     for lu in board.get("lineups", []):
         for key in ("away", "home"):
             team = lu[key]
             for k, pl in enumerate((lu.get("sides", {}).get(key) or {}).get("players", [])):
-                pid = by_name.get((team, (pl.get("name") or "").lower()))
+                pid = by_name.get((team, norm_name(pl.get("name") or "")))
                 if pid is None:
                     continue
                 lineup_pct[pid] = (pl.get("pct") or 0) / 100
