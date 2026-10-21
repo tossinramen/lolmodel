@@ -24,7 +24,7 @@ from nflprops import source as props_source
 from . import data, engine
 from .backtest import BT_DIR, bet_result, forecast_games, params_for, weeks_to_test, WEEKLY_COL
 from . import margin as MG
-from .run import CATS, attach_pick, market_of, simulate, summarize
+from .run import CATS, anchor, attach_pick, market_of, simulate, summarize
 
 PAST_DIR = config.DATA_DIR / "past"
 OUT_JSON = config.ROOT.parent / "lol-site" / "public" / "nfl_past.json"
@@ -34,7 +34,7 @@ ACT_CATS = ["pyd", "ptd", "cmp", "att", "int", "ryd", "car", "rec", "tgt", "reyd
 
 def settings():
     return {k: getattr(engine, k) for k in ("STRENGTH", "RZ_EDGE", "PLAN_SD", "CARRY_CONC", "PLAN_CONC",
-                                            "FORM_SD", "HOME_EDGE", "CLOCK_SCALE")}
+                                            "FORM_SD", "HOME_EDGE", "CLOCK_SCALE", "QB_EXIT")} | {"avail": 1, "anchor": 1}
 
 
 def actual_lines(weekly, gid):
@@ -115,6 +115,8 @@ def build_week(asof, sched, act, pm, names, weekly, sims, workers):
     for g in games:
         g.names = {**g.sides[0].names, **g.sides[1].names}
     base = asof[0] * 100 + asof[1]
+    s_idx0 = sched.set_index("game_id")
+    anchor(games, [market_of(s_idx0.loc[g.meta["game_id"]]) for g in games], workers, base)
     res = simulate(games, sims, workers, base)
     s_idx = sched.set_index("game_id")
     out = []

@@ -34,7 +34,7 @@ from nflprops import source as props_source
 from . import data, engine, matchups, roster
 from . import params as P
 from .fit import fit_week
-from .run import CATS, american_to_decimal, bet_options, market_of, simulate
+from .run import CATS, american_to_decimal, anchor, bet_options, market_of, simulate
 
 BT_DIR = config.DATA_DIR / "backtest"
 ROSTER_URL = f"{config.NFLVERSE}/weekly_rosters/roster_weekly_{{season}}.parquet"
@@ -303,6 +303,7 @@ def main():
     ap.add_argument("--rz-edge", type=float)
     ap.add_argument("--tag", default="")
     ap.add_argument("--params-sub", default="")
+    ap.add_argument("--anchor", action="store_true", help="anchor each game to its closing spread and total")
     args = ap.parse_args()
     BT_DIR.mkdir(parents=True, exist_ok=True)
     global PARAMS_SUB
@@ -333,6 +334,10 @@ def main():
         if args.home_edge is not None:
             for g in games:
                 g.home_edge = args.home_edge
+        if args.anchor:
+            si = sched.set_index("game_id")
+            anchor(games, [market_of(si.loc[g.meta["game_id"]]) for g in games], args.workers,
+                   asof[0] * 100 + asof[1], overrides=overrides)
         res = simulate(games, args.sims, args.workers, asof[0] * 100 + asof[1], overrides)
         gr, pr, br = grade_week(asof, games, res, sched, weekly, rng)
         G += gr

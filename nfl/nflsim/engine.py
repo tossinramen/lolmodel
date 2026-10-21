@@ -192,6 +192,7 @@ class Game:
         self.pidx = {p: i for i, p in enumerate(players)}
         self.diag = None      # set to a dict to count what happens, for validation
         self.home_edge = 0.0 if neutral else HOME_EDGE
+        self.adj = [0.0, 0.0]    # per-game offence shifts that anchor the sims to the market (run.anchor)
         self.rec = None       # set to a dict to record scoring plays and drives (one game)
         self._act = None      # what ended the last possession / scored, for the recorder
         self._who = None      # (kind, scorer, passer) on an offensive touchdown
@@ -254,7 +255,7 @@ class Game:
         pidx = self.pidx
 
         # game-level draws
-        form_off = [R.gauss(0, FORM_SD), R.gauss(0, FORM_SD)]
+        form_off = [R.gauss(0, FORM_SD) + self.adj[0], R.gauss(0, FORM_SD) + self.adj[1]]
         form_def = [R.gauss(0, FORM_SD), R.gauss(0, FORM_SD)]
         plan = [R.gauss(0, PLAN_SD), R.gauss(0, PLAN_SD)]
         starters = [s.qb for s in sides]

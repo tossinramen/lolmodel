@@ -76,6 +76,42 @@ def _work(task):
     return gi, start, scores, stats
 
 
+PTS_PER_FORM = 18.0       # a side's points per unit of offence form (measured on the engine)
+
+
+def _calib(task):
+    """Shift each offence until the sims' average score matches the target."""
+    gi, th, ta, n, iters, base = task
+    g = _GAMES[gi]
+    for it in range(iters):
+        h = a = 0.0
+        for k in range(n):
+            sc, _ = g.run(random.Random(seed_of(base + 777 + it, gi, k)))
+            h += sc[0]
+            a += sc[1]
+        g.adj[0] += (th - h / n) / PTS_PER_FORM
+        g.adj[1] += (ta - a / n) / PTS_PER_FORM
+    return gi, list(g.adj)
+
+
+def anchor(games, markets, workers, base, n=400, iters=3, overrides=None):
+    """Anchor each game to the market: offence shifts so the sims' average
+    score matches the spread and total ((total +/- spread) / 2 a side). The
+    sims then spread a market-shaped game across the players - game script
+    (who is chasing, who is running out the clock) follows the line."""
+    tasks = []
+    for gi, (g, mk) in enumerate(zip(games, markets)):
+        if mk and mk.get("spread") is not None and mk.get("total") is not None:
+            th = (mk["total"] + mk["spread"]) / 2
+            tasks.append((gi, th, mk["total"] - th, n, iters, base))
+    if not tasks:
+        return
+    blob = pickle.dumps(games)
+    with ProcessPoolExecutor(max_workers=workers, initializer=_init, initargs=(blob, overrides)) as ex:
+        for gi, adj in ex.map(_calib, tasks):
+            games[gi].adj = adj
+
+
 def simulate(games, n, workers, base, overrides=None):
     blob = pickle.dumps(games)
     out = [(np.zeros((n, 2), np.int16), np.zeros((n, len(g.players) * engine.NSTAT), np.int16)) for g in games]
@@ -379,6 +415,10 @@ def main():
     print(f"{len(games)} games x {args.sims:,} sims on {args.workers} workers...")
     base = asof[0] * 100 + asof[1]
     t1 = time.time()
+    sched_rows = props_source.schedule().set_index("game_id")
+    markets = [market_of(sched_rows.loc[g.meta["game_id"]]) if g.meta["game_id"] in sched_rows.index else None
+               for g in games]
+    anchor(games, markets, args.workers, base)
     results = simulate(games, args.sims, args.workers, base)
     print(f"  simulated in {time.time() - t1:.0f}s")
 

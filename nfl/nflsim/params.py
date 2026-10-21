@@ -748,64 +748,7 @@ def fit_usage(activity, df, asof, widx):
             "w": float(w.sum()), "last": (int(g.season.max()), int(g[g.season == g.season.max()].week.max())),
             "games": int(len(g)),
         }
-    # Shares measured over a player's own games add up to well over 100%: a
-    # backup's comes mostly from games the starter missed. Re-estimate each
-    # player's pull as a multinomial share relative to whoever else was on the
-    # field each game (fit per team by the MM algorithm), then scale so a full
-    # recent lineup sums to one. The engine renormalises over who is active, so
-    # these numbers are exactly what it needs.
-    for team, ta in act[act.season >= asof[0] - 1].groupby("team"):
-        for key, counts, totals in (("tgt", tg, team_tgt), ("car", cr, team_car)):
-            theta = _share_model(ta, team, counts, totals)
-            for pid, th in theta.items():
-                u = usage.get((pid, team))
-                if u is not None:
-                    u[key + "_raw"] = u[key]
-                    u[key] = th
     return usage
-
-
-SHARE_PRIOR = (0.03, 8.0)     # (share, weighted team-opportunities) a thin sample is pulled toward
-
-
-def _share_model(ta, team, counts, totals, iters=80):
-    """Per-snap pull theta (MM fit of a multinomial share model with each
-    player's snap fraction as exposure), times his usual playing time."""
-    games = ta.game_id.unique()
-    w_g = ta.groupby("game_id").w.max().to_dict()
-    x = {(r.game_id, r.player_id): max(float(r.offense_pct), 0.01) for r in ta.itertuples()}
-    active = ta.groupby("game_id").player_id.apply(list).to_dict()
-    N = {g: float(totals.get((g, team), 0)) for g in games}
-    players = sorted(set(ta.player_id))
-    num = {p: 0.0 for p in players}
-    for g in games:
-        for p in active[g]:
-            num[p] += w_g[g] * counts.get((g, team, p), 0)
-    a0, b0 = SHARE_PRIOR[0] * SHARE_PRIOR[1], SHARE_PRIOR[1]
-    theta = {p: 1.0 / max(len(players), 1) for p in players}
-    for _ in range(iters):
-        den = {p: 0.0 for p in players}
-        for g in games:
-            if N[g] <= 0:
-                continue
-            S = sum(theta[q] * x[(g, q)] for q in active[g])
-            f = w_g[g] * N[g] / max(S, 1e-12)
-            for q in active[g]:
-                den[q] += f * x[(g, q)]
-        theta = {p: (num[p] + a0) / (den[p] + b0) for p in players}
-    # usual playing time: median snap share over his last six games, leaving
-    # out early exits (under a third of his own median - usually an injury).
-    # A median, so one game covering for an injured starter doesn't set it.
-    play = {}
-    for p, gp in ta.sort_values(["season", "week"]).groupby("player_id"):
-        sh = gp.offense_pct.to_numpy()[-6:]
-        keep = sh >= np.median(sh) / 3
-        play[p] = float(np.median(sh[keep])) if keep.any() else float(np.median(sh))
-    pull = {p: theta[p] * play[p] for p in players}
-    # scale: the most recent game's lineup sums to one
-    order = ta.drop_duplicates("game_id").sort_values(["season", "week"]).game_id.tolist()
-    S = sum(pull[q] for q in active[order[-1]]) or 1.0
-    return {p: pull[p] / S for p in players}
 
 
 def fit_kickers(df, asof, widx, kick):
