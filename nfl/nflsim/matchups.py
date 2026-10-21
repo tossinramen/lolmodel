@@ -43,6 +43,7 @@ def ruled_out(params, out_ids, team, names):
 
 def build_games(params, asof, activity, posmap, names, live_roster=None, unplayed_only=True):
     out_ids = roster.injuries(*asof)
+    q_ids = roster.questionable(*asof)
     played = set()
     if unplayed_only:
         sched = props_source.schedule()
@@ -53,7 +54,7 @@ def build_games(params, asof, activity, posmap, names, live_roster=None, unplaye
             continue
         sides = []
         for team in (home, away):
-            players = roster.active_players(params, activity, team, asof, posmap, out_ids, live_roster)
+            players = roster.active_players(params, activity, team, asof, posmap, out_ids, live_roster, q_ids)
             qb = roster.starting_qb(players, params, team)
             sides.append(engine.build_side(params, team, players, qb, posmap, names))
         g = engine.Game(params, sides[0], sides[1], playoff=(gtype != "REG"))

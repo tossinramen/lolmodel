@@ -69,8 +69,11 @@ def weeks_to_test(start, end):
     return keep, sched
 
 
+PARAMS_SUB = ""          # --params-sub: grade fits from data/backtest/<sub>/ (see refit_usage.py)
+
+
 def params_for(asof):
-    path = BT_DIR / f"params_{asof[0]}_{asof[1]:02d}.pkl"
+    path = BT_DIR / PARAMS_SUB / f"params_{asof[0]}_{asof[1]:02d}.pkl"
     if path.exists():
         return P.load(path)
     prm = fit_week(asof)
@@ -131,6 +134,9 @@ def bet_result(b, ah, aa, mk):
     return 0.0 if push else (american_to_decimal(b["odds"]) - 1 if won else -1.0), ("P" if push else "W" if won else "L")
 
 
+SNAPPED = set()          # (game_id, player_id) with offensive snaps - filled in main()
+
+
 def grade_week(asof, games, results, sched, weekly, rng):
     grows, prows, brows = [], [], []
     s = sched.set_index("game_id")
@@ -167,13 +173,14 @@ def grade_week(asof, games, results, sched, weekly, rng):
             brows.append({"season": asof[0], "week": asof[1], "game_id": gid, **b, "profit": profit, "result": res})
         real = weekly[weekly.game_id == gid].set_index("player_id")
         for pid, pi in g.pidx.items():
-            played = pid in real.index
+            in_stats = pid in real.index
+            played = in_stats or (gid, pid) in SNAPPED
             row = {"season": asof[0], "week": asof[1], "game_id": gid, "pid": pid, "played": played,
                    "pos": next((sd.pl[pid]["pos"] for sd in g.sides if pid in sd.pl), "WR")}
             tds = (st[:, pi * engine.NSTAT + engine.RT] + st[:, pi * engine.NSTAT + engine.RECT]).astype(int)
             row["p_td"] = float((tds >= 1).mean())
             if played:
-                rr = real.loc[pid]
+                rr = real.loc[pid] if in_stats else pd.Series(0, index=real.columns)
                 if isinstance(rr, pd.DataFrame):
                     rr = rr.iloc[0]
                 row["td"] = int((rr.rushing_tds or 0) + (rr.receiving_tds or 0) > 0)
@@ -295,8 +302,11 @@ def main():
     ap.add_argument("--plan-sd", type=float)
     ap.add_argument("--rz-edge", type=float)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--params-sub", default="")
     args = ap.parse_args()
     BT_DIR.mkdir(parents=True, exist_ok=True)
+    global PARAMS_SUB
+    PARAMS_SUB = args.params_sub
     overrides = {k: v for k, v in (("FORM_SD", args.form_sd), ("PLAN_CONC", args.plan_conc),
                                    ("STRENGTH", args.strength), ("PLAN_SD", args.plan_sd),
                                    ("RZ_EDGE", args.rz_edge)) if v is not None}
@@ -309,6 +319,7 @@ def main():
     pm = data.position_map(pl)
     names = dict(zip(pl.gsis_id, pl.display_name))
     weekly = props_source.weekly_stats()
+    SNAPPED.update(zip(act.game_id, act.player_id))
     rng = random.Random(7)
     G, Pl, B = [], [], []
     t0 = time.time()

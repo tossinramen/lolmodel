@@ -41,6 +41,10 @@ STRENGTH = 1.8
 # Per-game game plan: a team's pass lean swings game to game (sd, logit). Widens
 # QB attempt and RB carry ranges to what the backtest sees.
 PLAN_SD = 0.30
+# The starter doesn't always finish: in 6.1% of 2024-26 team-games a second QB
+# threw 5+ passes (injury, benching, blowout). With this off, the backtest had
+# 18.6% of real passing lines under the sim's 10th percentile instead of 10%.
+QB_EXIT = 0.061
 # Carry splits swing more game to game than target splits (workhorse days).
 CARRY_CONC = 12.0
 # Red-zone finishing: offences inside the 20 score more than the engine's
@@ -89,7 +93,7 @@ def _nearest(grid, x):
 
 class Side:
     """One team's offence and defence as the engine needs them."""
-    __slots__ = ("team", "qb", "rec", "rec_pos", "tgt_w", "rush", "car_w", "proe", "def_proe",
+    __slots__ = ("team", "qb", "qb2", "rec", "rec_pos", "tgt_w", "rush", "car_w", "p_play", "proe", "def_proe",
                  "off_sack", "def_sack", "def_cpoe", "def_int", "def_yac", "def_rush", "tempo",
                  "fourth", "sneak", "kick", "pl", "names")
 
@@ -100,12 +104,19 @@ def build_side(params, team, players, qb_id, posmap, names):
     s = Side()
     s.team = team
     s.qb = qb_id
+    # the backup: the other QB with the most recent use
+    others = sorted((x for x in players if len(x) > 1 and x[1] == "QB" and x[0] != qb_id),
+                    key=lambda x: -(x[4] if len(x) > 4 else 0.0))
+    s.qb2 = others[0][0] if others else None
     s.names = names
-    recv = [(p, pos, tg) for p, pos, tg, ca, w in players if pos in ("RB", "WR", "TE") and tg > 0]
+    players = [tuple(x) + (1.0,) * (6 - len(x)) for x in players]      # (pid, pos, tgt, car, w, p_play)
+    s.p_play = {x[0]: x[5] for x in players}
+    s.p_play[qb_id] = 1.0                                              # the starter is the starter
+    recv = [(p, pos, tg) for p, pos, tg, ca, w, _ in players if pos in ("RB", "WR", "TE") and tg > 0]
     s.rec = [p for p, _, _ in recv]
     s.rec_pos = [pos for _, pos, _ in recv]
     s.tgt_w = [tg for _, _, tg in recv]
-    carriers = [(p, ca) for p, pos, tg, ca, w in players if ca > 0 and (pos != "QB" or p == qb_id)]
+    carriers = [(p, ca) for p, pos, tg, ca, w, _ in players if ca > 0 and (pos != "QB" or p == qb_id)]
     s.rush = [p for p, _ in carriers]
     s.car_w = [c for _, c in carriers]
     s.proe = t.get("proe", 0.0)
@@ -124,7 +135,7 @@ def build_side(params, team, players, qb_id, posmap, names):
     K = {k: v / S for k, v in params.get("mix_k", {"air": 60, "yac": 40, "rush": 80, "scr": 60}).items()}
     pl = {}
     pools = params["pools"]
-    for p in set(s.rec) | set(s.rush) | {qb_id}:
+    for p in set(s.rec) | set(s.rush) | {qb_id} | ({s.qb2} if s.qb2 else set()):
         q = params["players"].get(p, {})
         pos = posmap.get(p, "WR")
         pl[p] = {
@@ -176,7 +187,7 @@ class Game:
         self.clock = params["clock"]
         self.short_sticks = params["league"].get("short_sticks", 0.0)
         self.t_pen = params["pools"].get("t_pen", 3.0)
-        players = sorted({p for s in (home, away) for p in list(s.rec) + list(s.rush) + [s.qb] if p})
+        players = sorted({p for s in (home, away) for p in list(s.rec) + list(s.rush) + [s.qb, s.qb2] if p})
         self.players = players
         self.pidx = {p: i for i, p in enumerate(players)}
         self.diag = None      # set to a dict to count what happens, for validation
@@ -221,7 +232,7 @@ class Game:
             return []
         tot = sum(weights)
         c = PLAN_CONC if conc is None else conc
-        draws = [R.gammavariate(max(w / tot * c, 0.05), 1.0) for w in weights]
+        draws = [R.gammavariate(max(w / tot * c, 0.05), 1.0) if w > 0 else 0.0 for w in weights]
         return list(accumulate(draws))
 
     def _pick(self, R, items, cum):
@@ -246,15 +257,28 @@ class Game:
         form_off = [R.gauss(0, FORM_SD), R.gauss(0, FORM_SD)]
         form_def = [R.gauss(0, FORM_SD), R.gauss(0, FORM_SD)]
         plan = [R.gauss(0, PLAN_SD), R.gauss(0, PLAN_SD)]
+        starters = [s.qb for s in sides]
+        exit_at = [R.random() * 3600.0 if (s.qb2 and R.random() < QB_EXIT) else None for s in sides]
+        # who is in uniform this time: each uncertain player plays with his p_play
+        sits = set()
+        for s in sides:
+            for pid, pp in s.p_play.items():
+                if pp < 1.0 and R.random() >= pp:
+                    sits.add(pid)
         tgt_cum = [None, None]
-        car_cum = [self._plan(R, s.car_w, CARRY_CONC) for s in sides]
+        car_cum = []
+        for s in sides:
+            cw = [0.0 if p in sits else c for p, c in zip(s.rush, s.car_w)]
+            car_cum.append(self._plan(R, cw if any(cw) else s.car_w, CARRY_CONC))
         tgt_items = []
         for i, s in enumerate(sides):
             # defences that funnel targets to a position
             d = P["teams"].get(sides[1 - i].team, {}).get("def_tgt", {})
-            w = [x * d.get(pos, 1.0) for x, pos in zip(s.tgt_w, s.rec_pos)]
+            w = [0.0 if p in sits else x * d.get(pos, 1.0) for p, x, pos in zip(s.rec, s.tgt_w, s.rec_pos)]
+            if not any(w):
+                w = [x * d.get(pos, 1.0) for x, pos in zip(s.tgt_w, s.rec_pos)]
             tot = sum(w) or 1.0
-            draws = [R.gammavariate(max(x / tot * PLAN_CONC, 0.05), 1.0) for x in w]
+            draws = [R.gammavariate(max(x / tot * PLAN_CONC, 0.05), 1.0) if x > 0 else 0.0 for x in w]
             tgt_cum[i] = list(accumulate(draws))
             tgt_items.append(s.rec)
 
@@ -312,6 +336,8 @@ class Game:
                     drive_rz = True
                 self._drive_rz = drive_rz
             off, de = sides[poss], sides[1 - poss]
+            if exit_at[poss] is not None and off.qb == starters[poss] and (ot or gsr <= exit_at[poss]):
+                off.qb = off.qb2          # the starter is out; the backup finishes the game
             sd = score[poss] - score[1 - poss]
 
             # --- halftime / end of regulation
@@ -603,6 +629,8 @@ class Game:
             D["games"] = D.get("games", 0) + 1
             D["ot"] = D.get("ot", 0) + (1 if ot else 0)
             D["tie"] = D.get("tie", 0) + (1 if score[0] == score[1] else 0)
+        for s_, q_ in zip(sides, starters):
+            s_.qb = q_
         return score, stats
 
     # ------------------------------------------------------------ recorder
@@ -821,6 +849,8 @@ class Game:
                         self.sneak_adj["early1"] if self._down <= 2 else 0.0))
             sneak = R.random() < p
         rid = off.qb if sneak else self._pick(R, off.rush, car_cum[poss])
+        if rid != off.qb and off.pl[rid]["pos"] == "QB":
+            rid = off.qb                 # QB keepers go to whoever is at QB now
         r = off.pl[rid]
         ri = pidx[rid]
         stats[ri * NSTAT + RA] += 1

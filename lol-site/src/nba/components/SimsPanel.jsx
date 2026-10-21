@@ -131,7 +131,8 @@ function PickBox({ g, rule }) {
       <p className="dim sim-note">
         Pick = whichever side of the closing spread the projected margin is on (projected {teamBy(g, g.proj?.margin ?? 0)};
         market {favLine(g, m.spread)}). The projection is an opponent-adjusted EPA rating model (passing, rushing, points,
-        starting QB, rest) pulled {Math.round((1 - (rule?.shrink ?? 0.6)) * 100)}% toward a close game, which leans to underdogs.
+        starting QB, rest) pulled {Math.round((1 - (rule?.shrink ?? 0.6)) * 100)}% toward a close game, so about 9 in 10 picks
+        are underdogs. 2019–25 it won 51.6% at closing lines, and bigger edges did not win more often than small ones.
         Win odds, score ranges and player numbers below come from the {g.sims.toLocaleString()} snap-by-snap sims.
       </p>
     </section>
