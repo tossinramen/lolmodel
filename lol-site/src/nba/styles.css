@@ -543,3 +543,6 @@
 .nba-root .plays-note { font-size: 11px; color: var(--amber); }
 
 .nba-root .sim-weekpick .seg.weeks { flex-wrap: wrap; max-width: 100%; }
+
+.nba-root .sim-lock { display: flex; align-items: center; gap: 10px; padding: 40px 20px; justify-content: center; flex-wrap: wrap; }
+.nba-root .sim-lock input { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 160px; }

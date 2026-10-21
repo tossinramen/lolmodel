@@ -23,6 +23,40 @@ function useJson(url, enabled = true) {
   return [data, err];
 }
 
+// Simple client-side lock on the sims (hides them in the UI; the JSON files are
+// still public URLs). Unlocked state is remembered in this browser.
+const LOCK_KEY = "sims_unlocked_v1";
+const PASSWORD = "123";
+const unlockedNow = () => { try { return localStorage.getItem(LOCK_KEY) === "1"; } catch { return false; } };
+export function useSimsUnlocked() {
+  const [ok, setOk] = useState(unlockedNow);
+  useEffect(() => {
+    const on = () => setOk(unlockedNow());
+    window.addEventListener("sims-unlock", on);
+    return () => window.removeEventListener("sims-unlock", on);
+  }, []);
+  return ok;
+}
+function Lock() {
+  const [v, setV] = useState("");
+  const [bad, setBad] = useState(false);
+  const submit = e => {
+    e.preventDefault();
+    if (v === PASSWORD) {
+      try { localStorage.setItem(LOCK_KEY, "1"); } catch { /* storage blocked */ }
+      window.dispatchEvent(new Event("sims-unlock"));
+    } else setBad(true);
+  };
+  return (
+    <form className="sim-lock" onSubmit={submit}>
+      <b>Sims are locked</b>
+      <input type="password" autoFocus value={v} placeholder="Password" onChange={e => { setV(e.target.value); setBad(false); }} />
+      <button type="submit" className="barbtn">Unlock</button>
+      {bad && <span className="neg">Wrong password</span>}
+    </form>
+  );
+}
+
 /** prop (pid, cat, line) -> simulated P(over), for the board's SIM % column. */
 export function useSimIndex(enabled, sport = "nfl") {
   const [sims] = useJson(`/${sport}_sims.json`, enabled);
@@ -65,10 +99,14 @@ export function SimsPanel({ mode = "week", sport = "nfl", onClose }) {
         <b>{past ? "PAST SIMS" : "GAME SIMS"}</b>
         <button type="button" className="x" onClick={onClose} aria-label="Close">✕</button>
       </header>
-      {past ? <PastResults /> : <ThisWeek />}
+      <Gate>{past ? <PastResults /> : <ThisWeek />}</Gate>
     </aside>
     </SportCtx.Provider>
   );
+}
+
+function Gate({ children }) {
+  return useSimsUnlocked() ? children : <Lock />;
 }
 
 function ThisWeek() {

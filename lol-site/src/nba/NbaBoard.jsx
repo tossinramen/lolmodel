@@ -11,7 +11,7 @@ import { PlayerPanel } from "./components/PlayerPanel";
 import { InjuryPanel } from "./components/InjuryPanel";
 import { H2HPanel } from "./components/H2HPanel";
 import { PropTable } from "./components/PropTable";
-import { SimsPanel, useSimIndex } from "./components/SimsPanel";
+import { SimsPanel, useSimIndex, useSimsUnlocked } from "./components/SimsPanel";
 
 // Rows are revealed a chunk at a time as you scroll, rather than paged.
 const CHUNK = 100;
@@ -105,7 +105,8 @@ function Board({ D }) {
   const [injOpen, setInjOpen] = useState(false);
   // NFL: this week's game sims, or a finished week's (null = closed)
   const [simMode, setSimMode] = useState(null);
-  const sim = useSimIndex(true, D.sp.sport);
+  const simsUnlocked = useSimsUnlocked();
+  const sim = useSimIndex(simsUnlocked, D.sp.sport);
   const [h2h, setH2H] = useState(null);
   const injCount = useMemo(() => (D.injury_games || [])
     .reduce((a, g) => a + Object.values(g.teams).reduce((b, t) => b + t.length, 0), 0), [D]);
