@@ -36,6 +36,12 @@ QB_DECAY = 0.985        # per dropback-game, career QB rating fade
 PLAYS_PER_GAME = 62.0
 DROPBACKS = 36.0
 FEATURES = ["f_pass", "f_rush", "f_pts", "f_qb", "f_rest", "hfa"]
+# The projection the picks use: the model's margin pulled 40% toward a
+# pick'em. Chosen on 2019-24 (ATS vs closing lines: 1.0 -> 49.9%, 0.8 -> 51.0%,
+# 0.6 -> 51.5%, 0.4 -> 51.4%); held out, 2025 went 52.5% and 2026 wks 1-6 60.9%.
+# It leans to underdogs, which cover a little over half the time long-run.
+SHRINK = 0.6
+SD_MARGIN = 13.5        # spread of real margins around a projection (for win odds)
 
 
 # ------------------------------------------------------------------ team games
@@ -234,6 +240,84 @@ def report(D, label):
     w, l, p = ats(d)
     print(f"{label}: ATS {w}-{l}-{p} ({w / max(w + l, 1):.1%}), MAE {(d.pred - d.result).abs().mean():.2f} vs market {(d.spread_line - d.result).abs().mean():.2f}")
     print("\n".join(out))
+
+
+def projections(upcoming_qb=None, refresh=True):
+    """Walk-forward projected home margins for every game since 2019 week 6,
+    plus the coming games: each from a model fit only on earlier games.
+    Returns a frame keyed by game_id with `pred` (raw) and `proj` (shrunk)."""
+    epa = load_epa(refresh_current=refresh)
+    sched = load_schedule()
+    sched = sched[sched.season >= 2018]
+    tg = team_games(epa, sched)
+    F = build_features(tg, sched, upcoming_qb)
+    D = walk_forward(F, sched, first=(2019, 6))
+    D["proj"] = SHRINK * D.pred
+    return D[["game_id", "season", "week", "home", "away", "pred", "proj", "result", "spread_line",
+              "home_moneyline", "away_moneyline"]]
+
+
+def spread_pick(home, away, proj, spread):
+    """The side of the market spread the projection favours. nflverse spread:
+    + = home favoured by that much, so the home team covers when margin > spread."""
+    if proj is None or spread is None or proj != proj or spread != spread or proj == spread:
+        return None
+    if proj > spread:
+        team, line = home, -spread
+    else:
+        team, line = away, spread
+    return {"team": team, "side": "home" if team == home else "away", "line": float(line),
+            "label": f"{team} {'PK' if line == 0 else f'{line:+g}'}", "edge": round(abs(proj - spread), 1)}
+
+
+def ml_lean(pick, ml_home, ml_away):
+    """Moneyline only as a lean, on the spread pick when it is a small dog (+0.5 to +3):
+    the one ML rule near break-even on 2019-24 (-1.4%); every other lost 4-15%."""
+    if not pick or not (0.5 <= pick["line"] <= 3.0):
+        return None
+    odds = ml_home if pick["side"] == "home" else ml_away
+    if odds is None or odds != odds:
+        return None
+    return {"team": pick["team"], "side": pick["side"], "odds": float(odds), "label": f"{pick['team']} ML"}
+
+
+def grade_spread(pick, margin, spread):
+    if not pick or margin is None or margin != margin:
+        return None
+    cov = margin - spread
+    if cov == 0:
+        return "P"
+    return "W" if (cov > 0) == (pick["side"] == "home") else "L"
+
+
+def grade_ml(lean, margin):
+    if not lean or margin is None or margin != margin:
+        return None, 0.0
+    if margin == 0:
+        return "P", 0.0
+    won = (margin > 0) == (lean["side"] == "home")
+    o = lean["odds"]
+    return ("W", (o / 100 if o > 0 else 100 / -o)) if won else ("L", -1.0)
+
+
+def long_run(D):
+    """The spread rule and the ML lean, season by season, at closing lines."""
+    out = []
+    for season, d in D[D.result.notna() & D.spread_line.notna() & D.proj.notna()].groupby("season"):
+        sp = {"W": 0, "L": 0, "P": 0}
+        ml = {"W": 0, "L": 0, "P": 0, "units": 0.0}
+        for r in d.itertuples():
+            p = spread_pick(r.home, r.away, r.proj, r.spread_line)
+            res = grade_spread(p, r.result, r.spread_line)
+            if res:
+                sp[res] += 1
+            lean = ml_lean(p, r.home_moneyline, r.away_moneyline)
+            mres, units = grade_ml(lean, r.result)
+            if mres:
+                ml[mres] += 1
+                ml["units"] = round(ml["units"] + units, 2)
+        out.append({"season": int(season), "spread": sp, "ml": ml})
+    return out
 
 
 def main():

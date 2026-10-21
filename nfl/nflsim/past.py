@@ -23,7 +23,8 @@ from nflprops import source as props_source
 
 from . import data, engine
 from .backtest import BT_DIR, bet_result, forecast_games, params_for, weeks_to_test, WEEKLY_COL
-from .run import CATS, market_of, simulate, summarize
+from . import margin as MG
+from .run import CATS, attach_pick, market_of, simulate, summarize
 
 PAST_DIR = config.DATA_DIR / "past"
 OUT_JSON = config.ROOT.parent / "lol-site" / "public" / "nfl_past.json"
@@ -185,6 +186,33 @@ def summary(games):
     return out
 
 
+def picks_summary(games):
+    """Record of the spread picks (and ML leans), overall, by edge and by week, plus every pick."""
+    rows = []
+    for g in games:
+        p = (g.get("pick") or {}).get("spread")
+        if not p or not p.get("result"):
+            continue
+        lean = (g.get("pick") or {}).get("ml")
+        rows.append({"date": g["date"], "week": g["week"], "away": g["away"], "home": g["home"],
+                     "pick": p["label"], "edge": p["edge"], "proj_away": g["proj"]["away"], "proj_home": g["proj"]["home"],
+                     "final_away": g["actual"]["away"], "final_home": g["actual"]["home"], "result": p["result"],
+                     "ml": lean["label"] + f" {lean['odds']:+.0f}" if lean else None,
+                     "ml_result": lean.get("result") if lean else None, "ml_units": lean.get("units") if lean else None})
+    rows.sort(key=lambda r: (r["date"], r["home"]), reverse=True)
+
+    def rec(xs):
+        return {"w": sum(x["result"] == "W" for x in xs), "l": sum(x["result"] == "L" for x in xs),
+                "p": sum(x["result"] == "P" for x in xs)}
+    edges = [{"label": lab, **rec([r for r in rows if lo <= r["edge"] < hi])}
+             for lab, lo, hi in (("under 1.5", 0, 1.5), ("1.5 to 3", 1.5, 3), ("3 to 5", 3, 5), ("5+", 5, 99))]
+    weeks = [{"week": w, **rec([r for r in rows if r["week"] == w])} for w in sorted({r["week"] for r in rows})]
+    mls = [r for r in rows if r["ml_result"]]
+    ml = {"w": sum(r["ml_result"] == "W" for r in mls), "l": sum(r["ml_result"] == "L" for r in mls),
+          "p": sum(r["ml_result"] == "P" for r in mls), "units": round(sum(r["ml_units"] for r in mls), 2)}
+    return {"spread": rec(rows), "by_edge": edges, "by_week": weeks, "ml": ml, "list": rows}
+
+
 def backtest_record():
     """The same best-bet rule over the whole 2025-26 backtest, for context."""
     path = BT_DIR / "bets_forecast_v2.parquet"
@@ -237,18 +265,31 @@ def main():
         for gm in games:
             gm["week"] = asof[1]
         all_weeks.append({"week": asof[1], "games": games})
+    print("Margin model projections (walk-forward, 2019 on)...")
+    D = MG.projections()
+    proj = D.set_index("game_id")
     flat = [g for w in all_weeks for g in w["games"]]
+    for g in flat:
+        attach_pick(g, proj.loc[g["game_id"]] if g["game_id"] in proj.index else None)
     out = {"meta": {"season": args.season, "sims": args.sims, "from_week": FIRST_WEEK,
                     "generated": datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET")},
            "summary": summary(flat) if flat else None, "backtest": backtest_record(),
+           "picks": picks_summary(flat) if flat else None,
+           "long_run": [x for x in MG.long_run(D) if x["season"] < args.season],
+           "rule": {"shrink": MG.SHRINK},
            "weeks": all_weeks[::-1]}
     tmp = OUT_JSON.with_suffix(".tmp")
     tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     tmp.replace(OUT_JSON)
-    s = out["summary"]
-    if s:
-        print(f"{s['games']} games: straight up {s['straight_up']}, margin MAE {s['margin_mae']} "
-              f"(market {s['market_margin_mae']}), best bets {s['best_bets'].get('all')}")
+    pk = out["picks"]
+    if pk:
+        sp, ml = pk["spread"], pk["ml"]
+        print(f"{args.season} spread picks {sp['w']}-{sp['l']}-{sp['p']}"
+              f" ({sp['w'] / max(sp['w'] + sp['l'], 1):.1%}); ML leans {ml['w']}-{ml['l']} {ml['units']:+.2f}u")
+        for x in out["long_run"]:
+            s_ = x["spread"]
+            print(f"  {x['season']}: spread {s_['W']}-{s_['L']}-{s_['P']} ({s_['W'] / max(s_['W'] + s_['L'], 1):.1%})"
+                  f"  ML leans {x['ml']['W']}-{x['ml']['L']} {x['ml']['units']:+.1f}u")
     print(f"Wrote {OUT_JSON.name} ({OUT_JSON.stat().st_size / 1e6:.1f} MB) in {time.time() - t0:.0f}s")
 
 

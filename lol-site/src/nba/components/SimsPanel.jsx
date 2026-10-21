@@ -83,79 +83,57 @@ function ThisWeek() {
   );
 }
 
-/** The sim's four calls on one game, each with its own result once it's played:
- *  who wins, which side of the spread, which side of the total, and the best bet. */
-function callsOf(x) {
-  const m = x.market || {};
-  const win = x.win.home >= x.win.away;
-  const c = x.calls || {};
-  const res = r => (r === "W" ? true : r === "L" ? false : null);
-  const side = (bets, type, a, b) => {
-    const A = bets.find(t => t.type === type && t.side === a), B = bets.find(t => t.type === type && t.side === b);
-    return A && B ? (A.p >= B.p ? A : B) : null;
-  };
-  const bets = m.bets || [];
-  const ats = c.ats || side(bets, "spread", "home", "away");
-  const ou = c.ou || side(bets, "total", "over", "under");
-  const best = m.best && m.best.ev > 0 ? m.best : null;
-  return [
-    { k: "Winner", v: `${win ? x.home : x.away} ${pct(Math.max(x.win.home, x.win.away))}`, ok: c.pick_right ?? null },
-    ats && { k: "Spread", v: `${ats.label} ${pct(ats.p)}`, ok: res(ats.result), push: ats.result === "P" },
-    ou && { k: "Total", v: `${ou.label} ${pct(ou.p)}`, ok: res(ou.result), push: ou.result === "P" },
-    best ? { k: "Best bet", v: `${best.label} ${odds(best.odds)}`, ok: res(best.result), push: best.result === "P" }
-      : { k: "Best bet", v: "none", ok: null },
-  ].filter(Boolean);
+function Mark({ r }) {
+  if (!r) return null;
+  if (r === "P") return <span className="dim">PUSH</span>;
+  return <span className={r === "W" ? "pos" : "neg"}>{r === "W" ? "WIN" : "LOSS"}</span>;
 }
 
-function Mark({ ok, push, played }) {
-  if (!played) return null;
-  if (push) return <span className="dim">push</span>;
-  if (ok == null) return <span className="dim">–</span>;
-  return <span className={ok ? "pos" : "neg"}>{ok ? "✓" : "✗"}</span>;
-}
+const projText = g => (g.proj ? `${g.away} ${g.proj.away} – ${g.proj.home} ${g.home}` : `${g.away} ${g.score.away.m} – ${g.score.home.m} ${g.home}`);
 
 function GameCard({ x, on, onClick }) {
   const a = x.actual;
+  const sp = x.pick?.spread, ml = x.pick?.ml;
   return (
     <button type="button" className={`sim-card${on ? " on" : ""}`} onClick={onClick}>
       <div className="sim-card-head"><b>{x.away} @ {x.home}</b><span className="dim">{dateLabel(x.date)}</span></div>
-      <WinBar g={x} />
-      {a ? <div className="sim-card-final">Final <b>{x.away} {a.away} – {a.home} {x.home}</b></div>
-        : <div className="dim">proj {x.away} {x.score.away.m} – {x.score.home.m} {x.home}</div>}
       <div className="sim-card-picks">
-        {callsOf(x).map(c => (
-          <div key={c.k} className="pick">
-            <small>{c.k}</small><span>{c.v}</span><Mark ok={c.ok} push={c.push} played={!!a} />
-          </div>
-        ))}
+        <div className="pick"><small>Pick</small><span><b>{sp ? sp.label : "no line"}</b>{sp ? <span className="dim"> · edge {sp.edge}</span> : null}</span><Mark r={sp?.result} /></div>
+        {ml && <div className="pick"><small>ML lean</small><span>{ml.label} {odds(ml.odds)}</span><Mark r={ml.result} /></div>}
+        <div className="pick"><small>Projected</small><span className="dim">{projText(x)}</span></div>
+        {a && <div className="pick"><small>Final</small><span>{x.away} {a.away} – {a.home} {x.home}</span></div>}
       </div>
     </button>
   );
 }
 
-/** A finished game: each of the sim's calls, why, and how it went. */
-function CallsBox({ g }) {
+/** The spread pick: the side of the market line the projected margin favours. */
+function PickBox({ g, rule }) {
   const m = g.market || {};
-  const why = {
-    Winner: `the sim gave ${g.win.home >= g.win.away ? g.home : g.away} the better chance to win`,
-    Spread: m.spread != null ? `sim line ${teamBy(g, g.score.margin.m)} vs market ${favLine(g, m.spread)}: the side the sim gave the better cover chance` : "",
-    Total: m.total != null ? `sim total ${g.score.total.m} vs market ${m.total}` : "",
-    "Best bet": "the bet with the biggest edge at its price (it can disagree with the winner pick when an underdog's price is long enough)",
-  };
+  const sp = g.pick?.spread, ml = g.pick?.ml;
+  const a = g.actual;
   return (
     <section className="panelbox">
-      <div className="sec-title">THE SIM'S CALLS · FINAL {g.away} {g.actual.away} – {g.actual.home} {g.home}</div>
-      <table className="bets calls">
-        <tbody>
-          {callsOf(g).map(c => (
-            <tr key={c.k}>
-              <td className="l"><b>{c.k}</b></td><td className="l">{c.v}</td>
-              <td><Mark ok={c.ok} push={c.push} played /></td>
-              <td className="l dim">{why[c.k]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="sec-title">THE PICK</div>
+      {sp ? (
+        <div className={`bestbet ${sp.result === "W" ? "g" : sp.result === "L" ? "r" : "y"}`}>
+          <small>SPREAD</small>
+          <b>{sp.label}</b>
+          <span>projected {teamBy(g, g.proj.margin)} vs market {favLine(g, m.spread)} · edge {sp.edge} pts</span>
+          {a && <Mark r={sp.result} />}
+        </div>
+      ) : <div className="bestbet"><small>SPREAD</small><b>No pick</b><span>no market line yet</span></div>}
+      <div className="bestbet">
+        <small>MONEYLINE</small>
+        {ml ? <><b>{ml.label} {odds(ml.odds)}</b><span>lean only: the pick is a small underdog (+3 or less)</span>{a && <Mark r={ml.result} />}</>
+          : <><b>No bet</b><span>moneylines only as a lean on a +0.5 to +3 underdog pick</span></>}
+      </div>
+      <p className="dim sim-note">
+        Pick = whichever side of the closing spread the projected margin is on (projected {teamBy(g, g.proj?.margin ?? 0)};
+        market {favLine(g, m.spread)}). The projection is an opponent-adjusted EPA rating model (passing, rushing, points,
+        starting QB, rest) pulled {Math.round((1 - (rule?.shrink ?? 0.6)) * 100)}% toward a close game, which leans to underdogs.
+        Win odds, score ranges and player numbers below come from the {g.sims.toLocaleString()} snap-by-snap sims.
+      </p>
     </section>
   );
 }
@@ -170,22 +148,8 @@ function WinBar({ g, big }) {
   );
 }
 
-/** Three-way split: left side wins / push / right side wins. */
-function Outcome({ left, push, right }) {
-  return (
-    <div className="outcome">
-      <span className="o-l" style={{ width: `${left.p * 100}%` }} title={`${left.label} ${pct1(left.p)}`}>{left.label} {pct(left.p)}</span>
-      {push > 0.004 && <span className="o-p" style={{ width: `${push * 100}%` }} title={`push ${pct1(push)}`}>{push >= 0.05 ? `push ${pct(push)}` : ""}</span>}
-      <span className="o-r" style={{ width: `${right.p * 100}%` }} title={`${right.label} ${pct1(right.p)}`}>{pct(right.p)} {right.label}</span>
-    </div>
-  );
-}
-
-function GameDetail({ g, record }) {
+function GameDetail({ g, rule }) {
   const m = g.market || {};
-  const bets = m.bets || [];
-  const by = (t, s) => bets.find(b => b.type === t && b.side === s);
-  const best = m.best;
   const a = g.actual;
   return (
     <div className="sim-detail">
@@ -197,34 +161,19 @@ function GameDetail({ g, record }) {
         </div>
         <WinBar g={g} big />
         <div className="sim-kpis">
-          <Kpi label="Projected score" v={`${g.away} ${g.score.away.m} – ${g.score.home.m} ${g.home}`}
-            sub={`average of ${g.sims.toLocaleString()} sims`} />
-          <Kpi label="Sim line" v={teamBy(g, g.score.margin.m)} sub={`market ${favLine(g, m.spread)}`} />
-          <Kpi label="Sim total" v={g.score.total.m} sub={m.total != null ? `market ${m.total}` : "no market total"} />
+          <Kpi label="Projected score" v={projText(g)} sub={g.proj ? "rating model margin, sim total" : `average of ${g.sims.toLocaleString()} sims`} />
+          <Kpi label="Projected margin" v={g.proj ? teamBy(g, g.proj.margin) : teamBy(g, g.score.margin.m)} sub={`market ${favLine(g, m.spread)}`} />
           {m.win_home != null && (
             <Kpi label={`${g.home} to win`} v={`sim ${pct(g.win.home + g.win.tie / 2)}`} sub={`market ${pct(m.win_home)}`} />
           )}
         </div>
-        {m.spread != null && by("spread", "home") && (
-          <div className="sim-split">
-            <small>SPREAD</small>
-            <Outcome left={by("spread", "away")} push={m.push || 0} right={by("spread", "home")} />
-          </div>
-        )}
-        {m.total != null && by("total", "over") && (
-          <div className="sim-split">
-            <small>TOTAL</small>
-            <Outcome left={by("total", "under")} push={1 - m.over - m.under} right={by("total", "over")} />
-          </div>
-        )}
         <div className="sim-meta dim">
           QBs: {g.away} {g.qb[g.away]} · {g.home} {g.qb[g.home]}
           {[g.away, g.home].map(t => (g.out?.[t]?.length ? <span key={t}> · <span className="neg">{t} out:</span> {g.out[t].join(", ")}</span> : null))}
         </div>
       </section>
 
-      {a && <CallsBox g={g} />}
-      {bets.length > 0 && <BetBox g={g} bets={bets} best={best} record={record} />}
+      {g.pick && <PickBox g={g} rule={rule} />}
 
       <section className="sim-charts">
         <div className="panelbox">
@@ -301,48 +250,6 @@ function ActualBox({ g }) {
       <div className="box-cols">
         {[g.away, g.home].map(team => <BoxScore key={team} team={team} rows={g.actual_box[team] || []} />)}
       </div>
-    </section>
-  );
-}
-
-function BetBox({ g, bets, best, record }) {
-  const rows = ["ml", "spread", "total"].map(t => bets.filter(b => b.type === t)).filter(r => r.length);
-  const settled = bets.some(b => b.result);
-  return (
-    <section className="panelbox">
-      <div className="sec-title">BETS · sim chance vs the price</div>
-      {best && best.ev > 0 ? (
-        <div className={`bestbet ${evTone(best.ev) || "y"}`}>
-          <small>BEST BET</small>
-          <b>{best.label} {odds(best.odds)}</b>
-          <span>sim {pct1(best.p)}{best.push ? ` (+${pct1(best.push)} push)` : ""} · fair {best.fair} · edge {evText(best.ev)}</span>
-          {best.result && <span className={best.result === "W" ? "pos" : best.result === "L" ? "neg" : "dim"}>
-            {best.result === "W" ? `WON +${best.profit.toFixed(2)}u` : best.result === "L" ? "LOST −1u" : "PUSH"}</span>}
-        </div>
-      ) : (
-        <div className="bestbet">
-          <small>BEST BET</small><b>No bet</b><span>the sim doesn't beat the price on any side here</span>
-        </div>
-      )}
-      <table className="bets">
-        <thead><tr><th className="l">Bet</th><th>Price</th><th>Sim wins</th><th>Push</th><th>Fair odds</th><th>Edge</th>{settled && <th>Result</th>}</tr></thead>
-        <tbody>
-          {rows.flat().map(b => (
-            <tr key={b.label} className={best && b.label === best.label ? "best" : ""}>
-              <td className="l">{b.label}</td><td>{odds(b.odds)}</td><td>{pct1(b.p)}</td>
-              <td className="dim">{b.push >= 0.0005 ? pct1(b.push) : ""}</td><td>{b.fair ?? "—"}</td>
-              <td className={`ev ${evTone(b.ev)}`}>{evText(b.ev)}</td>
-              {settled && <td className={b.result === "W" ? "pos" : b.result === "L" ? "neg" : "dim"}>{b.result || ""}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="dim sim-note">
-        Edge = what 1 unit returns on average at that price if the sim's chances are right (a push gives the stake back).
-        Green: edge of +3% or more. Red: −3% or worse.
-        {record ? <> On the 2025–26 backtest, taking the best bet whenever its edge was positive went{" "}
-          <b>{record.w}-{record.l}{record.p ? `-${record.p}` : ""}</b> ({record.units >= 0 ? "+" : ""}{record.units}u, {(record.roi * 100).toFixed(1)}% ROI) at closing prices.</> : null}
-      </p>
     </section>
   );
 }
@@ -531,8 +438,7 @@ function PastResults() {
   const wk = week ?? past.weeks[0]?.week;            // newest finished week first
   const games = wk === "season" ? [] : (past.weeks.find(w => w.week === wk)?.games || []);
   const g = games.find(x => x.game_id === sel) || games[0];
-  const rec = past.summary?.by_week?.find(w => w.week === wk);
-  const record = past.backtest?.all_ev0;
+  const rec = past.picks?.by_week?.find(w => w.week === wk);
   const pick = w => { setWeek(w); setSel(null); };
   return (
     <>
@@ -544,7 +450,7 @@ function PastResults() {
           ))}
           <button type="button" className={wk === "season" ? "on" : ""} onClick={() => pick("season")}>SEASON</button>
         </span>
-        {rec && <span className="dim">week {wk}: winners <b>{rec.su}</b> · spread <b>{rec.ats}</b> · total <b>{rec.ou}</b></span>}
+        {rec && <span className="dim">week {wk} spread picks: <b>{wl(rec)}</b> ({rate(rec)})</span>}
         <span className="dim sim-weeknote">{past.meta.sims.toLocaleString()} sims per game, using only what was known before kickoff</span>
       </div>
       {wk === "season" ? (
@@ -554,96 +460,89 @@ function PastResults() {
           <nav className="sim-list">
             {games.map(x => <GameCard key={x.game_id} x={x} on={x === g} onClick={() => setSel(x.game_id)} />)}
           </nav>
-          {g && <GameDetail key={g.game_id} g={g} record={record} />}
+          {g && <GameDetail key={g.game_id} g={g} rule={past.rule} />}
         </div>
       )}
     </>
   );
 }
 
-function Record({ label, r }) {
-  if (!r) return null;
-  return (
-    <tr>
-      <td className="l">{label}</td>
-      <td>{r.w}-{r.l}{r.p ? `-${r.p}` : ""}</td>
-      <td className={r.units >= 0 ? "pos" : "neg"}>{r.units >= 0 ? "+" : ""}{r.units}u</td>
-      <td>{r.roi != null ? `${(r.roi * 100).toFixed(1)}%` : r.n ? `${((r.units / r.n) * 100).toFixed(1)}%` : ""}</td>
-    </tr>
-  );
-}
-
 function PastSummary({ past }) {
-  const s = past.summary, bt = past.backtest;
-  if (!s) return <div className="sim-detail"><p className="dim">No finished games yet.</p></div>;
+  const pk = past.picks;
+  if (!pk) return <div className="sim-detail"><p className="dim">No finished games yet.</p></div>;
+  const lr = past.long_run || [];
+  const tot = lr.reduce((t, x) => ({ w: t.w + x.spread.W, l: t.l + x.spread.L, p: t.p + x.spread.P }), { w: 0, l: 0, p: 0 });
+  const mlTot = lr.reduce((t, x) => ({ w: t.w + x.ml.W, l: t.l + x.ml.L, units: t.units + x.ml.units }), { w: 0, l: 0, units: 0 });
   return (
     <div className="sim-detail">
       <section className="panelbox">
-        <div className="sec-title">{past.meta.season} SO FAR · {s.games} GAMES</div>
+        <div className="sec-title">{past.meta.season} SPREAD PICKS · showing every pick · {wl(pk.spread)} · {rate1(pk.spread)}</div>
         <div className="sim-kpis">
-          <Kpi label="Picked the winner" v={s.straight_up} />
-          <Kpi label="Margin miss (avg)" v={`${s.margin_mae} pts`} sub={`market spread ${s.market_margin_mae}`} />
-          <Kpi label="Total miss (avg)" v={`${s.total_mae} pts`} sub={`market total ${s.market_total_mae}`} />
+          <Kpi label="Spread picks" v={wl(pk.spread)} sub={rate1(pk.spread)} />
+          <Kpi label="ML leans" v={`${pk.ml.w}-${pk.ml.l}`} sub={`${pk.ml.units >= 0 ? "+" : ""}${pk.ml.units}u`} />
         </div>
-        {s.records && <Records r={s.records} weeks={s.by_week} />}
-        <table className="bets">
-          <thead><tr><th className="l">Best bet each game (edge &gt; 0)</th><th>Record</th><th>Units</th><th>ROI</th></tr></thead>
+        <table className="bets records">
+          <thead><tr><th className="l">Edge (pts)</th><th>Record</th><th>Hit rate</th><th className="l">Week</th><th>Record</th><th>Hit rate</th></tr></thead>
           <tbody>
-            <Record label="All" r={s.best_bets.all} />
-            <Record label="Moneyline" r={s.best_bets.ml} />
-            <Record label="Spread" r={s.best_bets.spread} />
-            <Record label="Total" r={s.best_bets.total} />
+            {Array.from({ length: Math.max(pk.by_edge.length, pk.by_week.length) }, (_, i) => {
+              const e = pk.by_edge[i], w = pk.by_week[i];
+              return (
+                <tr key={i}>
+                  <td className="l">{e ? e.label : ""}</td><td>{e ? wl(e) : ""}</td><td>{e ? rate(e) : ""}</td>
+                  <td className="l">{w ? `Week ${w.week}` : ""}</td><td>{w ? wl(w) : ""}</td><td>{w ? rate(w) : ""}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-        <div className="sec-title" style={{ marginTop: 12 }}>PLAYER STATS INSIDE THE SIM'S 10TH–90TH RANGE (target ~80%)</div>
-        <div className="sim-tops">
-          {Object.entries(s.players_in_80).map(([c, v]) => <span key={c} className="chip">{CAT[c] || c} <b>{pct(v)}</b></span>)}
-        </div>
+        <table className="bets picklist">
+          <thead><tr><th className="l">Date</th><th className="l">Game</th><th className="l">Pick</th><th>Edge</th><th>Projected</th><th>Final</th><th>Result</th><th className="l">ML lean</th></tr></thead>
+          <tbody>
+            {pk.list.map(r => (
+              <tr key={`${r.date}${r.home}`}>
+                <td className="l dim">{r.date}</td>
+                <td className="l">{r.away} at {r.home}</td>
+                <td className="l"><b>{r.pick}</b></td>
+                <td>{r.edge}</td>
+                <td className="dim">{r.proj_away}–{r.proj_home}</td>
+                <td>{r.final_away}–{r.final_home}</td>
+                <td><Mark r={r.result} /></td>
+                <td className="l">{r.ml ? <>{r.ml} <Mark r={r.ml_result} /></> : <span className="dim">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
-      {bt && (
+      {lr.length > 0 && (
         <section className="panelbox">
-          <div className="sec-title">THE SAME BEST-BET RULE OVER THE FULL BACKTEST ({bt.seasons.join("–")}, closing prices)</div>
-          <table className="bets">
-            <thead><tr><th className="l">Bets taken</th><th>Record</th><th>Units</th><th>ROI</th></tr></thead>
+          <div className="sec-title">THE SAME RULE IN EARLIER SEASONS (walk-forward, closing lines)</div>
+          <table className="bets records">
+            <thead><tr><th className="l">Season</th><th>Spread picks</th><th>Hit rate</th><th>ML leans</th><th>Units</th></tr></thead>
             <tbody>
-              <Record label="All, edge > 0" r={bt.all_ev0} />
-              <Record label="All, edge > 5%" r={bt.all_ev5} />
-              <Record label="Moneyline, edge > 0" r={bt.ml_ev0} />
-              <Record label="Spread, edge > 0" r={bt.spread_ev0} />
-              <Record label="Total, edge > 0" r={bt.total_ev0} />
+              {lr.map(x => (
+                <tr key={x.season}>
+                  <td className="l">{x.season}</td>
+                  <td>{x.spread.W}-{x.spread.L}{x.spread.P ? `-${x.spread.P}` : ""}</td>
+                  <td>{rate1({ w: x.spread.W, l: x.spread.L })}</td>
+                  <td>{x.ml.W}-{x.ml.L}</td>
+                  <td className={x.ml.units >= 0 ? "pos" : "neg"}>{x.ml.units >= 0 ? "+" : ""}{x.ml.units}u</td>
+                </tr>
+              ))}
+              <tr className="best">
+                <td className="l"><b>All</b></td><td><b>{wl(tot)}</b></td><td><b>{rate1(tot)}</b></td>
+                <td>{mlTot.w}-{mlTot.l}</td><td className={mlTot.units >= 0 ? "pos" : "neg"}>{mlTot.units >= 0 ? "+" : ""}{mlTot.units.toFixed(1)}u</td>
+              </tr>
             </tbody>
           </table>
-          <p className="dim sim-note">At standard −110 prices a spread or total bettor needs to win 52.4% to break even. Treat a record near even as "the sim is about as good as the market", not as an edge.</p>
+          <p className="dim sim-note">A spread bet at −110 needs 52.4% to make money. Long-run this rule wins a little over half its picks;
+            single seasons swing from about 48% to 57%, so a hot stretch (like this one) is mostly the underdog run, not a sure thing.</p>
         </section>
       )}
-      <p className="dim sim-note">Pick a game on the left to see its sims next to what actually happened.</p>
+      <p className="dim sim-note">Pick a week above to see each game's sims next to what actually happened.</p>
     </div>
   );
 }
 
 const wl = r => `${r.w}-${r.l}${r.p ? `-${r.p}` : ""}`;
 const rate = r => (r.w + r.l ? `${Math.round((r.w / (r.w + r.l)) * 100)}%` : "");
-
-function Records({ r, weeks }) {
-  return (
-    <>
-      <table className="bets records">
-        <thead><tr><th className="l">The sim's picks</th><th>Record</th><th>Hit rate</th><th className="l">What counts</th></tr></thead>
-        <tbody>
-          <tr><td className="l">Winners</td><td>{r.su.w}-{r.su.l}{r.su.ties ? ` (${r.su.ties} tie)` : ""}</td><td>{rate(r.su)}</td><td className="l dim">team the sim gave the higher win chance</td></tr>
-          <tr><td className="l">Winners, sim 60%+</td><td>{wl(r.su_60)}</td><td>{rate(r.su_60)}</td><td className="l dim">only games it was confident about</td></tr>
-          <tr><td className="l">Winners, sim 70%+</td><td>{wl(r.su_70)}</td><td>{rate(r.su_70)}</td><td className="l dim" /></tr>
-          <tr><td className="l">Against the spread</td><td>{wl(r.ats)}</td><td>{rate(r.ats)}</td><td className="l dim">side the sim gave the better cover chance, at the closing line (pushes last)</td></tr>
-          <tr><td className="l">Against the spread, sim 55%+</td><td>{wl(r.ats_55)}</td><td>{rate(r.ats_55)}</td><td className="l dim" /></tr>
-          <tr><td className="l">Over / under</td><td>{wl(r.ou)}</td><td>{rate(r.ou)}</td><td className="l dim">side of the closing total the sim favoured</td></tr>
-          <tr><td className="l">Over / under, sim 55%+</td><td>{wl(r.ou_55)}</td><td>{rate(r.ou_55)}</td><td className="l dim" /></tr>
-        </tbody>
-      </table>
-      <table className="bets records">
-        <thead><tr><th className="l">Week</th><th>Winners</th><th>Spread</th><th>Total</th></tr></thead>
-        <tbody>{weeks.map(w => <tr key={w.week}><td className="l">Week {w.week}</td><td>{w.su}</td><td>{w.ats}</td><td>{w.ou}</td></tr>)}</tbody>
-      </table>
-      <p className="dim sim-note">A spread or total pick needs 52.4% to beat standard -110 juice.</p>
-    </>
-  );
-}
+const rate1 = r => (r.w + r.l ? `${((r.w / (r.w + r.l)) * 100).toFixed(1)}%` : "");

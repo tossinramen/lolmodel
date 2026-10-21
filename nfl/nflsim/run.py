@@ -28,6 +28,7 @@ from nflprops import config
 from nflprops import source as props_source
 
 from . import data, engine, matchups, params as P
+from . import margin as MG
 from .fit import fit_week
 
 OUT_JSON = config.ROOT.parent / "lol-site" / "public" / "nfl_sims.json"
@@ -213,6 +214,31 @@ def quarters(scores_log, home, away):
     return q
 
 
+def attach_pick(s, row):
+    """The game's spread pick (and ML lean) from the margin model's projection
+    (nflsim.margin), graded when the game has an actual result. The projected
+    score splits the projected margin around the sims' total."""
+    m = s.get("market") or {}
+    if row is None or row.proj != row.proj:
+        s["pick"], s["proj"] = None, None
+        return s
+    proj = float(row.proj)
+    total = s["score"]["total"]["m"]
+    s["proj"] = {"margin": round(proj, 1), "raw": round(float(row.pred), 1),
+                 "home": round((total + proj) / 2, 1), "away": round((total - proj) / 2, 1)}
+    pick = MG.spread_pick(s["home"], s["away"], proj, m.get("spread"))
+    lean = MG.ml_lean(pick, m.get("ml_home"), m.get("ml_away"))
+    a = s.get("actual")
+    if a and pick:
+        margin = a["home"] - a["away"]
+        pick["result"] = MG.grade_spread(pick, margin, m["spread"])
+        if lean:
+            lean["result"], lean["units"] = MG.grade_ml(lean, margin)
+            lean["units"] = round(lean["units"], 2)
+    s["pick"] = {"spread": pick, "ml": lean}
+    return s
+
+
 def summarize(g, scores, stats, base, gi, props, market, board_id):
     meta = g.meta
     home, away = meta["home"], meta["away"]
@@ -356,6 +382,9 @@ def main():
     results = simulate(games, args.sims, args.workers, base)
     print(f"  simulated in {time.time() - t1:.0f}s")
 
+    print("Margin model (EPA ratings, as of this week)...")
+    upcoming_qb = {(g.meta["game_id"], t): q for g in games for t, q in g.meta["qb"].items() if q}
+    proj = MG.projections(upcoming_qb).set_index("game_id")
     board_ids, props = load_board()
     sched = props_source.schedule()
     sched = sched.set_index("game_id")
@@ -366,11 +395,12 @@ def main():
         market = market_of(r)
         bid = board_ids.get((g.meta["home"], g.meta["away"]), gid)
         gp = [p for p in props if p.get("game") == bid]
-        out_games.append(summarize(g, sc, st, base, gi, gp, market, bid))
-        s = out_games[-1]
-        print(f"  {s['away']:>3} @ {s['home']:<3}  {s['home']} {s['win']['home']:.0%}  "
-              f"median {s['score']['away']['q'][2]:.0f}-{s['score']['home']['q'][2]:.0f}  "
-              f"typical {s['typical']['away']}-{s['typical']['home']}")
+        s = summarize(g, sc, st, base, gi, gp, market, bid)
+        attach_pick(s, proj.loc[gid] if gid in proj.index else None)
+        out_games.append(s)
+        pk = (s.get("pick") or {}).get("spread")
+        print(f"  {s['away']:>3} @ {s['home']:<3}  proj {s['away']} {s['proj']['away'] if s['proj'] else '?'}"
+              f"-{s['proj']['home'] if s['proj'] else '?'} {s['home']}  pick {pk['label'] + ' (edge ' + str(pk['edge']) + ')' if pk else '-'}")
     out = {"meta": {"season": asof[0], "week": asof[1], "sims": args.sims,
                     "generated": datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET"),
                     "box": BOX},

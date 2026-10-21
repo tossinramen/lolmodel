@@ -533,3 +533,9 @@
 .nba-root .sim-card-picks span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nba-root .sim-card-picks .pos, .nba-root .sim-card-picks .neg { font-weight: 800; font-size: 14px; }
 .nba-root table.calls td { white-space: normal; }
+
+/* ---- picks */
+.nba-root .bestbet.r { border-color: rgba(232,64,87,.7); background: rgba(232,64,87,.08); }
+.nba-root table.picklist { margin-top: 10px; }
+.nba-root table.picklist td, .nba-root table.picklist th { font-size: 13px; padding: 3px 8px; }
+.nba-root .sim-card-picks .pick b { color: var(--accent); }
