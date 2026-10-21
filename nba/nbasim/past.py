@@ -33,6 +33,17 @@ SEASONS = ["2025-26", data.CURRENT]
 GRADE = ["pts", "reb", "ast", "fg3m", "stl", "blk", "tov", "pra"]
 
 
+def _old_index():
+    """The previous index (to carry its props check forward), decrypting it if sealed."""
+    if not OUT_JSON.exists():
+        return {}
+    j = json.loads(OUT_JSON.read_text(encoding="utf-8"))
+    if j.get("sealed"):
+        from .seal import unseal
+        j = unseal(j)
+    return j
+
+
 def settings():
     """What the cached sims depend on (the spread model's picks are recomputed every run)."""
     return {"engine": [E.MIN_SD, E.PACE_SD, E.FORM_SD, E.BLOWOUT, E.BLOWOUT_STARTER, E.ROTATION], "v": 2}
@@ -122,9 +133,11 @@ def main():
     for wk, gw in done.groupby("wk", sort=True):
         path = CACHE_DIR / f"{wk}.json"
         cached = json.loads(path.read_text(encoding="utf-8")) if path.exists() and not args.rebuild else None
+        fresh = False
         if cached and cached.get("key") == want and len(cached["games"]) == len(gw):
             games = cached["games"]
         else:
+            fresh = True
             t = time.time()
             games = build_week(wk, gw, P, T, book, names, args.sims, args.workers, rng, grades)
             path.write_text(json.dumps({"key": want, "games": games}, separators=(",", ":")), encoding="utf-8")
@@ -133,7 +146,8 @@ def main():
             pr = proj.get(s["game_id"])
             RN.attach_pick(s, None if pr is None or pr != pr else M.SHRINK * pr, pr if pr == pr else 0.0, s["actual"])
         season = gw.season.iloc[0]
-        (OUT_DIR / f"{wk}.json").write_text(json.dumps({"games": games}, separators=(",", ":")), encoding="utf-8")
+        if fresh or args.rebuild or not (OUT_DIR / f"{wk}.json").exists():   # sealed files churn if rewritten
+            (OUT_DIR / f"{wk}.json").write_text(json.dumps({"games": games}, separators=(",", ":")), encoding="utf-8")
         recs = [s["pick"]["spread"]["result"] for s in games if s.get("pick") and s["pick"].get("spread")]
         weeks.append({"week": wk, "season": season, "file": f"nba_past/{wk}.json", "n": len(games),
                       "w": recs.count("W"), "l": recs.count("L"), "p": recs.count("P"), "games": None})
@@ -182,15 +196,17 @@ def main():
             props[c] = {"n": int(len(x)), "in80": round(float(x.pit.between(.1, .9).mean()), 3),
                         "in50": round(float(x.pit.between(.25, .75).mean()), 3),
                         "mae": round(float((x.med - x.y).abs().mean()), 2), "bias": round(float((x.m - x.y).mean()), 2)}
-        old = json.loads(OUT_JSON.read_text(encoding="utf-8")).get("props_check") if OUT_JSON.exists() else None
+        old = _old_index().get("props_check") if OUT_JSON.exists() else None
         props = props or old
     else:
-        props = json.loads(OUT_JSON.read_text(encoding="utf-8")).get("props_check") if OUT_JSON.exists() else None
+        props = _old_index().get("props_check") if OUT_JSON.exists() else None
     out = {"meta": {"sport": "nba", "season": show_season, "seasons": SEASONS, "sims": args.sims, "unit": "week",
                     "generated": datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET")},
            "picks": picks if cur else None, "picks_by_season": by_season, "long_run": long_run, "props_check": props, "rule": {"shrink": M.SHRINK},
            "weeks": weeks[::-1]}
     OUT_JSON.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+    from .seal import seal_all
+    seal_all()                               # readable only with the password (see seal.py)
     sp = picks["spread"]
     print(f"{show_season} spread picks {sp['w']}-{sp['l']}-{sp['p']} ({sp['w'] / max(sp['w'] + sp['l'], 1):.1%})")
     for x in long_run:

@@ -105,7 +105,7 @@ function Board({ D }) {
   const [injOpen, setInjOpen] = useState(false);
   // NFL: this week's game sims, or a finished week's (null = closed)
   const [simMode, setSimMode] = useState(null);
-  const simsUnlocked = useSimsUnlocked();
+  const simsUnlocked = useSimsUnlocked(D.sp.sport);
   const sim = useSimIndex(simsUnlocked, D.sp.sport);
   const [h2h, setH2H] = useState(null);
   const injCount = useMemo(() => (D.injury_games || [])

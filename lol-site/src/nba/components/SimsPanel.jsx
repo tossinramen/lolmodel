@@ -17,42 +17,57 @@ function useJson(url, enabled = true) {
     if (!enabled || !url || cache[url]) return;
     fetch(url, { cache: "no-store" })
       .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then(j => (j && j.sealed ? unseal(j, getPw() || "") : j))
       .then(j => { cache[url] = j; setData(j); })
       .catch(setErr);
   }, [url, enabled]);
   return [data, err];
 }
 
-// Simple client-side lock on the sims (hides them in the UI; the JSON files are
-// still public URLs). Unlocked state is remembered in this browser.
-const LOCK_KEY = "sims_unlocked_v1";
-const PASSWORD = "123";
-const unlockedNow = () => { try { return localStorage.getItem(LOCK_KEY) === "1"; } catch { return false; } };
-export function useSimsUnlocked() {
-  const [ok, setOk] = useState(unlockedNow);
+// The NBA sim files are sealed (AES-GCM, key from the password by PBKDF2 -
+// see nba/nbasim/seal.py), so they're unreadable without it. Typing the
+// password decrypts them here; it's remembered in this browser only. NFL files
+// are plain.
+const PW_KEY = "nba_sims_pw_v1";
+const getPw = () => { try { return localStorage.getItem(PW_KEY); } catch { return null; } };
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function unseal(obj, pw) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(obj.salt), iterations: obj.iter, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(obj.iv) }, key, b64(obj.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+export function useSimsUnlocked(sport = "nba") {
+  const [ok, setOk] = useState(() => sport !== "nba" || !!getPw());
   useEffect(() => {
-    const on = () => setOk(unlockedNow());
+    const on = () => setOk(sport !== "nba" || !!getPw());
     window.addEventListener("sims-unlock", on);
     return () => window.removeEventListener("sims-unlock", on);
-  }, []);
+  }, [sport]);
   return ok;
 }
 function Lock() {
   const [v, setV] = useState("");
   const [bad, setBad] = useState(false);
-  const submit = e => {
+  const [busy, setBusy] = useState(false);
+  const submit = async e => {
     e.preventDefault();
-    if (v === PASSWORD) {
-      try { localStorage.setItem(LOCK_KEY, "1"); } catch { /* storage blocked */ }
+    setBusy(true);
+    try {
+      const j = await (await fetch("/nba_sims.json", { cache: "no-store" })).json();
+      if (j.sealed) await unseal(j, v);           // throws on a wrong password
+      try { localStorage.setItem(PW_KEY, v); } catch { /* storage blocked */ }
       window.dispatchEvent(new Event("sims-unlock"));
-    } else setBad(true);
+    } catch { setBad(true); }
+    setBusy(false);
   };
   return (
     <form className="sim-lock" onSubmit={submit}>
-      <b>Sims are locked</b>
-      <input type="password" autoFocus value={v} placeholder="Password" onChange={e => { setV(e.target.value); setBad(false); }} />
-      <button type="submit" className="barbtn">Unlock</button>
-      {bad && <span className="neg">Wrong password</span>}
+      <b>Under maintenance</b>
+      <input type="password" value={v} placeholder="" onChange={e => { setV(e.target.value); setBad(false); }} />
+      <button type="submit" className="barbtn" disabled={busy}>→</button>
+      {bad && <span className="dim">Not available yet.</span>}
     </form>
   );
 }
@@ -106,7 +121,7 @@ export function SimsPanel({ mode = "week", sport = "nfl", onClose }) {
 }
 
 function Gate({ children }) {
-  return useSimsUnlocked() ? children : <Lock />;
+  return useSimsUnlocked(useContext(SportCtx)) ? children : <Lock />;
 }
 
 function ThisWeek() {

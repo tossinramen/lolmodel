@@ -250,6 +250,8 @@ def main():
     tmp = OUT_JSON.with_suffix(".tmp")
     tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     tmp.replace(OUT_JSON)
+    from .seal import seal_file
+    seal_file(OUT_JSON)                      # readable only with the password (see seal.py)
     print(f"Wrote {OUT_JSON.name} ({OUT_JSON.stat().st_size / 1e6:.1f} MB) in {time.time() - t0:.0f}s")
 
 
