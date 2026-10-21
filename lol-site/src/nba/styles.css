@@ -412,3 +412,67 @@
    keyboard scrolling all still work. */
 .nba-root, .nba-root * { scrollbar-width: none; -ms-overflow-style: none; }
 .nba-root ::-webkit-scrollbar, .nba-root::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* ---- game sims (NFL) */
+.nba-root .simbtn { background: linear-gradient(180deg, rgba(200,170,110,.45), rgba(120,95,50,.45)); border: 1px solid var(--accent); border-radius: 6px; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .06em; padding: 8px 13px; cursor: pointer; box-shadow: 0 0 12px rgba(200,170,110,.25); }
+.nba-root .simbtn:hover, .nba-root .simbtn.on { box-shadow: 0 0 18px rgba(200,170,110,.6); }
+.nba-root .parlay.simpop { width: min(1240px, calc(100vw - 32px)); max-height: min(92vh, 1100px); }
+.nba-root .sim-empty { padding: 30px; text-align: center; }
+.nba-root .sim-body { display: flex; min-height: 0; flex: 1; }
+.nba-root .sim-list { width: 250px; flex: none; overflow: auto; border-right: 2px solid var(--rule); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.nba-root .sim-card { text-align: left; background: rgba(0,0,0,.25); border: 2px solid var(--rule); border-radius: 8px; padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.nba-root .sim-card:hover { border-color: var(--rule-strong); }
+.nba-root .sim-card.on { border-color: var(--accent); box-shadow: 0 0 10px rgba(200,170,110,.3); }
+.nba-root .sim-card-head { display: flex; justify-content: space-between; font-size: 15px; }
+.nba-root .winbar { display: flex; height: 20px; border-radius: 4px; overflow: hidden; font-size: 12px; font-weight: 800; gap: 2px; }
+.nba-root .winbar span { display: flex; align-items: center; padding: 0 6px; white-space: nowrap; overflow: hidden; background: #2a3038; color: var(--muted); min-width: 0; }
+.nba-root .winbar .wh { justify-content: flex-end; }
+.nba-root .winbar span.fav { background: linear-gradient(180deg, rgba(200,170,110,.85), rgba(150,120,60,.85)); color: #10161d; }
+.nba-root .winbar.big { height: 30px; font-size: 15px; margin: 8px 0; }
+.nba-root .sim-detail { flex: 1; min-width: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.nba-root .sim-detail .panelbox { margin-top: 0; flex: none; }
+.nba-root .sim-title { display: flex; gap: 12px; align-items: baseline; font-size: 20px; }
+.nba-root .sim-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.nba-root .kpi { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; display: flex; flex-direction: column; background: rgba(0,0,0,.2); }
+.nba-root .kpi small { color: var(--muted); font-size: 12px; }
+.nba-root .kpi b { font-size: 19px; }
+.nba-root .kpi span { font-size: 12px; }
+.nba-root .kpi.t-g { border-color: rgba(63,191,106,.7); background: rgba(63,191,106,.12); }
+.nba-root .kpi.t-y { border-color: rgba(226,173,63,.6); }
+.nba-root .kpi.t-r { border-color: rgba(232,64,87,.6); background: rgba(232,64,87,.08); }
+.nba-root .sim-meta { margin-top: 8px; font-size: 13px; }
+.nba-root .sim-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nba-root .hist svg { width: 100%; height: auto; display: block; }
+.nba-root .hist-tip { font-size: 13px; min-height: 18px; }
+.nba-root .sim-tops { font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nba-root .chip { border: 1px solid var(--line); border-radius: 4px; padding: 2px 7px; color: var(--text); }
+.nba-root .sim-note { margin: 0 0 8px; font-size: 13px; }
+.nba-root table.linescore { width: auto; margin-bottom: 10px; }
+.nba-root table.linescore td, .nba-root table.linescore th { height: 30px; padding: 2px 12px; cursor: default; font-size: 15px; position: static; }
+.nba-root table.linescore tr.won td { color: var(--accent); }
+.nba-root ol.scoring { list-style: none; margin: 0 0 8px; padding: 0; font-size: 14px; }
+.nba-root ol.scoring li { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.nba-root ol.scoring .slot { width: 78px; flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nba-root ol.scoring .team { width: 40px; flex: none; color: var(--accent); }
+.nba-root ol.scoring .score { margin-left: auto; white-space: nowrap; }
+.nba-root table.drives td, .nba-root table.drives th, .nba-root table.boxtbl td, .nba-root table.psims td, .nba-root table.psims th {
+  height: auto; padding: 4px 8px; font-size: 13px; position: static; cursor: default; border-bottom: 1px solid var(--line); }
+.nba-root table.drives tr.scored td { color: var(--pos); }
+.nba-root .box-cols { display: flex; gap: 14px; margin-top: 10px; }
+.nba-root .box { flex: 1; min-width: 0; }
+.nba-root table.boxtbl tr.h td { color: var(--accent); font-size: 12px; letter-spacing: .06em; font-weight: 800; }
+.nba-root .sim-ps-head { display: flex; justify-content: space-between; align-items: center; }
+.nba-root .sim-ps-head .seg button { padding: 3px 10px; font-size: 13px; }
+.nba-root table.psims td { white-space: normal; vertical-align: top; }
+.nba-root table.psims .stat { display: inline-block; margin: 0 12px 2px 0; white-space: nowrap; }
+.nba-root table.psims .stat small { color: var(--muted); }
+.nba-root .propchip { display: inline-block; margin: 0 6px 4px 0; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--line); white-space: nowrap; }
+.nba-root .propchip.g { border-color: rgba(63,191,106,.7); background: rgba(63,191,106,.15); }
+.nba-root .propchip.y { border-color: rgba(226,173,63,.55); }
+.nba-root .propchip.r { border-color: rgba(232,64,87,.55); }
+@media (max-width: 760px) {
+  .nba-root .sim-body { flex-direction: column; }
+  .nba-root .sim-list { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 2px solid var(--rule); }
+  .nba-root .sim-card { min-width: 200px; }
+  .nba-root .sim-charts, .nba-root .box-cols { grid-template-columns: 1fr; flex-direction: column; }
+}

@@ -209,7 +209,7 @@ def summarize(g, scores, stats, base, gi, props, market, board_id):
             x = stat_col(stats, pi, pr["cat"])
             po = float((x > pr["line"]).mean())
             best = max((b.get("o") or -10_000 for b in pr.get("books", [])), default=None)
-            offers.append({"cat": pr["cat"], "line": pr["line"], "over": round(po, 4),
+            offers.append({"cat": pr["cat"], "line": pr["line"], "over": round(po, 4), "main": bool(pr.get("main")),
                            "med": float(np.median(x)), "best_o": best if best and best > -10_000 else None})
         players.append({"pid": p, "n": g.names.get(p, p), "t": tmap[p], "p": pos, "s": line,
                         "td": round(float((tds >= 1).mean()), 4), "props": offers})

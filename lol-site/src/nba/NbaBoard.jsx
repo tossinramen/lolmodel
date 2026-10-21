@@ -11,6 +11,7 @@ import { PlayerPanel } from "./components/PlayerPanel";
 import { InjuryPanel } from "./components/InjuryPanel";
 import { H2HPanel } from "./components/H2HPanel";
 import { PropTable } from "./components/PropTable";
+import { SimsPanel, useSimIndex } from "./components/SimsPanel";
 
 // Rows are revealed a chunk at a time as you scroll, rather than paged.
 const CHUNK = 100;
@@ -102,6 +103,8 @@ function Board({ D }) {
   const [mpOpen, setMpOpen] = useState(false);
   const [scoreInfo, setScoreInfo] = useState(false);
   const [injOpen, setInjOpen] = useState(false);
+  const [simOpen, setSimOpen] = useState(false);
+  const sim = useSimIndex(D.sp.sport === "nfl");
   const [h2h, setH2H] = useState(null);
   const injCount = useMemo(() => (D.injury_games || [])
     .reduce((a, g) => a + Object.values(g.teams).reduce((b, t) => b + t.length, 0), 0), [D]);
@@ -162,12 +165,12 @@ function Board({ D }) {
       // Over-only markets (alt ladders, FanDuel DD/TD) can't be bet as unders, and vice versa.
       .filter(r => r.model || r.c.best);
     const col = columns.find(c => c.k === sort.k) ?? columns[1];
-    const ctx = { side };
+    const ctx = { side, sim };
     return out
       .map(r => [col.sort(r, ctx), r])
       .sort(([x], [y]) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x < y ? -1 : x > y ? 1 : 0) * sort.dir))
       .map(([, r]) => r);
-  }, [D, columns, side, query, cats, games, alt, all, custom, sort]);
+  }, [D, columns, side, query, cats, games, alt, all, custom, sort, sim]);
 
   const pageRows = rows.slice(0, visible);
 
@@ -230,7 +233,7 @@ function Board({ D }) {
   // Columns with no header (the parlay + button) are not in the COLUMNS menu,
   // so they must stay visible whatever a saved hidden-set happens to contain.
   const shown = columns.filter(c => !c.l || !hiddenCols.includes(c.k));
-  const ctx = { D, side, legs, custom, onAddLeg, onMarkets,
+  const ctx = { D, side, sim, legs, custom, onAddLeg, onMarkets,
                 onScoreInfo: () => setScoreInfo(true),
                 onMatchup: r => setOpenKey(r.key),
                 onH2H: r => setH2H(r) };
@@ -245,7 +248,8 @@ function Board({ D }) {
         cols={{ all: columns, hidden: hiddenCols, setHidden: setHiddenCols, shownCount: shown.length }}
         parlay={{ open: parlayOpen, setOpen: setParlayOpen, count: legList.length }}
         modelParlays={{ open: mpOpen, setOpen: setMpOpen }}
-        injuries={{ open: injOpen, setOpen: setInjOpen, count: injCount }} />
+        injuries={{ open: injOpen, setOpen: setInjOpen, count: injCount }}
+        sims={D.sp.sport === "nfl" ? { open: simOpen, setOpen: setSimOpen } : null} />
 
       <PropTable rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
         openKey={openKey} onOpen={setOpenKey}
@@ -256,6 +260,7 @@ function Board({ D }) {
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
       {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
       {injOpen && <InjuryPanel D={D} onClose={() => setInjOpen(false)} />}
+      {simOpen && <SimsPanel onClose={() => setSimOpen(false)} />}
       {h2h && <H2HPanel D={D} row={h2h} onClose={() => setH2H(null)} />}
       {openRow && (
         <PlayerPanel D={D} row={openRow} side={side} hasCustom={openRow.key in custom}

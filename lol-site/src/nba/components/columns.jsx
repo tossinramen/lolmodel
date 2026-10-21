@@ -18,6 +18,12 @@ function heatColumn(k, l, pick) {
   return { k, l, sort: r => pick(r).p, csv: r => pctText(pick(r)), td: r => <HeatCell a={pick(r)} /> };
 }
 
+// Sim P(over) for this exact posted line, flipped for unders.
+const simP = (r, x) => {
+  const p = x.sim?.get(`${r.pid}|${r.cat}|${r.c.L}`);
+  return p == null ? null : x.side === "over" ? p : 1 - p;
+};
+
 export function getColumns(D) {
   const P = r => D.players[r.pid];
   return [
@@ -90,6 +96,24 @@ export function getColumns(D) {
         return <td className="proj">{fmt1(p)}<small className={lineClass(p, r.c.L, x.side)}>{d >= 0 ? "+" : ""}{fmt1(d)}</small></td>;
       },
     },
+    // NFL: hit rate from the game sims (python -m nflsim.run), coloured by its
+    // edge over the best price - green when sim P x decimal odds clears 1.05.
+    ...(D.sp.sport === "nfl" ? [{
+      k: "sim", l: "Sim %", title: "Share of 5,000 game sims where this hits (posted lines only)",
+      sort: (r, x) => simP(r, x), csv: (r, x) => (simP(r, x) == null ? "" : `${Math.round(simP(r, x) * 100)}%`),
+      td: (r, x) => {
+        const p = simP(r, x);
+        if (p == null) return <td className="dim">—</td>;
+        const dec = decimalOdds(r.c.best?.o);
+        const ev = dec ? p * dec : null;
+        const t = ev == null ? "" : ev >= 1.05 ? "g" : ev >= 0.95 ? "y" : "r";
+        return (
+          <td className={`heat ${t}`} title={ev ? `expected return ${ev.toFixed(2)}x at ${dec.toFixed(2)}` : "no book price"}>
+            <b>{Math.round(p * 100)}%</b><small>fair {(1 / Math.max(p, 0.01)).toFixed(2)}</small>
+          </td>
+        );
+      },
+    }] : []),
     {
       k: "odds", l: "Odds", sort: r => decimalOdds(r.c.best?.o), csv: r => (r.c.best ? `${fmtOdds(r.c.best.o)} ${r.c.best.b}` : ""),
       td: (r, x) => r.books.length ? (
