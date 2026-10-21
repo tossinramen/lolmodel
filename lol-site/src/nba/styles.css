@@ -517,3 +517,11 @@
 .nba-root table.teamstats td.lo { color: #fff; background: rgba(232,64,87,.25); }
 .nba-root table.records { margin-bottom: 10px; }
 @media (max-width: 760px) { .nba-root .viewbar button { padding: 8px 10px; font-size: 12px; } }
+
+/* ---- past sims: week picker */
+.nba-root .sim-weekpick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.nba-root .sim-weekpick .seg button { padding: 4px 12px; font-size: 14px; }
+.nba-root .sim-weeknote { margin-left: auto; font-size: 12px; }
+.nba-root .simbtn.past { background: linear-gradient(180deg, rgba(95,180,255,.35), rgba(40,80,130,.45)); border-color: #5fb4ff; box-shadow: 0 0 12px rgba(95,180,255,.2); }
+.nba-root .simbtn.past:hover, .nba-root .simbtn.past.on { box-shadow: 0 0 18px rgba(95,180,255,.5); }
+.nba-root .parlay.pastpop .sim-body > .sim-detail:only-child { padding: 12px; }

@@ -47,27 +47,20 @@ const favLine = (g, sp) => (sp == null ? "no line" : sp === 0 ? "pick'em" : sp >
 const CAT = { pyd: "Pass Yds", ptd: "Pass TD", cmp: "Cmp", att: "Att", int: "INT", ryd: "Rush Yds", car: "Car",
   rec: "Rec", tgt: "Tgt", reyd: "Rec Yds", rry: "Rush+Rec", pry: "Pass+Rush", td: "Anytime TD", rtd: "Rush TD", retd: "Rec TD" };
 
-export function SimsPanel({ onClose }) {
+/** GAME SIMS (this week) or PAST SIMS (a finished week you pick), as a draggable popup. */
+export function SimsPanel({ mode = "week", onClose }) {
   const drag = useDraggable();
-  const [tab, setTab] = useState("week");
+  const past = mode === "past";
   return (
-    <aside className="parlay modal simpop" ref={drag.ref} style={drag.style} role="dialog" aria-label="Game sims">
+    <aside className={`parlay modal simpop${past ? " pastpop" : ""}`} ref={drag.ref} style={drag.style}
+      role="dialog" aria-label={past ? "Past sims" : "Game sims"}>
       <header onMouseDown={drag.onMouseDown}>
-        <b>GAME SIMS</b>
-        <span className="seg sim-tabs">
-          <button type="button" className={tab === "week" ? "on" : ""} onClick={() => setTab("week")}>THIS WEEK</button>
-          <button type="button" className={tab === "past" ? "on" : ""} onClick={() => setTab("past")}>PAST RESULTS</button>
-        </span>
+        <b>{past ? "PAST SIMS" : "GAME SIMS"}</b>
         <button type="button" className="x" onClick={onClose} aria-label="Close">✕</button>
       </header>
-      {tab === "week" ? <ThisWeek /> : <PastResults />}
+      {past ? <PastResults /> : <ThisWeek />}
     </aside>
   );
-}
-
-/** Full-width page versions, for the NFL tab's view switcher. */
-export function SimsPage({ view }) {
-  return <div className="simpage">{view === "past" ? <PastResults /> : <ThisWeek />}</div>;
 }
 
 function ThisWeek() {
@@ -482,30 +475,40 @@ function PlayerSims({ g }) {
 
 function PastResults() {
   const [past, err] = useJson("/nfl_past.json");
-  const [sel, setSel] = useState("summary");
-  if (err) return <p className="dim sim-empty">No past results yet. Run <code>python -m nflsim.past</code> from nfl/.</p>;
-  if (!past) return <p className="dim sim-empty">Loading past results…</p>;
-  const all = past.weeks.flatMap(w => w.games);
-  const g = all.find(x => x.game_id === sel);
+  // "season" shows the season record; a number shows that week's games
+  const [week, setWeek] = useState(null);
+  const [sel, setSel] = useState(null);
+  if (err) return <p className="dim sim-empty">No past sims yet. Run <code>python -m nflsim.past</code> from nfl/.</p>;
+  if (!past) return <p className="dim sim-empty">Loading past sims…</p>;
+  const wk = week ?? past.weeks[0]?.week;            // newest finished week first
+  const games = wk === "season" ? [] : (past.weeks.find(w => w.week === wk)?.games || []);
+  const g = games.find(x => x.game_id === sel) || games[0];
+  const rec = past.summary?.by_week?.find(w => w.week === wk);
   const record = past.backtest?.all_ev0;
+  const pick = w => { setWeek(w); setSel(null); };
   return (
     <>
-      <div className="sim-sub dim">{past.meta.season} season, week {past.meta.from_week} on · every game simmed {past.meta.sims.toLocaleString()} times using only what was known before kickoff</div>
-      <div className="sim-body">
-        <nav className="sim-list">
-          <button type="button" className={`sim-card summary${sel === "summary" ? " on" : ""}`} onClick={() => setSel("summary")}>
-            <div className="sim-card-head"><b>Season record</b></div>
-            {past.summary && <div className="dim">straight up {past.summary.straight_up}</div>}
-          </button>
-          {past.weeks.map(w => (
-            <div key={w.week} className="sim-week">
-              <div className="grp">Week {w.week}</div>
-              {w.games.map(x => <GameCard key={x.game_id} x={x} on={x === g} onClick={() => setSel(x.game_id)} />)}
-            </div>
+      <div className="sim-weekpick">
+        <span className="dim">Week</span>
+        <span className="seg">
+          {[...past.weeks].reverse().map(w => (
+            <button key={w.week} type="button" className={wk === w.week ? "on" : ""} onClick={() => pick(w.week)}>{w.week}</button>
           ))}
-        </nav>
-        {g ? <GameDetail key={g.game_id} g={g} record={record} /> : <PastSummary past={past} />}
+          <button type="button" className={wk === "season" ? "on" : ""} onClick={() => pick("season")}>SEASON</button>
+        </span>
+        {rec && <span className="dim">week {wk}: winners <b>{rec.su}</b> · spread <b>{rec.ats}</b> · total <b>{rec.ou}</b></span>}
+        <span className="dim sim-weeknote">{past.meta.sims.toLocaleString()} sims per game, using only what was known before kickoff</span>
       </div>
+      {wk === "season" ? (
+        <div className="sim-body"><PastSummary past={past} /></div>
+      ) : (
+        <div className="sim-body">
+          <nav className="sim-list">
+            {games.map(x => <GameCard key={x.game_id} x={x} on={x === g} onClick={() => setSel(x.game_id)} />)}
+          </nav>
+          {g && <GameDetail key={g.game_id} g={g} record={record} />}
+        </div>
+      )}
     </>
   );
 }

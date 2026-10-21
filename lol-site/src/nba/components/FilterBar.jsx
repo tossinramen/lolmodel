@@ -84,10 +84,18 @@ export function FilterBar({ D, f, set, count, cols, parlay, modelParlays, injuri
       </button>
 
       {sims && (
-        <button type="button" className={`simbtn${sims.open ? " on" : ""}`} onClick={() => sims.setOpen(x => !x)}
-          title="Every game played 5,000 times: win odds, score ranges, the typical game, player ranges">
-          ▶ GAME SIMS
-        </button>
+        <>
+          <button type="button" className={`simbtn${sims.mode === "week" ? " on" : ""}`}
+            onClick={() => sims.setMode(m => (m === "week" ? null : "week"))}
+            title="This week's games, each played 5,000 times: win odds, score ranges, the typical game, player ranges">
+            ▶ GAME SIMS
+          </button>
+          <button type="button" className={`simbtn past${sims.mode === "past" ? " on" : ""}`}
+            onClick={() => sims.setMode(m => (m === "past" ? null : "past"))}
+            title="Pick a finished week: its sims (from data before kickoff) next to what actually happened">
+            ◷ PAST SIMS
+          </button>
+        </>
       )}
 
       <Toggle checked={f.alt} onChange={set.alt}>Show Alt Lines</Toggle>
