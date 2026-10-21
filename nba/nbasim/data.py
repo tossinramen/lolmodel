@@ -146,7 +146,7 @@ def lines(season, workers=8):
             side = {t["homeAway"]: t for t in c["competitors"]}
             if "home" not in side or "away" not in side:
                 continue
-            ab = lambda t: ESPN_TEAM.get(t["team"]["abbreviation"], t["team"]["abbreviation"])
+            ab = lambda t: ESPN_TEAM.get(t["team"].get("abbreviation", "?"), t["team"].get("abbreviation", "?"))
             done = c.get("status", {}).get("type", {}).get("completed", False)
             games.append({"espn_id": e["id"], "date": d.isoformat(), "home": ab(side["home"]), "away": ab(side["away"]),
                           "home_pts": float(side["home"].get("score") or 0) if done else None,
