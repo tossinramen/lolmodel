@@ -74,6 +74,64 @@ def load_pbp(refresh=False, through=None):
     return df.reset_index(drop=True)
 
 
+PLAYERS_URL = config.NFLVERSE + "/players/players.parquet"
+SNAPS_URL = config.NFLVERSE + "/snap_counts/snap_counts_{season}.parquet"
+SKILL = {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE"}
+
+
+def load_players(refresh=False):
+    """Every player nflverse knows: NFL (gsis) id, Pro Football Reference id, position."""
+    cache = config.CACHE_DIR / "players.parquet"
+    if cache.exists() and not refresh:
+        return pd.read_parquet(cache)
+    r = requests.get(PLAYERS_URL, timeout=300)
+    r.raise_for_status()
+    df = pd.read_parquet(io.BytesIO(r.content))[["gsis_id", "pfr_id", "display_name", "position"]]
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(cache)
+    return df
+
+
+def load_activity(first_season, refresh=False):
+    """Which games each skill player was on the field for, from snap counts.
+
+    Usage shares are measured over games a player was active, and play-by-play
+    alone can't say that - a receiver who played but drew no targets leaves no
+    trace in it. Snap counts can, but they key players by Pro Football
+    Reference id, so they are mapped onto the NFL ids play-by-play uses.
+    """
+    players = load_players(refresh)
+    pfr = players.dropna(subset=["pfr_id", "gsis_id"]).drop_duplicates("pfr_id").set_index("pfr_id")
+    frames = []
+    for s in range(first_season, config.CURRENT_SEASON + 1):
+        cache = config.CACHE_DIR / f"snapsfull_{s}.parquet"
+        if s != config.CURRENT_SEASON and cache.exists() and not refresh:
+            frames.append(pd.read_parquet(cache))
+            continue
+        r = requests.get(SNAPS_URL.format(season=s), timeout=300)
+        if r.status_code == 404:
+            continue
+        r.raise_for_status()
+        df = pd.read_parquet(io.BytesIO(r.content))
+        if s != config.CURRENT_SEASON:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            df.to_parquet(cache)
+        frames.append(df)
+    df = pd.concat(frames, ignore_index=True)
+    df = df[(df.offense_snaps > 0) & df.position.isin(list(SKILL))]
+    df["player_id"] = df.pfr_player_id.map(pfr.gsis_id)
+    df = df.dropna(subset=["player_id"])
+    df["team"] = df.team.map(config.team_code)
+    df["pos_group"] = df.position.map(SKILL)
+    return df[["player_id", "player", "team", "game_id", "season", "week", "pos_group",
+               "offense_pct", "game_type"]].reset_index(drop=True)
+
+
+def position_map(players):
+    p = players.dropna(subset=["gsis_id"]).drop_duplicates("gsis_id")
+    return dict(zip(p.gsis_id, p.position.map(SKILL)))
+
+
 if __name__ == "__main__":
     import time
     t = time.time()
