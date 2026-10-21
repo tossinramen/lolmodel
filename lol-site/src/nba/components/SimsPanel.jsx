@@ -72,7 +72,7 @@ function ThisWeek() {
   const g = games.find(x => x.id === sel) || games[0];
   return (
     <>
-      <div className="sim-sub dim">week {sims.meta.week} · {sims.meta.sims.toLocaleString()} sims per game · updated {sims.meta.generated}</div>
+      <div className="sim-sub dim">week {sims.meta.week} · {sims.meta.sims.toLocaleString()} sims per game, anchored to the market spread and total · updated {sims.meta.generated}</div>
       <div className="sim-body">
         <nav className="sim-list">
           {games.map(x => <GameCard key={x.id} x={x} on={x === g} onClick={() => setSel(x.id)} />)}
@@ -133,7 +133,8 @@ function PickBox({ g, rule }) {
         market {favLine(g, m.spread)}). The projection is an opponent-adjusted EPA rating model (passing, rushing, points,
         starting QB, rest) pulled {Math.round((1 - (rule?.shrink ?? 0.6)) * 100)}% toward a close game, so about 9 in 10 picks
         are underdogs. 2019–25 it won 51.6% at closing lines, and bigger edges did not win more often than small ones.
-        Win odds, score ranges and player numbers below come from the {g.sims.toLocaleString()} snap-by-snap sims.
+        Win odds, score ranges and player numbers below come from the {g.sims.toLocaleString()} snap-by-snap sims, anchored to
+        the market spread and total so each team's volume follows a realistic game script.
       </p>
     </section>
   );
