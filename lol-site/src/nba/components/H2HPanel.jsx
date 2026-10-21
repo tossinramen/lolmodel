@@ -3,7 +3,9 @@ import { fmt1 } from "../lib/format";
 import { useDraggable } from "../lib/useDraggable";
 
 const FILTERS = [["all", "All"], ["home", "Home"], ["away", "Away"], ["win", "Win"], ["loss", "Loss"]];
-const shoot = (made, att) => `${made}-${att}`;
+/** A box-score cell: made-attempted, a decimal, or a plain count. */
+const boxCell = (c, g, I) =>
+  c.ma ? `${g[I[c.ma[0]]]}-${g[I[c.ma[1]]]}` : c.dec ? fmt1(g[I[c.f]]) : g[I[c.f]];
 
 /** Every game this player has logged against tonight's opponent, full box score. */
 export function H2HPanel({ D, row, onClose }) {
@@ -12,6 +14,7 @@ export function H2HPanel({ D, row, onClose }) {
   const P = D.players[row.pid] || {};
   const I = D.I, line = row.c.L;
   const logs = D.logs[row.pid] || [], v = D.values(row.pid, row.cat);
+  const box = D.sp.boxCols(P);
 
   const games = logs
     .map((g, i) => ({ g, val: v[i] }))
@@ -45,8 +48,8 @@ export function H2HPanel({ D, row, onClose }) {
           <table className="mt-games h2h-tbl">
             <thead>
               <tr>
-                <th>Date</th><th>H/A</th><th>W/L</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th>
-                <th>STL</th><th>BLK</th><th>TOV</th><th>FG</th><th>3P</th><th>FT</th>
+                <th>Date</th><th>H/A</th><th>W/L</th>
+                {box.map(c => <th key={c.l}>{c.l}</th>)}
                 <th>{D.cats[row.cat]}</th><th>O/U</th>
               </tr>
             </thead>
@@ -56,18 +59,13 @@ export function H2HPanel({ D, row, onClose }) {
                   <td className="l">{g[0]}</td>
                   <td className="dim">{g[2] ? "H" : "A"}</td>
                   <td className={g[5] === "W" ? "pos" : "neg"}>{g[5] || "—"}</td>
-                  <td>{fmt1(g[I.min])}</td>
-                  <td>{g[I.pts]}</td><td>{g[I.reb]}</td><td>{g[I.ast]}</td>
-                  <td>{g[I.stl]}</td><td>{g[I.blk]}</td><td>{g[I.tov]}</td>
-                  <td>{shoot(g[I.fgm], g[I.fga])}</td>
-                  <td>{shoot(g[I.fg3m], g[I.fg3a])}</td>
-                  <td>{shoot(g[I.ftm], g[I.fta])}</td>
+                  {box.map(c => <td key={c.l}>{boxCell(c, g, I)}</td>)}
                   <td><b>{val}</b></td>
                   <td className={`tone ${val > line ? "g" : "r"}`}>{val > line ? "O" : "U"}</td>
                 </tr>
               ))}
               {games.length === 0 && (
-                <tr><td colSpan={15} className="dim">No games against {row.opp} match that filter.</td></tr>
+                <tr><td colSpan={box.length + 5} className="dim">No games against {row.opp} match that filter.</td></tr>
               )}
             </tbody>
           </table>

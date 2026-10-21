@@ -17,29 +17,30 @@ const CHUNK = 100;
 // How close to the bottom (px) before the next chunk is appended.
 const LOAD_AHEAD = 700;
 
-const HIDDEN_KEY = "nbaprops.colsHidden2";
+// Prefixed per sport (D.sp.store) - "" for NBA, so its saved state is untouched.
+const hiddenKey = store => `nbaprops.${store}colsHidden2`;
 // Columns that became hidden-by-default after people already had saved state;
-// added to their hidden set once, on the upgrade to HIDDEN_KEY.
+// added to their hidden set once, on the upgrade to hiddenKey().
 const NEWLY_HIDDEN = ["exp"];
 
-export default function App() {
+export default function App({ src = "/board.json" }) {
   const [board, setBoard] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
-    fetch("/board.json", { cache: "no-store" })
+    fetch(src, { cache: "no-store" })
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
       })
       .then(raw => setBoard(prepareBoard(raw)))
       .catch(setError);
-  }, []);
+  }, [src]);
 
   if (error) {
     return (
       <div className="empty">
-        No data yet. Run <code>npm run update</code> (or <code>python update.py</code>) in this folder;
-        the page reloads when it finishes.
+        No board yet. Run the daily update for this sport (see its README); the page
+        reloads when it finishes.
       </div>
     );
   }
@@ -86,12 +87,16 @@ function Board({ D }) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  const [savedCats, setCats] = usePersistentState("cats", Object.keys(D.cats));
+  const store = D.sp.store;
+  const [savedCats, setCats] = usePersistentState(`${store}cats`, Object.keys(D.cats));
   const cats = useMemo(() => savedCats.filter(c => c in D.cats), [savedCats, D]);
-  const [games, setGames] = useState(() => D.games.filter(g => g.date === firstDate).map(g => g.id));
+  // NBA defaults to the next day with games; NFL to the whole week, since a
+  // week of football is one slate rather than a game every night.
+  const [games, setGames] = useState(() => D.games
+    .filter(g => D.sp.sport === "nfl" || g.date === firstDate).map(g => g.id));
   const [alt, setAlt] = useState(false);
   const [all, setAll] = useState(D.bookRows.length === 0);
-  const [legList, setLegList] = usePersistentState("parlay", []);
+  const [legList, setLegList] = usePersistentState(`${store}parlay`, []);
   const legs = useMemo(() => new Set(legList.map(l => l.k)), [legList]);
   const [parlayOpen, setParlayOpen] = useState(false);
   const [mpOpen, setMpOpen] = useState(false);
@@ -117,11 +122,11 @@ function Board({ D }) {
     // v2 is current. Older states are upgraded once rather than reset, so a
     // column newly hidden by default (Exp) actually takes effect for people
     // who already have a saved state, without discarding their own choices.
-    const v2 = read(HIDDEN_KEY);
+    const v2 = read(hiddenKey(store));
     if (v2) return v2;
-    const v1 = read("nbaprops.colsHidden");
+    const v1 = read(`nbaprops.${store}colsHidden`);
     if (v1) return [...new Set([...v1, ...NEWLY_HIDDEN])];
-    const legacyVisible = read("nbaprops.cols");
+    const legacyVisible = read(`nbaprops.${store}cols`);
     if (legacyVisible) {
       const wasVisible = new Set(legacyVisible);
       // Only carry over hides for keys that old list could have known about.
@@ -134,8 +139,8 @@ function Board({ D }) {
       ])];
     }
     return byDefault();
-  }, [columns]);
-  const [hiddenCols, setHiddenCols] = usePersistentState("colsHidden2", initialHidden);
+  }, [columns, store]);
+  const [hiddenCols, setHiddenCols] = usePersistentState(`${store}colsHidden2`, initialHidden);
   const [sort, setSort] = useState({ k: "score", dir: -1 });
   const [visible, setVisible] = useState(CHUNK);
   const [openKey, setOpenKey] = useState(null);

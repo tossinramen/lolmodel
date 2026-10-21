@@ -22,7 +22,8 @@ export default function App() {
 
   const isLive = route.startsWith('/live');
   const isNba = route.startsWith('/nba');
-  const isDraft = !isLive && !isNba;
+  const isNfl = route.startsWith('/nfl');
+  const isDraft = !isLive && !isNba && !isNfl;
 
   const tab = (label: string, path: string, active: boolean) => (
     <span
@@ -57,6 +58,7 @@ export default function App() {
           {tab('DRAFT', '/', isDraft)}
           {tab('LIVE', '/live', isLive)}
           {tab('NBA', '/nba', isNba)}
+          {tab('NFL', '/nfl', isNfl)}
         </div>
       </div>
 
@@ -69,6 +71,9 @@ export default function App() {
       </div>
       <div style={{ flex: 1, minHeight: 0, display: isNba ? 'flex' : 'none', flexDirection: 'column', overflow: 'auto' }}>
         {isNba && <NbaPage />}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, display: isNfl ? 'flex' : 'none', flexDirection: 'column', overflow: 'auto' }}>
+        {isNfl && <NbaPage src="/nfl_board.json" />}
       </div>
     </div>
   );

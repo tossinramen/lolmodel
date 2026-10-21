@@ -47,7 +47,7 @@ export function getColumns(D) {
     },
     { k: "pos", l: "Pos", sort: r => P(r).p, csv: r => P(r).p, td: r => <td>{P(r).p}</td> },
     {
-      k: "exp", l: "Exp", title: "Years in the NBA (R = rookie)", hidden: true,
+      k: "exp", l: "Exp", title: "Years in the league (R = rookie)", hidden: true,
       sort: r => P(r).x, csv: r => P(r).x || "R", td: r => <td>{P(r).x || "R"}</td>,
     },
     {

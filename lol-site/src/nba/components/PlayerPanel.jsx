@@ -8,7 +8,7 @@ import { fmt1 } from "../lib/format";
 import { useDraggable } from "../lib/useDraggable";
 import { GameChart, SeasonTable } from "./PlayerStats";
 import { GameInjuries } from "./InjuryPanel";
-import { DefenceTable, Depth, History, Lineup, POS5 } from "./MatchupPanel";
+import { DefenceTable, Depth, History, Lineup } from "./MatchupPanel";
 
 const keyOf = g => `${g[0]}|${g[1]}`;
 
@@ -31,7 +31,7 @@ function withWithout(D, pid, cat, line, matePid) {
     return {
       gp: idx.length,
       avg: vals.reduce((a, b) => a + b, 0) / idx.length,
-      min: idx.reduce((a, i) => a + (me[i][D.I.min] || 0), 0) / idx.length,
+      min: idx.reduce((a, i) => a + (me[i][D.I[D.sp.usage.field]] || 0), 0) / idx.length,
       hit: vals.filter(x => x > line).length / idx.length,
     };
   };
@@ -43,11 +43,11 @@ function withWithout(D, pid, cat, line, matePid) {
   return { keys: mateKeys, lo, with: sum(withI), without: sum(withoutI) };
 }
 
-function Split({ label, s }) {
+function Split({ label, s, unit }) {
   if (!s) return <span className="ww-cell dim">{label}: no games</span>;
   return (
     <span className="ww-cell">
-      <b>{label}</b> {fmt1(s.avg)} <span className="dim">avg · {fmt1(s.min)} min · {s.gp} gp ·</span>{" "}
+      <b>{label}</b> {fmt1(s.avg)} <span className="dim">avg · {fmt1(s.min)} {unit} · {s.gp} gp ·</span>{" "}
       <span className={s.hit >= 0.5 ? "pos" : "neg"}>{Math.round(s.hit * 100)}% over</span>
     </span>
   );
@@ -57,11 +57,14 @@ export function PlayerPanel({ D, row, side, hasCustom, onLine, onClose }) {
   const drag = useDraggable();
   const P = D.players[row.pid] || {};
   const myTeam = P.t, opp = row.opp, line = row.c.L, cat = row.cat;
-  const [slot, setSlot] = useState(POS5.includes(P.p) ? P.p : "C");
+  const POS = D.sp.positions;
+  // The player's own slot, else his position group, else the first position.
+  const ownSlot = POS.includes(P.p) ? P.p : POS.includes(P.g) ? P.g : POS[0];
+  const [slot, setSlot] = useState(ownSlot);
   const [restrict, setRestrict] = useState(null);
   const [draft, setDraft] = useState(String(line));
   useEffect(() => setDraft(String(line)), [line]);
-  useEffect(() => { setRestrict(null); setSlot(POS5.includes(P.p) ? P.p : "C"); }, [row.pid, P.p]);
+  useEffect(() => { setRestrict(null); setSlot(ownSlot); }, [row.pid, ownSlot]);
 
   const commit = () => {
     const x = parseFloat(draft);
@@ -129,8 +132,8 @@ export function PlayerPanel({ D, row, side, hasCustom, onLine, onClose }) {
                   <span className="ww-name"><b>{m.n}</b> <span className="dim">{m.status}</span></span>
                   {m.ww ? (
                     <>
-                      <Split label="With" s={m.ww.with} />
-                      <Split label="Without" s={m.ww.without} />
+                      <Split label="With" s={m.ww.with} unit={D.sp.usage.label.toLowerCase()} />
+                      <Split label="Without" s={m.ww.without} unit={D.sp.usage.label.toLowerCase()} />
                       <span className="ww-btns">
                         {["with", "without"].map(mode => (
                           <button key={mode} type="button"
@@ -154,7 +157,7 @@ export function PlayerPanel({ D, row, side, hasCustom, onLine, onClose }) {
           <div className="sec-title">MATCHUP</div>
           <div className="mt-slots">
             <span className="grp">{opp} defence vs</span>
-            {POS5.map(s => (
+            {POS.map(s => (
               <button key={s} type="button" className={s === slot ? "on" : ""}
                 onClick={() => setSlot(s)}>{s}</button>
             ))}
@@ -177,13 +180,13 @@ export function PlayerPanel({ D, row, side, hasCustom, onLine, onClose }) {
         )}
 
         <section className="panelbox">
-          <div className="sec-title">LINEUPS &amp; DEPTH</div>
-          {game ? (
+          <div className="sec-title">{D.sp.hasLineups ? "LINEUPS & DEPTH" : "DEPTH CHART"}</div>
+          {D.sp.hasLineups && (game ? (
             <div className="mt-lineups">
-              <Lineup team={myTeam} side={mySide} />
-              <Lineup team={opp} side={oppSide} />
+              <Lineup D={D} team={myTeam} side={mySide} />
+              <Lineup D={D} team={opp} side={oppSide} />
             </div>
-          ) : <p className="dim">Rotowire has not posted a lineup for this game yet.</p>}
+          ) : <p className="dim">Rotowire has not posted a lineup for this game yet.</p>)}
           <div className="mt-depths">
             <Depth D={D} team={myTeam} slot={slot} outNames={outNames} />
             <Depth D={D} team={opp} slot={slot} outNames={outNames} />

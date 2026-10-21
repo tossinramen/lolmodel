@@ -50,13 +50,13 @@ export function InjuryPanel({ D, onClose }) {
     <aside className="parlay modal injuries" ref={drag.ref} style={drag.style}
       role="dialog" aria-label="Today's injuries">
       <header onMouseDown={drag.onMouseDown}>
-        <b>TODAY&apos;S INJURIES</b>
-        <span className="dim">from Rotowire</span>
+        <b>{D.sp.sport === "nfl" ? "THIS WEEK'S INJURIES" : "TODAY'S INJURIES"}</b>
+        <span className="dim">from the {D.sp.injurySource}</span>
         <button type="button" className="x" onClick={onClose} aria-label="Close">✕</button>
       </header>
       <div className="mt-body">
         {games.length === 0
-          ? <p className="dim">Rotowire has not posted today&apos;s lineups yet.</p>
+          ? <p className="dim">No injury report posted for these games yet.</p>
           : games.map(g => <GameInjuries key={`${g.away}${g.home}`} game={g} />)}
       </div>
     </aside>

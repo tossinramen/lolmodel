@@ -2,6 +2,8 @@
 // Each player's log is newest-first; a log row is
 //   [date, opp, home, seasonIdx, typeIdx, wl, ...meta.stat_fields]
 
+import { sportProfile } from "./sport";
+
 export const BOOKS = { FD: "FanDuel", UD: "Underdog" };
 
 export const normalize = s => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -23,6 +25,14 @@ export function prepareBoard(raw) {
     dd: g => (doubles(g) >= 2 ? 1 : 0), td: g => (doubles(g) >= 3 ? 1 : 0),
   };
 
+  // A board that ships `cat_sums` (the NFL one) defines each category as a sum
+  // of stat fields; the NBA board keeps its hand-written map above.
+  if (raw.meta.cat_sums) {
+    for (const [cat, fields] of Object.entries(raw.meta.cat_sums)) {
+      catValue[cat] = g => fields.reduce((a, f) => a + (g[I[f]] || 0), 0);
+    }
+  }
+
   const cache = new Map();
   const values = (pid, cat) => {
     const k = `${pid}|${cat}`;
@@ -33,6 +43,7 @@ export function prepareBoard(raw) {
   const bookRows = raw.props.map(p => ({ ...p, key: `${p.pid}|${p.cat}|${p.line}|${p.game}`, model: false }));
   return {
     ...raw,
+    sp: sportProfile(raw.meta),
     I,
     values,
     bookRows,
@@ -71,6 +82,8 @@ export function modelRows(D, gameIds, cats) {
     if (!slots) continue;
     for (const [game, opp] of slots) {
       for (const cat of cats) {
+        // Only markets that fit the position - no passing-yards line for a receiver.
+        if (D.sp.posCats && !(D.sp.posCats[p.g] || []).includes(cat)) continue;
         if (D.mainLines.has(`${pid}|${cat}|${game}`)) continue;
         const v = D.values(pid, cat);
         if (!v.length) continue;
@@ -145,6 +158,10 @@ export function calcRow(D, r, side, customLine) {
     s += a.p * ww;
     w += ww;
   }
+  // With no games behind the line at all, matchup and projection alone would
+  // still produce a score - a rookie could rank 97th percentile on the
+  // opponent's defence alone. No history, no score.
+  const historyWeight = w;
   if (c.rank) {
     const m = (c.rank - 1) / 29;
     s += (over ? m : 1 - m) * 0.1;
@@ -155,6 +172,6 @@ export function calcRow(D, r, side, customLine) {
     s += Math.min(1, Math.max(0, 0.5 + edge)) * 0.1;
     w += 0.1;
   }
-  c.score = w ? Math.round((100 * s) / w) : null;
+  c.score = historyWeight ? Math.round((100 * s) / w) : null;
   return { ...r, c };
 }

@@ -10,7 +10,7 @@ const MIN_LEG_DEC = 1.1;
 // Scoring/rebounding/assist markets only. Steals, blocks, turnovers and the
 // double/triple-double markets are low-count and swingy, so they are left out
 // of suggestions even though the board still lists them.
-const PARLAY_CATS = new Set(["pts", "reb", "ast", "pr", "pa", "ra", "pra"]);
+// (The markets themselves come from the sport profile: D.sp.parlayCats.)
 
 /** Blend of the hit rates we actually have, shrunk toward 50% by sample size.
  *  This is the Score column's hit-rate half on its own - Score also folds in
@@ -46,6 +46,7 @@ function paretoFront(legs) {
  *  `minDec` drops near-certain filler; `maxDec` keeps any single leg from being
  *  longer than the whole parlay is meant to pay. */
 export function candidates(D, gameId, { minDec = MIN_LEG_DEC, maxDec = Infinity } = {}) {
+  const PARLAY_CATS = new Set(D.sp.parlayCats);
   const byPlayer = new Map();
   for (const r of D.bookRows) {
     if (r.game !== gameId || !r.books.length || !PARLAY_CATS.has(r.cat)) continue;

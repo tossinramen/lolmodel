@@ -2,11 +2,8 @@
 import { useMemo, useState } from "react";
 import { fmt1 } from "../lib/format";
 
-export const POS5 = ["PG", "SG", "SF", "PF", "C"];
-// What the defence table shows, in the order asked for.
-const DEF_CATS = [["pts", "PTS"], ["fg_pct", "FG%"], ["ft_pct", "FT%"], ["fg3m", "3PM"],
-  ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"],
-  ["pra", "PRA"], ["pr", "P+R"], ["pa", "P+A"], ["ra", "R+A"]];
+// Positions, defence-table rows, pace and usage labels all come from the sport
+// profile (lib/sport.js), so the same pieces serve the NBA and NFL boards.
 
 /** Rank 1 allows the least (or plays slowest). A high rank therefore helps an
  *  over and hurts an under; bands follow the board's red/yellow/green. */
@@ -29,13 +26,16 @@ export function DefenceTable({ D, team, slot, side }) {
       <tbody>
         {pace && (
           <tr>
-            <td className="l">PACE <span className="dim">poss/g</span></td>
+            <td className="l">PACE <span className="dim">{D.sp.paceLabel}</span></td>
             <td className={`tone ${favBand(pace[0], side)}`}>{fmt1(pace[1])}</td>
             <td className={`tone ${favBand(pace[0], side)}`}>{pace[0]}</td>
             <td className="dim">{D.league_pace == null ? "—" : fmt1(D.league_pace)}</td>
           </tr>
         )}
-        {rec && DEF_CATS.filter(([k]) => rec[k]).map(([k, label]) => {
+        {rec && D.sp.defCats
+          // Football: only the markets that fit the slot - nothing passing for a TE.
+          .filter(([k]) => rec[k] && (!D.sp.posCats || (D.sp.posCats[slot] || []).includes(k)))
+          .map(([k, label]) => {
           const rank = rec[k][0], val = rec[k][1], band = favBand(rank, side);
           return (
             <tr key={k}>
@@ -51,9 +51,9 @@ export function DefenceTable({ D, team, slot, side }) {
   );
 }
 
-export function Lineup({ team, side }) {
+export function Lineup({ D, team, side }) {
   const all = (side && side.players) || [];
-  const starters = all.filter(p => POS5.includes(p.pos));
+  const starters = all.filter(p => D.sp.positions.includes(p.pos));
   const confirmed = side && side.status === "confirmed";
   return (
     <div className="mt-lineup">
@@ -87,7 +87,7 @@ export function Depth({ D, team, slot, outNames }) {
           <li key={p.pid} className={`${p.slot === slot ? "on" : ""} ${outNames.has(p.n) ? "out" : ""}`}>
             <span className="slot">{p.slot || "—"}</span>
             <span className="nm">{p.n}</span>
-            <span className="dim">{p.mpg} mpg · {p.gp} gp</span>
+            <span className="dim">{p.mpg}{D.sp.usage.depth === "mpg" ? " mpg" : "% snaps"} · {p.gp} gp</span>
           </li>
         ))}
       </ul>
@@ -111,7 +111,7 @@ export function History({ D, pid, cat, line, title, restrict }) {
     const logs = D.logs[pid] || [], v = D.values(pid, cat);
     return logs.map((g, i) => ({
       key: `${g[0]}|${g[1]}`, date: g[0], opp: g[1], home: !!g[2], wl: g[5],
-      min: g[D.I.min], val: v[i],
+      min: g[D.I[D.sp.usage.field]], val: v[i],
     }));
   }, [D, pid, cat]);
 
@@ -144,7 +144,7 @@ export function History({ D, pid, cat, line, title, restrict }) {
       </div>
       <table className="mt-games">
         <thead>
-          <tr><th>Date</th><th>Opp</th><th>H/A</th><th>W/L</th><th>MIN</th><th>Stat</th><th>O/U</th></tr>
+          <tr><th>Date</th><th>Opp</th><th>H/A</th><th>W/L</th><th>{D.sp.usage.label}</th><th>Stat</th><th>O/U</th></tr>
         </thead>
         <tbody>
           {shown.map((r, i) => (
