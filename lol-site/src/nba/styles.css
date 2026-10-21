@@ -525,3 +525,11 @@
 .nba-root .simbtn.past { background: linear-gradient(180deg, rgba(95,180,255,.35), rgba(40,80,130,.45)); border-color: #5fb4ff; box-shadow: 0 0 12px rgba(95,180,255,.2); }
 .nba-root .simbtn.past:hover, .nba-root .simbtn.past.on { box-shadow: 0 0 18px rgba(95,180,255,.5); }
 .nba-root .parlay.pastpop .sim-body > .sim-detail:only-child { padding: 12px; }
+
+/* ---- game card: each call with its own result */
+.nba-root .sim-card-picks { display: flex; flex-direction: column; gap: 2px; font-size: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
+.nba-root .sim-card-picks .pick { display: grid; grid-template-columns: 58px 1fr auto; gap: 6px; align-items: baseline; }
+.nba-root .sim-card-picks small { color: var(--muted); font-size: 11px; }
+.nba-root .sim-card-picks span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nba-root .sim-card-picks .pos, .nba-root .sim-card-picks .neg { font-weight: 800; font-size: 14px; }
+.nba-root table.calls td { white-space: normal; }

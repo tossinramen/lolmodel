@@ -83,33 +83,80 @@ function ThisWeek() {
   );
 }
 
+/** The sim's four calls on one game, each with its own result once it's played:
+ *  who wins, which side of the spread, which side of the total, and the best bet. */
+function callsOf(x) {
+  const m = x.market || {};
+  const win = x.win.home >= x.win.away;
+  const c = x.calls || {};
+  const res = r => (r === "W" ? true : r === "L" ? false : null);
+  const side = (bets, type, a, b) => {
+    const A = bets.find(t => t.type === type && t.side === a), B = bets.find(t => t.type === type && t.side === b);
+    return A && B ? (A.p >= B.p ? A : B) : null;
+  };
+  const bets = m.bets || [];
+  const ats = c.ats || side(bets, "spread", "home", "away");
+  const ou = c.ou || side(bets, "total", "over", "under");
+  const best = m.best && m.best.ev > 0 ? m.best : null;
+  return [
+    { k: "Winner", v: `${win ? x.home : x.away} ${pct(Math.max(x.win.home, x.win.away))}`, ok: c.pick_right ?? null },
+    ats && { k: "Spread", v: `${ats.label} ${pct(ats.p)}`, ok: res(ats.result), push: ats.result === "P" },
+    ou && { k: "Total", v: `${ou.label} ${pct(ou.p)}`, ok: res(ou.result), push: ou.result === "P" },
+    best ? { k: "Best bet", v: `${best.label} ${odds(best.odds)}`, ok: res(best.result), push: best.result === "P" }
+      : { k: "Best bet", v: "none", ok: null },
+  ].filter(Boolean);
+}
+
+function Mark({ ok, push, played }) {
+  if (!played) return null;
+  if (push) return <span className="dim">push</span>;
+  if (ok == null) return <span className="dim">–</span>;
+  return <span className={ok ? "pos" : "neg"}>{ok ? "✓" : "✗"}</span>;
+}
+
 function GameCard({ x, on, onClick }) {
-  const b = x.market?.best;
   const a = x.actual;
   return (
     <button type="button" className={`sim-card${on ? " on" : ""}`} onClick={onClick}>
       <div className="sim-card-head"><b>{x.away} @ {x.home}</b><span className="dim">{dateLabel(x.date)}</span></div>
       <WinBar g={x} />
-      {a ? (
-        <div className="sim-card-final">
-          <span>Final <b>{x.away} {a.away} – {a.home} {x.home}</b></span>
-          {x.calls.pick_right != null && <span className={x.calls.pick_right ? "pos" : "neg"}>{x.calls.pick_right ? "✓" : "✗"}</span>}
-        </div>
-      ) : (
-        <div className="dim">proj {x.away} {x.score.away.m} – {x.score.home.m} {x.home}</div>
-      )}
-      {x.calls?.ats && (
-        <div className="sim-card-calls">
-          <span className={x.calls.ats.result === "W" ? "pos" : x.calls.ats.result === "L" ? "neg" : "dim"}>ATS {x.calls.ats.label} {x.calls.ats.result}</span>
-          {x.calls.ou && <span className={x.calls.ou.result === "W" ? "pos" : x.calls.ou.result === "L" ? "neg" : "dim"}>{x.calls.ou.label} {x.calls.ou.result}</span>}
-        </div>
-      )}
-      {b && b.ev > 0 && (
-        <div className={`sim-card-bet ${b.result ? (b.result === "W" ? "pos" : b.result === "L" ? "neg" : "dim") : ""}`}>
-          best bet: {b.label} {odds(b.odds)}{b.result ? ` · ${b.result === "W" ? "won" : b.result === "L" ? "lost" : "push"}` : ` · edge ${evText(b.ev)}`}
-        </div>
-      )}
+      {a ? <div className="sim-card-final">Final <b>{x.away} {a.away} – {a.home} {x.home}</b></div>
+        : <div className="dim">proj {x.away} {x.score.away.m} – {x.score.home.m} {x.home}</div>}
+      <div className="sim-card-picks">
+        {callsOf(x).map(c => (
+          <div key={c.k} className="pick">
+            <small>{c.k}</small><span>{c.v}</span><Mark ok={c.ok} push={c.push} played={!!a} />
+          </div>
+        ))}
+      </div>
     </button>
+  );
+}
+
+/** A finished game: each of the sim's calls, why, and how it went. */
+function CallsBox({ g }) {
+  const m = g.market || {};
+  const why = {
+    Winner: `the sim gave ${g.win.home >= g.win.away ? g.home : g.away} the better chance to win`,
+    Spread: m.spread != null ? `sim line ${teamBy(g, g.score.margin.m)} vs market ${favLine(g, m.spread)}: the side the sim gave the better cover chance` : "",
+    Total: m.total != null ? `sim total ${g.score.total.m} vs market ${m.total}` : "",
+    "Best bet": "the bet with the biggest edge at its price (it can disagree with the winner pick when an underdog's price is long enough)",
+  };
+  return (
+    <section className="panelbox">
+      <div className="sec-title">THE SIM'S CALLS · FINAL {g.away} {g.actual.away} – {g.actual.home} {g.home}</div>
+      <table className="bets calls">
+        <tbody>
+          {callsOf(g).map(c => (
+            <tr key={c.k}>
+              <td className="l"><b>{c.k}</b></td><td className="l">{c.v}</td>
+              <td><Mark ok={c.ok} push={c.push} played /></td>
+              <td className="l dim">{why[c.k]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
@@ -176,6 +223,7 @@ function GameDetail({ g, record }) {
         </div>
       </section>
 
+      {a && <CallsBox g={g} />}
       {bets.length > 0 && <BetBox g={g} bets={bets} best={best} record={record} />}
 
       <section className="sim-charts">
