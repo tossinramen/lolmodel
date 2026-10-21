@@ -79,12 +79,18 @@ def player_games(P):
 BOX = ["PTS", "AST", "OREB", "DREB", "STL", "BLK", "TOV", "FGA", "FTA", "FG3A", "PF"]
 
 
+BOX_K = 300.0           # weighted minutes of league-average play a player's per-36 rates start from
+
+
 def box_rates(pg, w):
-    """Per-36 box rates per player from weighted player-games."""
+    """Per-36 box rates per player from weighted player-games, pulled toward
+    league average until a player has a few hundred minutes (a 40-minute
+    sample would otherwise rank a garbage-time scorer first)."""
     x = pg.assign(w=w)
-    num = {c: (x[c] * x.w).groupby(x.PLAYER_ID).sum() for c in BOX}
     mins = (x.MIN * x.w).groupby(x.PLAYER_ID).sum()
-    R = pd.DataFrame({c: 36 * num[c] / mins.clip(lower=1) for c in BOX})
+    lg_min = float((x.MIN * x.w).sum())
+    R = pd.DataFrame({c: 36 * ((x[c] * x.w).groupby(x.PLAYER_ID).sum() + BOX_K * float((x[c] * x.w).sum()) / lg_min)
+                      / (mins + BOX_K) for c in BOX})
     R["mins"] = mins
     return R
 

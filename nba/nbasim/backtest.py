@@ -1,0 +1,106 @@
+"""Walk-forward backtest of the game sim's player lines (and game odds).
+
+Each game is simmed from rates as of its own date (only earlier games), with
+the players who dressed (the inactive list is out before tip), anchored to
+its closing spread and total, then graded against the real box score: how
+often the real line lands inside the sims' 50% / 80% ranges, the median's
+miss, and bias, per stat.
+
+    python -m nbasim.backtest                    # 2025-26
+    python -m nbasim.backtest --season 2024-25 --sims 400
+"""
+import argparse
+import random
+import sys
+import time
+
+import numpy as np
+import pandas as pd
+
+from . import data, model
+from . import params as PR
+from . import sim
+
+GRADE = ["pts", "reb", "ast", "fg3m", "stl", "blk", "tov", "pra"]
+
+
+def main():
+    sys.stdout.reconfigure(errors="replace")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--season", default="2025-26")
+    ap.add_argument("--sims", type=int, default=500)
+    ap.add_argument("--workers", type=int, default=15)
+    ap.add_argument("--no-anchor", action="store_true")
+    ap.add_argument("--tag", default="")
+    args = ap.parse_args()
+    t0 = time.time()
+    i = data.SEASONS.index(args.season)
+    seasons = data.SEASONS[max(0, i - 1):i + 1]
+    P, T, L = data.player_logs(seasons), data.team_logs(seasons), data.all_lines(seasons)
+    G = model.build_games(P, T, L)
+    book = PR.PlayerBook(P)
+    G = G[G.season == args.season].copy()
+    played = P[P.MIN > 0].groupby(["GAME_ID", "TEAM_ABBREVIATION"]).PLAYER_ID.apply(list).to_dict()
+    actual = P.set_index(["GAME_ID", "PLAYER_ID"])
+    G["wk"] = pd.to_datetime(G.date).dt.to_period("W").astype(str)
+    rng = random.Random(7)
+    prow, grow = [], []
+    for wk, gw in G.groupby("wk", sort=True):
+        games, metas, markets = [], [], []
+        for r in gw.itertuples():
+            ros = {r.home: played.get((r.game_id, r.home), []), r.away: played.get((r.game_id, r.away), [])}
+            g = sim.build_game(book, T, r.date, r.home, r.away, ros, neutral=r.neutral)
+            games.append(g)
+            metas.append(r)
+            mk = None if args.no_anchor or pd.isna(r.home_line) or pd.isna(r.total) else \
+                {"spread": -float(r.home_line), "total": float(r.total)}
+            markets.append(mk)
+        base = int(pd.Timestamp(gw.date.min()).strftime("%Y%m%d"))
+        sim.anchor(games, markets, args.workers, base)
+        res = sim.simulate(games, args.sims, args.workers, base)
+        for g, r, (sc, st) in zip(games, metas, res):
+            h, a = sc[:, 0].astype(int), sc[:, 1].astype(int)
+            grow.append({"game_id": r.game_id, "date": r.date, "home": r.home, "away": r.away,
+                         "sim_margin": float((h - a).mean()), "sim_total": float((h + a).mean()),
+                         "p_home": float((h > a).mean()), "margin": r.margin, "total_pts": r.home_pts + r.away_pts,
+                         "home_line": r.home_line, "total": r.total,
+                         "pit_margin": sim.pit(h - a, r.margin, rng.random()),
+                         "pit_total": sim.pit(h + a, r.home_pts + r.away_pts, rng.random())})
+            for pid, pi in g.pidx.items():
+                if (r.game_id, pid) not in actual.index:
+                    continue
+                y = actual.loc[(r.game_id, pid)]
+                if isinstance(y, pd.DataFrame):
+                    y = y.iloc[0]
+                own = sim.own_rows(st, pi)
+                row = {"game_id": r.game_id, "date": r.date, "pid": pid, "min_proj": g.sides[0 if pid in
+                       [p["pid"] for p in g.sides[0].players] else 1].players[0]["min"] if False else None,
+                       "min_act": float(y.MIN)}
+                vals = {"pts": y.PTS, "reb": y.REB, "ast": y.AST, "fg3m": y.FG3M, "stl": y.STL, "blk": y.BLK,
+                        "tov": y.TOV, "pra": y.PTS + y.REB + y.AST}
+                for c in GRADE:
+                    x = sim.col(own, pi, c)
+                    row[c] = float(vals[c])
+                    row[c + "_m"] = float(x.mean())
+                    row[c + "_med"] = float(np.median(x))
+                    row[c + "_pit"] = sim.pit(x, vals[c], rng.random())
+                prow.append(row)
+        print(f"  {wk}: {len(games)} games ({time.time() - t0:.0f}s)", flush=True)
+    Pr, Gr = pd.DataFrame(prow), pd.DataFrame(grow)
+    tag = args.season + (f"_{args.tag}" if args.tag else "")
+    Pr.to_parquet(data.CACHE / f"bt_players_{tag}.parquet")
+    Gr.to_parquet(data.CACHE / f"bt_games_{tag}.parquet")
+    print(f"\nGAMES ({len(Gr)})  margin MAE {(Gr.sim_margin - Gr.margin).abs().mean():.2f}  total MAE "
+          f"{(Gr.sim_total - Gr.total_pts).abs().mean():.2f}  margin in80 {Gr.pit_margin.between(.1, .9).mean():.1%}  "
+          f"total in80 {Gr.pit_total.between(.1, .9).mean():.1%}")
+    print(f"PLAYERS ({len(Pr)} player-games)\n  {'stat':<6}{'in50':>7}{'in80':>7}{'<p10':>7}{'>p90':>7}{'MAE med':>9}{'bias':>8}")
+    for c in GRADE:
+        x = Pr[Pr[c + "_m"] >= (1.0 if c in ('pts', 'reb', 'ast', 'pra', 'fg3m') else 0.3)]
+        p = x[c + "_pit"]
+        print(f"  {c:<6}{p.between(.25, .75).mean():>7.1%}{p.between(.1, .9).mean():>7.1%}{(p < .1).mean():>7.1%}"
+              f"{(p > .9).mean():>7.1%}{(x[c + '_med'] - x[c]).abs().mean():>9.2f}{(x[c + '_m'] - x[c]).mean():>+8.2f}  n={len(x)}")
+    print(f"done in {time.time() - t0:.0f}s")
+
+
+if __name__ == "__main__":
+    main()
