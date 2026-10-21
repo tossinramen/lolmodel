@@ -27,9 +27,9 @@ from scipy import sparse
 
 from . import data
 
-HALF_LIFE = 75.0        # days for a game's weight to halve
-CARRY = 0.6             # extra weight factor per season back
-LAM_PLAYER = 40.0       # ridge strength (in game-equivalents) toward the box-score prior
+HALF_LIFE = 180.0       # days for a game's weight to halve
+CARRY = 0.8             # extra weight factor per season back
+LAM_PLAYER = 8.0       # ridge strength (in game-equivalents) toward the box-score prior
 LAM_TEAM = 25.0
 MIN_HL = 10.0           # games: half-life of the minutes projection
 REFIT_DAYS = 7
@@ -108,6 +108,50 @@ def _design(rows_games, pg, players, sign_home=True):
     return X
 
 
+PM_WEIGHT = 0.0          # weight of player plus-minus rows relative to game rows (tuned)
+PM_MIN = 6.0             # minutes a player needs in a game for his plus-minus row
+
+
+def _pm_rows(past, sub, w, players):
+    """Rows from each player's on-court plus-minus: his own rating counts fully,
+    teammates by their share of the other four spots, opponents by their
+    minutes share of five. y = on-court net points per 100 possessions."""
+    pi = {p: j for j, p in enumerate(players)}
+    gw = dict(zip(past.game_id, w))
+    gp = dict(zip(past.game_id, past.poss))
+    home_of = dict(zip(past.game_id, past.home))
+    neutral = dict(zip(past.game_id, past.neutral))
+    rows, cols, vals, ys, ws, hs = [], [], [], [], [], []
+    r = 0
+    for gid, g in sub.groupby("GAME_ID"):
+        if gid not in gw:
+            continue
+        teams = {t: x for t, x in g.groupby("TEAM_ABBREVIATION")}
+        if len(teams) != 2:
+            continue
+        (ta, xa), (tb, xb) = teams.items()
+        for team, mine, theirs in ((ta, xa, xb), (tb, xb, xa)):
+            ids, mins, pm = mine.PLAYER_ID.to_numpy(), mine.MIN.to_numpy(float), mine.PLUS_MINUS.to_numpy(float)
+            oid, omin = theirs.PLAYER_ID.to_numpy(), theirs.MIN.to_numpy(float)
+            tot, otot = mins.sum(), omin.sum()
+            hsign = 0.0 if neutral[gid] else (1.0 if team == home_of[gid] else -1.0)
+            for k in range(len(ids)):
+                if mins[k] < PM_MIN:
+                    continue
+                rest = tot - mins[k]
+                rows += [r] * (len(ids) + len(oid))
+                cols += [pi[p] for p in ids] + [pi[p] for p in oid]
+                tm = 4 * mins / max(rest, 1e-9)
+                tm[k] = 1.0
+                vals += list(tm) + list(-5 * omin / max(otot, 1e-9))
+                ys.append(100 * pm[k] / max(gp[gid] * mins[k] / 48, 1.0))
+                ws.append(gw[gid] * PM_WEIGHT * mins[k] / 48)
+                hs.append(hsign)
+                r += 1
+    X = sparse.csr_matrix((vals, (rows, cols)), shape=(r, len(players)))
+    return X, np.array(ys), np.array(ws), np.array(hs)
+
+
 def fit_ratings(G, pg, asof):
     """Player ratings (net points per 100 possessions on the floor, relative to average),
     team residual ratings and home court, from games before `asof`."""
@@ -130,11 +174,18 @@ def fit_ratings(G, pg, asof):
     R = box_rates(sub, pw).reindex(players).fillna(0)
     Z = np.c_[R[BOX].to_numpy(), np.ones(len(players))]
     prior = np.zeros(len(players))
-    sw = np.sqrt(w)
+    # stack the player plus-minus rows under the game rows (same unknowns)
+    if PM_WEIGHT > 0:
+        Xp, yp, wp, hp = _pm_rows(past, sub, w, players)
+        Xall = sparse.vstack([X, Xp]).tocsr()
+        yall, wall, hall = np.r_[y, yp], np.r_[w, wp], np.r_[hfa, hp]
+    else:
+        Xall, yall, wall, hall = X, y, w, hfa
+    sw = np.sqrt(wall)
     for _ in range(2):
         # ridge toward prior: beta = prior + delta
-        resid = y - X @ prior
-        A = sparse.hstack([X, sparse.csr_matrix(hfa[:, None])]).tocsr()
+        resid = yall - Xall @ prior
+        A = sparse.hstack([Xall, sparse.csr_matrix(hall[:, None])]).tocsr()
         Aw = sparse.diags(sw) @ A
         reg = np.r_[np.full(len(players), LAM_PLAYER), 1e-6]
         M = (Aw.T @ Aw).toarray() + np.diag(reg)
@@ -154,8 +205,9 @@ def fit_ratings(G, pg, asof):
     TX = np.zeros((len(past), len(teams)))
     TX[np.arange(len(past)), past.home.map(ti)] = 1.0
     TX[np.arange(len(past)), past.away.map(ti)] = -1.0
-    TA = TX * sw[:, None]
-    tcoef = np.linalg.solve(TA.T @ TA + LAM_TEAM * np.eye(len(teams)), TA.T @ (res * sw))
+    swg = np.sqrt(w)
+    TA = TX * swg[:, None]
+    tcoef = np.linalg.solve(TA.T @ TA + LAM_TEAM * np.eye(len(teams)), TA.T @ (res * swg))
     team = pd.Series(tcoef, index=teams)
     # pace: possessions per game by team (recency weighted), and the box prior coefficients
     pace = {}
