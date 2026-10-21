@@ -19,9 +19,10 @@ function heatColumn(k, l, pick) {
 }
 
 // Sim P(over) for this exact posted line, flipped for unders.
+const simOf = (r, x) => x.sim?.get(`${r.pid}|${r.cat}|${r.c.L}`) ?? null;
 const simP = (r, x) => {
-  const p = x.sim?.get(`${r.pid}|${r.cat}|${r.c.L}`);
-  return p == null ? null : x.side === "over" ? p : 1 - p;
+  const s = simOf(r, x);
+  return s == null ? null : x.side === "over" ? s.over : 1 - s.over;
 };
 
 export function getColumns(D) {
@@ -96,20 +97,20 @@ export function getColumns(D) {
         return <td className="proj">{fmt1(p)}<small className={lineClass(p, r.c.L, x.side)}>{d >= 0 ? "+" : ""}{fmt1(d)}</small></td>;
       },
     },
-    // NFL: hit rate from the game sims (python -m nflsim.run), coloured by its
-    // edge over the best price - green when sim P x decimal odds clears 1.05.
+    // NFL: the game sims' call on this line (python -m nflsim.run). Green when
+    // the sims land over the posted FanDuel/Underdog line, red when under; the
+    // big number is the sim median, the small one how often it goes that way.
     ...(D.sp.sport === "nfl" ? [{
-      k: "sim", l: "Sim %", title: "Share of 5,000 game sims where this hits (posted lines only)",
-      sort: (r, x) => simP(r, x), csv: (r, x) => (simP(r, x) == null ? "" : `${Math.round(simP(r, x) * 100)}%`),
+      k: "sim", l: "Sim", title: "5,000 game sims: median projection; green = sims go over the line, red = under",
+      sort: (r, x) => simP(r, x), csv: (r, x) => (simOf(r, x) == null ? "" : `${simOf(r, x).med} (${Math.round(simOf(r, x).over * 100)}% over)`),
       td: (r, x) => {
-        const p = simP(r, x);
-        if (p == null) return <td className="dim">—</td>;
-        const dec = decimalOdds(r.c.best?.o);
-        const ev = dec ? p * dec : null;
-        const t = ev == null ? "" : ev >= 1.05 ? "g" : ev >= 0.95 ? "y" : "r";
+        const s = simOf(r, x);
+        if (s == null) return <td className="dim">—</td>;
+        const over = s.over > 0.5, under = s.over < 0.5;
+        const t = over ? "g" : under ? "r" : "";
         return (
-          <td className={`heat ${t}`} title={ev ? `expected return ${ev.toFixed(2)}x at ${dec.toFixed(2)}` : "no book price"}>
-            <b>{Math.round(p * 100)}%</b><small>fair {(1 / Math.max(p, 0.01)).toFixed(2)}</small>
+          <td className={`heat ${t}`} title={`sim median ${s.med} vs line ${r.c.L}: over in ${Math.round(s.over * 100)}% of sims`}>
+            <b>{s.med}</b><small>{over ? `over ${Math.round(s.over * 100)}%` : under ? `under ${Math.round((1 - s.over) * 100)}%` : "50/50"}</small>
           </td>
         );
       },

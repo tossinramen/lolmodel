@@ -25,7 +25,7 @@ export function useSimIndex(enabled) {
   return useMemo(() => {
     const idx = new Map();
     for (const g of sims?.games || []) {
-      for (const p of g.players) for (const o of p.props) idx.set(`${p.pid}|${o.cat}|${o.line}`, o.over);
+      for (const p of g.players) for (const o of p.props) idx.set(`${p.pid}|${o.cat}|${o.line}`, { over: o.over, med: o.med });
     }
     return idx;
   }, [sims]);
