@@ -93,13 +93,12 @@ const projText = g => (g.proj ? `${g.away} ${g.proj.away} – ${g.proj.home} ${g
 
 function GameCard({ x, on, onClick }) {
   const a = x.actual;
-  const sp = x.pick?.spread, ml = x.pick?.ml;
+  const sp = x.pick?.spread;
   return (
     <button type="button" className={`sim-card${on ? " on" : ""}`} onClick={onClick}>
       <div className="sim-card-head"><b>{x.away} @ {x.home}</b><span className="dim">{dateLabel(x.date)}</span></div>
       <div className="sim-card-picks">
         <div className="pick"><small>Pick</small><span><b>{sp ? sp.label : "no line"}</b>{sp ? <span className="dim"> · edge {sp.edge}</span> : null}</span><Mark r={sp?.result} /></div>
-        {ml && <div className="pick"><small>ML lean</small><span>{ml.label} {odds(ml.odds)}</span><Mark r={ml.result} /></div>}
         <div className="pick"><small>Projected</small><span className="dim">{projText(x)}</span></div>
         {a && <div className="pick"><small>Final</small><span>{x.away} {a.away} – {a.home} {x.home}</span></div>}
       </div>
@@ -110,7 +109,7 @@ function GameCard({ x, on, onClick }) {
 /** The spread pick: the side of the market line the projected margin favours. */
 function PickBox({ g, rule }) {
   const m = g.market || {};
-  const sp = g.pick?.spread, ml = g.pick?.ml;
+  const sp = g.pick?.spread;
   const a = g.actual;
   return (
     <section className="panelbox">
@@ -123,11 +122,6 @@ function PickBox({ g, rule }) {
           {a && <Mark r={sp.result} />}
         </div>
       ) : <div className="bestbet"><small>SPREAD</small><b>No pick</b><span>no market line yet</span></div>}
-      <div className="bestbet">
-        <small>MONEYLINE</small>
-        {ml ? <><b>{ml.label} {odds(ml.odds)}</b><span>lean only: the pick is a small underdog (+3 or less)</span>{a && <Mark r={ml.result} />}</>
-          : <><b>No bet</b><span>moneylines only as a lean on a +0.5 to +3 underdog pick</span></>}
-      </div>
       <p className="dim sim-note">
         Pick = whichever side of the closing spread the projected margin is on (projected {teamBy(g, g.proj?.margin ?? 0)};
         market {favLine(g, m.spread)}). The projection is an opponent-adjusted EPA rating model (passing, rushing, points,
@@ -474,14 +468,12 @@ function PastSummary({ past }) {
   if (!pk) return <div className="sim-detail"><p className="dim">No finished games yet.</p></div>;
   const lr = past.long_run || [];
   const tot = lr.reduce((t, x) => ({ w: t.w + x.spread.W, l: t.l + x.spread.L, p: t.p + x.spread.P }), { w: 0, l: 0, p: 0 });
-  const mlTot = lr.reduce((t, x) => ({ w: t.w + x.ml.W, l: t.l + x.ml.L, units: t.units + x.ml.units }), { w: 0, l: 0, units: 0 });
   return (
     <div className="sim-detail">
       <section className="panelbox">
         <div className="sec-title">{past.meta.season} SPREAD PICKS · showing every pick · {wl(pk.spread)} · {rate1(pk.spread)}</div>
         <div className="sim-kpis">
           <Kpi label="Spread picks" v={wl(pk.spread)} sub={rate1(pk.spread)} />
-          <Kpi label="ML leans" v={`${pk.ml.w}-${pk.ml.l}`} sub={`${pk.ml.units >= 0 ? "+" : ""}${pk.ml.units}u`} />
         </div>
         <table className="bets records">
           <thead><tr><th className="l">Edge (pts)</th><th>Record</th><th>Hit rate</th><th className="l">Week</th><th>Record</th><th>Hit rate</th></tr></thead>
@@ -498,7 +490,7 @@ function PastSummary({ past }) {
           </tbody>
         </table>
         <table className="bets picklist">
-          <thead><tr><th className="l">Date</th><th className="l">Game</th><th className="l">Pick</th><th>Edge</th><th>Projected</th><th>Final</th><th>Result</th><th className="l">ML lean</th></tr></thead>
+          <thead><tr><th className="l">Date</th><th className="l">Game</th><th className="l">Pick</th><th>Edge</th><th>Projected</th><th>Final</th><th>Result</th></tr></thead>
           <tbody>
             {pk.list.map(r => (
               <tr key={`${r.date}${r.home}`}>
@@ -509,7 +501,6 @@ function PastSummary({ past }) {
                 <td className="dim">{r.proj_away}–{r.proj_home}</td>
                 <td>{r.final_away}–{r.final_home}</td>
                 <td><Mark r={r.result} /></td>
-                <td className="l">{r.ml ? <>{r.ml} <Mark r={r.ml_result} /></> : <span className="dim">—</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -519,20 +510,17 @@ function PastSummary({ past }) {
         <section className="panelbox">
           <div className="sec-title">THE SAME RULE IN EARLIER SEASONS (walk-forward, closing lines)</div>
           <table className="bets records">
-            <thead><tr><th className="l">Season</th><th>Spread picks</th><th>Hit rate</th><th>ML leans</th><th>Units</th></tr></thead>
+            <thead><tr><th className="l">Season</th><th>Spread picks</th><th>Hit rate</th></tr></thead>
             <tbody>
               {lr.map(x => (
                 <tr key={x.season}>
                   <td className="l">{x.season}</td>
                   <td>{x.spread.W}-{x.spread.L}{x.spread.P ? `-${x.spread.P}` : ""}</td>
                   <td>{rate1({ w: x.spread.W, l: x.spread.L })}</td>
-                  <td>{x.ml.W}-{x.ml.L}</td>
-                  <td className={x.ml.units >= 0 ? "pos" : "neg"}>{x.ml.units >= 0 ? "+" : ""}{x.ml.units}u</td>
                 </tr>
               ))}
               <tr className="best">
                 <td className="l"><b>All</b></td><td><b>{wl(tot)}</b></td><td><b>{rate1(tot)}</b></td>
-                <td>{mlTot.w}-{mlTot.l}</td><td className={mlTot.units >= 0 ? "pos" : "neg"}>{mlTot.units >= 0 ? "+" : ""}{mlTot.units.toFixed(1)}u</td>
               </tr>
             </tbody>
           </table>
