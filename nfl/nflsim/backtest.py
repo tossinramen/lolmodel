@@ -267,10 +267,12 @@ def main():
     ap.add_argument("--form-sd", type=float)
     ap.add_argument("--plan-conc", type=float)
     ap.add_argument("--home-edge", type=float)
+    ap.add_argument("--strength", type=float)
     ap.add_argument("--tag", default="")
     args = ap.parse_args()
     BT_DIR.mkdir(parents=True, exist_ok=True)
-    overrides = {k: v for k, v in (("FORM_SD", args.form_sd), ("PLAN_CONC", args.plan_conc)) if v is not None}
+    overrides = {k: v for k, v in (("FORM_SD", args.form_sd), ("PLAN_CONC", args.plan_conc),
+                                   ("STRENGTH", args.strength)) if v is not None}
     for k, v in overrides.items():
         setattr(engine, k, v)
 
@@ -304,7 +306,7 @@ def main():
     Pl.to_parquet(BT_DIR / f"players_{tag}.parquet")
     rep = report(G, Pl)
     rep["settings"] = {"mode": args.mode, "sims": args.sims, "weeks": [list(w) for w in weeks],
-                       "FORM_SD": engine.FORM_SD, "PLAN_CONC": engine.PLAN_CONC,
+                       "FORM_SD": engine.FORM_SD, "PLAN_CONC": engine.PLAN_CONC, "STRENGTH": engine.STRENGTH,
                        "HOME_EDGE": args.home_edge if args.home_edge is not None else engine.HOME_EDGE}
     (BT_DIR / f"report_{tag}.json").write_text(json.dumps(rep, indent=1), encoding="utf-8")
     print_report(rep)

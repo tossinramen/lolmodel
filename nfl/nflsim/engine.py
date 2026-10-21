@@ -33,6 +33,11 @@ from itertools import accumulate
 # Home field, as a form offset for the home side (and against the visitor).
 # Sized so two equal teams produce the real home margin (~1.7 pts, 2024-26).
 HOME_EDGE = 0.05
+# Team and player effects are shrunk on recency-weighted evidence, which
+# counts far fewer "plays" than really happened, so they come out too timid.
+# This scales every team/player offset (and the weight on a player's own
+# samples) back up; tuned by the walk-forward backtest (nflsim.backtest).
+STRENGTH = 1.0
 FORM_SD = 0.20            # logit-scale sd of a team's offence/defence form
 PLAN_CONC = 35.0          # Dirichlet concentration of per-game usage (higher = steadier)
 
@@ -82,6 +87,7 @@ class Side:
 
 def build_side(params, team, players, qb_id, posmap, names):
     t = params["teams"].get(team, {})
+    S = STRENGTH
     s = Side()
     s.team = team
     s.qb = qb_id
@@ -95,18 +101,18 @@ def build_side(params, team, players, qb_id, posmap, names):
     s.car_w = [c for _, c in carriers]
     s.proe = t.get("proe", 0.0)
     s.def_proe = t.get("def_proe", 0.0)
-    s.off_sack = t.get("off_sack", 0.0)
-    s.def_sack = t.get("def_sack", 0.0)
-    s.def_cpoe = t.get("def_cpoe", 0.0)
-    s.def_int = t.get("def_int", 0.0)
-    s.def_yac = t.get("def_yac", 1.0)
-    s.def_rush = t.get("def_rush", 0.0)
+    s.off_sack = S * t.get("off_sack", 0.0)
+    s.def_sack = S * t.get("def_sack", 0.0)
+    s.def_cpoe = S * t.get("def_cpoe", 0.0)
+    s.def_int = S * t.get("def_int", 0.0)
+    s.def_yac = t.get("def_yac", 1.0) ** S
+    s.def_rush = S * t.get("def_rush", 0.0)
     s.tempo = t.get("tempo", 1.0)
     s.fourth = t.get("fourth", 0.0)
     s.sneak = t.get("sneak", params["league"].get("sneak", 0.25))
     s.kick = params["kickers"].get(team, 0.0)
     # per-player sampling bits, with mixing weights from how much evidence each has
-    K = params.get("mix_k", {"air": 60, "yac": 40, "rush": 80, "scr": 60})
+    K = {k: v / S for k, v in params.get("mix_k", {"air": 60, "yac": 40, "rush": 80, "scr": 60}).items()}
     pl = {}
     pools = params["pools"]
     for p in set(s.rec) | set(s.rush) | {qb_id}:
@@ -116,12 +122,12 @@ def build_side(params, team, players, qb_id, posmap, names):
             "air": q.get("air") or pools["air_by_pos"].get(pos, pools["air_by_pos"]["WR"]),
             "air_a": q.get("air_n", 0) / (q.get("air_n", 0) + K["air"]) if q.get("air") else 0.0,
             "yac_band": pools["yac_band"].get(pos, pools["yac_band"]["WR"]),
-            "yoe": q.get("yoe", 0.0),
+            "yoe": S * q.get("yoe", 0.0),
             "rush": q.get("rush") or pools["run_by_pos"].get(pos, pools["run_by_pos"]["RB"]),
             "rush_a": q.get("rush_n", 0) / (q.get("rush_n", 0) + K["rush"]) if q.get("rush") else 0.0,
             "pos": pos,
-            "croe": q.get("croe", 0.0),
-            "cpoe": q.get("cpoe", 0.0), "int_off": q.get("int_off", 0.0),
+            "croe": S * q.get("croe", 0.0),
+            "cpoe": S * q.get("cpoe", 0.0), "int_off": S * q.get("int_off", 0.0),
             "scramble": q.get("scramble", 0.04),
             "scr": q.get("scr_yds") or pools["scramble"],
             "scr_a": q.get("scr_n", 0) / (q.get("scr_n", 0) + K["scr"]) if q.get("scr_yds") else 0.0,
