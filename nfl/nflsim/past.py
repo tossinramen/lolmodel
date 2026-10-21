@@ -46,6 +46,32 @@ def actual_lines(weekly, gid):
     return out
 
 
+TEAM_COLS = {"pyd": "passing_yards", "ryd": "rushing_yards", "att": "attempts", "cmp": "completions",
+             "car": "carries", "ptd": "passing_tds", "rtd": "rushing_tds", "int": "passing_interceptions",
+             "sacks": "sacks_suffered"}
+
+
+def actual_team(weekly, gid):
+    """Each team's real stat line and full skill-player box score, from nflverse weekly stats."""
+    real = weekly[(weekly.game_id == gid) & weekly.position_group.isin(["QB", "RB", "WR", "TE"])]
+    teams, box = {}, {}
+    for team, t in real.groupby("team"):
+        line = {k: int(round(float(t[c].fillna(0).sum()))) for k, c in TEAM_COLS.items()}
+        line["yds"] = line["pyd"] + line["ryd"]
+        line["fum"] = int(t[["sack_fumbles_lost", "rushing_fumbles_lost", "receiving_fumbles_lost"]].fillna(0).sum().sum())
+        teams[team] = line
+        rows = []
+        for r in t.itertuples():
+            row = {"pid": r.player_id, "n": r.player_display_name, "p": r.position,
+                   **{c: int(round(float(getattr(r, WEEKLY_COL[c]) or 0))) for c in ACT_CATS},
+                   "rtd": int(r.rushing_tds or 0), "retd": int(r.receiving_tds or 0)}
+            if row["att"] or row["car"] or row["tgt"]:
+                rows.append(row)
+        rows.sort(key=lambda x: -(x["pyd"] + x["ryd"] + x["reyd"]))
+        box[team] = rows
+    return teams, box
+
+
 def grade(s, r, weekly):
     """Attach the real result to one game summary, and how the sim's calls did."""
     ah, aa = int(r.home_score), int(r.away_score)
@@ -57,8 +83,19 @@ def grade(s, r, weekly):
                   "pick_right": None if winner is None else pick == winner,
                   "margin_err": round(s["score"]["margin"]["m"] - (ah - aa), 1),
                   "total_err": round(s["score"]["total"]["m"] - (ah + aa), 1)}
+    s["actual_team"], s["actual_box"] = actual_team(weekly, s["game_id"])
     mk = market_of(r)
     m = s.get("market")
+    if m and m.get("spread") is not None:
+        # the sim's side against the spread, and on the total: whichever it gives the better chance
+        home_p, away_p = m["home_cover"], m["away_cover"]
+        side = "home" if home_p >= away_p else "away"
+        b = next(x for x in m["bets"] if x["type"] == "spread" and x["side"] == side)
+        s["calls"]["ats"] = {"label": b["label"], "p": b["p"], "result": bet_result(b, ah, aa, mk)[1]}
+    if m and m.get("total") is not None:
+        side = "over" if m["over"] >= m["under"] else "under"
+        b = next(x for x in m["bets"] if x["type"] == "total" and x["side"] == side)
+        s["calls"]["ou"] = {"label": b["label"], "p": b["p"], "result": bet_result(b, ah, aa, mk)[1]}
     if m:
         for b in m["bets"]:
             if b["ev"] is not None:
@@ -111,6 +148,29 @@ def summary(games):
                 b["units"] = round(b["units"] + m["best"]["profit"], 2)
                 b["n"] += 1
     out["best_bets"] = bets
+
+    def rec(key, conf=None):
+        xs = [g["calls"][key] for g in games if key in g["calls"]
+              and (conf is None or g["calls"][key]["p"] >= conf)]
+        w = sum(x["result"] == "W" for x in xs)
+        l = sum(x["result"] == "L" for x in xs)
+        return {"w": w, "l": l, "p": len(xs) - w - l}
+    su = lambda lo: [g for g in done if g["calls"]["pick_p"] >= lo]
+    out["records"] = {
+        "su": {"w": right, "l": len(done) - right, "ties": len(games) - len(done)},
+        "su_60": {"w": sum(g["calls"]["pick_right"] for g in su(0.6)), "l": sum(not g["calls"]["pick_right"] for g in su(0.6))},
+        "su_70": {"w": sum(g["calls"]["pick_right"] for g in su(0.7)), "l": sum(not g["calls"]["pick_right"] for g in su(0.7))},
+        "ats": rec("ats"), "ats_55": rec("ats", 0.55), "ou": rec("ou"), "ou_55": rec("ou", 0.55),
+    }
+    out["by_week"] = []
+    for wk in sorted({g["week"] for g in games}):
+        gs = [g for g in games if g["week"] == wk]
+        d = [g for g in gs if g["calls"]["winner"] is not None]
+        a = [g["calls"]["ats"]["result"] for g in gs if "ats" in g["calls"]]
+        o = [g["calls"]["ou"]["result"] for g in gs if "ou" in g["calls"]]
+        out["by_week"].append({"week": wk, "su": f"{sum(g['calls']['pick_right'] for g in d)}-{sum(not g['calls']['pick_right'] for g in d)}",
+                               "ats": f"{a.count('W')}-{a.count('L')}" + (f"-{a.count('P')}" if a.count("P") else ""),
+                               "ou": f"{o.count('W')}-{o.count('L')}" + (f"-{o.count('P')}" if o.count("P") else "")})
     inside = {c: [0, 0] for c in ACT_CATS}
     for g in games:
         for p in g["players"]:
@@ -174,6 +234,8 @@ def main():
             games = build_week(asof, sched, act, pm, names, weekly, args.sims, args.workers)
             path.write_text(json.dumps({"key": want, "games": games}, separators=(",", ":")), encoding="utf-8")
             print(f"  {asof[0]} wk {asof[1]}: {len(games)} games ({time.time() - t:.0f}s)", flush=True)
+        for gm in games:
+            gm["week"] = asof[1]
         all_weeks.append({"week": asof[1], "games": games})
     flat = [g for w in all_weeks for g in w["games"]]
     out = {"meta": {"season": args.season, "sims": args.sims, "from_week": FIRST_WEEK,

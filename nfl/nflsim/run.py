@@ -268,8 +268,20 @@ def summarize(g, scores, stats, base, gi, props, market, board_id):
     players.sort(key=lambda r: (r["t"] != home, -(r["s"].get("pyd", {}).get("m", 0) +
                                                   r["s"].get("ryd", {}).get("m", 0) + r["s"].get("reyd", {}).get("m", 0))))
 
+    # team stat lines: the average over the sims, summed across each team's players
+    team = {}
+    for side in g.sides:
+        pis = [g.pidx[p] for p in side.pl if p in g.pidx]
+        tot = lambda c: sum(stat_col(stats, pi, c) for pi in pis) if pis else np.zeros(n)
+        py, ry = tot("pyd"), tot("ryd")
+        team[side.team] = {"pyd": round(float(py.mean()), 1), "ryd": round(float(ry.mean()), 1),
+                           "yds": round(float((py + ry).mean()), 1), "att": round(float(tot("att").mean()), 1),
+                           "cmp": round(float(tot("cmp").mean()), 1), "car": round(float(tot("car").mean()), 1),
+                           "ptd": round(float(tot("ptd").mean()), 2), "rtd": round(float(tot("rtd").mean()), 2),
+                           "int": round(float(tot("int").mean()), 2)}
+
     out = {
-        "id": board_id, "game_id": meta["game_id"], "home": home, "away": away,
+        "id": board_id, "game_id": meta["game_id"], "home": home, "away": away, "team": team,
         "date": meta["date"], "time": meta["time"], "sims": n, "win": win,
         "score": {"home": {"m": round(float(h.mean()), 1), "q": pct(h)},
                   "away": {"m": round(float(a.mean()), 1), "q": pct(a)},

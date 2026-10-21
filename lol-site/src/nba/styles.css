@@ -504,3 +504,16 @@
 .nba-root .stat .act.in { color: var(--accent); }
 .nba-root .stat .act.out { color: var(--neg); }
 .nba-root table.psims tr.dnp td { opacity: .55; }
+
+/* ---- NFL view switcher + full-page sims */
+.nba-root .viewbar { display: flex; gap: 0; margin: 10px 16px 0; border: 2px solid var(--rule-strong); border-radius: 8px; overflow: hidden; width: max-content; max-width: calc(100% - 32px); }
+.nba-root .viewbar button { background: var(--panel); border: 0; color: var(--muted); font-weight: 800; letter-spacing: .08em; font-size: 14px; padding: 9px 18px; cursor: pointer; }
+.nba-root .viewbar button + button { border-left: 2px solid var(--rule); }
+.nba-root .viewbar button.on { background: linear-gradient(180deg, rgba(200,170,110,.5), rgba(120,95,50,.5)); color: #fff; }
+.nba-root .simpage { flex: 1; min-height: 0; margin: 10px 16px 16px; border: 3px solid var(--rule-strong); border-radius: 8px; display: flex; flex-direction: column; background: var(--panel); }
+.nba-root .simpage .sim-body { flex: 1; min-height: 0; }
+.nba-root .sim-card-calls { display: flex; gap: 8px; font-size: 12px; font-weight: 700; flex-wrap: wrap; }
+.nba-root table.teamstats td.hi { color: #fff; background: rgba(63,191,106,.3); }
+.nba-root table.teamstats td.lo { color: #fff; background: rgba(232,64,87,.25); }
+.nba-root table.records { margin-bottom: 10px; }
+@media (max-width: 760px) { .nba-root .viewbar button { padding: 8px 10px; font-size: 12px; } }

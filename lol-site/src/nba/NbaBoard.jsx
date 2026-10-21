@@ -11,7 +11,7 @@ import { PlayerPanel } from "./components/PlayerPanel";
 import { InjuryPanel } from "./components/InjuryPanel";
 import { H2HPanel } from "./components/H2HPanel";
 import { PropTable } from "./components/PropTable";
-import { SimsPanel, useSimIndex } from "./components/SimsPanel";
+import { SimsPage, useSimIndex } from "./components/SimsPanel";
 
 // Rows are revealed a chunk at a time as you scroll, rather than paged.
 const CHUNK = 100;
@@ -103,7 +103,8 @@ function Board({ D }) {
   const [mpOpen, setMpOpen] = useState(false);
   const [scoreInfo, setScoreInfo] = useState(false);
   const [injOpen, setInjOpen] = useState(false);
-  const [simOpen, setSimOpen] = useState(false);
+  // NFL: the prop board, this week's game sims, or this season's past results
+  const [view, setView] = usePersistentState(`${store}view`, "props");
   const sim = useSimIndex(D.sp.sport === "nfl");
   const [h2h, setH2H] = useState(null);
   const injCount = useMemo(() => (D.injury_games || [])
@@ -238,8 +239,19 @@ function Board({ D }) {
                 onMatchup: r => setOpenKey(r.key),
                 onH2H: r => setH2H(r) };
 
+  const viewBar = D.sp.sport === "nfl" && (
+    <nav className="viewbar" aria-label="NFL views">
+      {[["props", "PROP BOARD"], ["sims", "THIS WEEK'S SIMS"], ["past", "PAST RESULTS"]].map(([k, l]) => (
+        <button key={k} type="button" className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}</button>
+      ))}
+    </nav>
+  );
+  if (D.sp.sport === "nfl" && view !== "props") {
+    return <>{viewBar}<SimsPage view={view} /></>;
+  }
   return (
     <>
+      {viewBar}
       <FilterBar D={D}
         f={{ side, query, cats, games, alt, all }}
         set={{ side: setSide, query: setQuery, cats: setCats, games: setGames, alt: setAlt, all: setAll }}
@@ -249,7 +261,7 @@ function Board({ D }) {
         parlay={{ open: parlayOpen, setOpen: setParlayOpen, count: legList.length }}
         modelParlays={{ open: mpOpen, setOpen: setMpOpen }}
         injuries={{ open: injOpen, setOpen: setInjOpen, count: injCount }}
-        sims={D.sp.sport === "nfl" ? { open: simOpen, setOpen: setSimOpen } : null} />
+        sims={null} />
 
       <PropTable rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
         openKey={openKey} onOpen={setOpenKey}
@@ -260,7 +272,6 @@ function Board({ D }) {
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
       {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
       {injOpen && <InjuryPanel D={D} onClose={() => setInjOpen(false)} />}
-      {simOpen && <SimsPanel onClose={() => setSimOpen(false)} />}
       {h2h && <H2HPanel D={D} row={h2h} onClose={() => setH2H(null)} />}
       {openRow && (
         <PlayerPanel D={D} row={openRow} side={side} hasCustom={openRow.key in custom}

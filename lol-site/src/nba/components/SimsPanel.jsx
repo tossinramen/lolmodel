@@ -65,6 +65,11 @@ export function SimsPanel({ onClose }) {
   );
 }
 
+/** Full-width page versions, for the NFL tab's view switcher. */
+export function SimsPage({ view }) {
+  return <div className="simpage">{view === "past" ? <PastResults /> : <ThisWeek />}</div>;
+}
+
 function ThisWeek() {
   const [sims, err] = useJson("/nfl_sims.json");
   const [sel, setSel] = useState(null);
@@ -99,6 +104,12 @@ function GameCard({ x, on, onClick }) {
         </div>
       ) : (
         <div className="dim">proj {x.away} {x.score.away.m} – {x.score.home.m} {x.home}</div>
+      )}
+      {x.calls?.ats && (
+        <div className="sim-card-calls">
+          <span className={x.calls.ats.result === "W" ? "pos" : x.calls.ats.result === "L" ? "neg" : "dim"}>ATS {x.calls.ats.label} {x.calls.ats.result}</span>
+          {x.calls.ou && <span className={x.calls.ou.result === "W" ? "pos" : x.calls.ou.result === "L" ? "neg" : "dim"}>{x.calls.ou.label} {x.calls.ou.result}</span>}
+        </div>
       )}
       {b && b.ev > 0 && (
         <div className={`sim-card-bet ${b.result ? (b.result === "W" ? "pos" : b.result === "L" ? "neg" : "dim") : ""}`}>
@@ -193,9 +204,63 @@ function GameDetail({ g, record }) {
         {g.top_scores.map(s => <span key={`${s.home}-${s.away}`} className="chip">{g.away} {s.away}–{s.home} {g.home} <small>{(s.p * 100).toFixed(1)}%</small></span>)}
       </div>
 
+      {g.team && <TeamStats g={g} />}
+      {g.actual_box && <ActualBox g={g} />}
       <Typical g={g} />
       <PlayerSims g={g} />
     </div>
+  );
+}
+
+const TEAM_ROWS = [["Total yards", "yds"], ["Passing yards", "pyd"], ["Rushing yards", "ryd"], ["Pass attempts", "att"],
+  ["Completions", "cmp"], ["Carries", "car"], ["Passing TDs", "ptd"], ["Rushing TDs", "rtd"], ["Interceptions thrown", "int"],
+  ["Sacks taken", "sacks"], ["Fumbles lost", "fum"]];
+
+/** Team stat lines: the sims' average for each side, and the real one for past games. */
+function TeamStats({ g }) {
+  const act = g.actual_team;
+  const fmt = v => (v == null ? "—" : Number.isInteger(v) ? v : v.toFixed(v < 10 ? 1 : 0));
+  const teams = [g.away, g.home];
+  return (
+    <section className="panelbox">
+      <div className="sec-title">TEAM STATS · sim average{act ? " vs actual" : ""}</div>
+      <table className="bets teamstats">
+        <thead>
+          <tr><th className="l" />{teams.map(t => <th key={t} colSpan={act ? 2 : 1}>{t}</th>)}</tr>
+          {act && <tr><th className="l" />{teams.map(t => [<th key={t + "s"} className="dim">sim</th>, <th key={t + "a"}>actual</th>])}</tr>}
+        </thead>
+        <tbody>
+          <tr><td className="l">Points</td>{teams.map(t => {
+            const home = t === g.home;
+            return [<td key={t + "s"} className={act ? "dim" : ""}>{home ? g.score.home.m : g.score.away.m}</td>,
+              act && <td key={t + "a"}><b>{g.actual[home ? "home" : "away"]}</b></td>];
+          })}</tr>
+          {TEAM_ROWS.filter(([, k]) => k in (g.team[g.home] || {}) || (act && k in (act[g.home] || {}))).map(([label, k]) => (
+            <tr key={k}><td className="l">{label}</td>{teams.map(t => {
+              const sim = g.team[t]?.[k];
+              const real = act?.[t]?.[k];
+              const diff = sim != null && real != null ? real - sim : null;
+              const big = diff != null && Math.abs(diff) > Math.max(1.5, Math.abs(sim) * 0.25);
+              return [<td key={t + "s"} className={act ? "dim" : ""}>{fmt(sim)}</td>,
+                act && <td key={t + "a"} className={big ? (diff > 0 ? "hi" : "lo") : ""}>{fmt(real)}</td>];
+            })}</tr>
+          ))}
+        </tbody>
+      </table>
+      {act && <p className="dim sim-note">An actual number is highlighted when it is more than a quarter off the sim average (green above, red below). Sacks and fumbles aren't counted per sim.</p>}
+    </section>
+  );
+}
+
+/** The real box score of a finished game: every skill player who touched the ball. */
+function ActualBox({ g }) {
+  return (
+    <section className="panelbox">
+      <div className="sec-title">ACTUAL BOX SCORE · FINAL {g.away} {g.actual.away} – {g.actual.home} {g.home}</div>
+      <div className="box-cols">
+        {[g.away, g.home].map(team => <BoxScore key={team} team={team} rows={g.actual_box[team] || []} />)}
+      </div>
+    </section>
   );
 }
 
@@ -469,6 +534,7 @@ function PastSummary({ past }) {
           <Kpi label="Margin miss (avg)" v={`${s.margin_mae} pts`} sub={`market spread ${s.market_margin_mae}`} />
           <Kpi label="Total miss (avg)" v={`${s.total_mae} pts`} sub={`market total ${s.market_total_mae}`} />
         </div>
+        {s.records && <Records r={s.records} weeks={s.by_week} />}
         <table className="bets">
           <thead><tr><th className="l">Best bet each game (edge &gt; 0)</th><th>Record</th><th>Units</th><th>ROI</th></tr></thead>
           <tbody>
@@ -501,5 +567,32 @@ function PastSummary({ past }) {
       )}
       <p className="dim sim-note">Pick a game on the left to see its sims next to what actually happened.</p>
     </div>
+  );
+}
+
+const wl = r => `${r.w}-${r.l}${r.p ? `-${r.p}` : ""}`;
+const rate = r => (r.w + r.l ? `${Math.round((r.w / (r.w + r.l)) * 100)}%` : "");
+
+function Records({ r, weeks }) {
+  return (
+    <>
+      <table className="bets records">
+        <thead><tr><th className="l">The sim's picks</th><th>Record</th><th>Hit rate</th><th className="l">What counts</th></tr></thead>
+        <tbody>
+          <tr><td className="l">Winners</td><td>{r.su.w}-{r.su.l}{r.su.ties ? ` (${r.su.ties} tie)` : ""}</td><td>{rate(r.su)}</td><td className="l dim">team the sim gave the higher win chance</td></tr>
+          <tr><td className="l">Winners, sim 60%+</td><td>{wl(r.su_60)}</td><td>{rate(r.su_60)}</td><td className="l dim">only games it was confident about</td></tr>
+          <tr><td className="l">Winners, sim 70%+</td><td>{wl(r.su_70)}</td><td>{rate(r.su_70)}</td><td className="l dim" /></tr>
+          <tr><td className="l">Against the spread</td><td>{wl(r.ats)}</td><td>{rate(r.ats)}</td><td className="l dim">side the sim gave the better cover chance, at the closing line (pushes last)</td></tr>
+          <tr><td className="l">Against the spread, sim 55%+</td><td>{wl(r.ats_55)}</td><td>{rate(r.ats_55)}</td><td className="l dim" /></tr>
+          <tr><td className="l">Over / under</td><td>{wl(r.ou)}</td><td>{rate(r.ou)}</td><td className="l dim">side of the closing total the sim favoured</td></tr>
+          <tr><td className="l">Over / under, sim 55%+</td><td>{wl(r.ou_55)}</td><td>{rate(r.ou_55)}</td><td className="l dim" /></tr>
+        </tbody>
+      </table>
+      <table className="bets records">
+        <thead><tr><th className="l">Week</th><th>Winners</th><th>Spread</th><th>Total</th></tr></thead>
+        <tbody>{weeks.map(w => <tr key={w.week}><td className="l">Week {w.week}</td><td>{w.su}</td><td>{w.ats}</td><td>{w.ou}</td></tr>)}</tbody>
+      </table>
+      <p className="dim sim-note">A spread or total pick needs 52.4% to beat standard -110 juice.</p>
+    </>
   );
 }
