@@ -37,7 +37,16 @@ HOME_EDGE = 0.05
 # counts far fewer "plays" than really happened, so they come out too timid.
 # This scales every team/player offset (and the weight on a player's own
 # samples) back up; tuned by the walk-forward backtest (nflsim.backtest).
-STRENGTH = 1.0
+STRENGTH = 1.8
+# Per-game game plan: a team's pass lean swings game to game (sd, logit). Widens
+# QB attempt and RB carry ranges to what the backtest sees.
+PLAN_SD = 0.30
+# Carry splits swing more game to game than target splits (workhorse days).
+CARRY_CONC = 12.0
+# Red-zone finishing: offences inside the 20 score more than the engine's
+# open-field pieces imply (0.53 vs 0.59 TDs per trip, 2025-26). A form edge on
+# throws there, and that chance of a second try on a run that came up short.
+RZ_EDGE = 0.25
 FORM_SD = 0.20            # logit-scale sd of a team's offence/defence form
 PLAN_CONC = 35.0          # Dirichlet concentration of per-game usage (higher = steadier)
 
@@ -206,12 +215,13 @@ class Game:
             n += 1
         return x
 
-    def _plan(self, R, weights):
+    def _plan(self, R, weights, conc=None):
         """Per-game usage: a Dirichlet draw around the average shares."""
         if not weights:
             return []
         tot = sum(weights)
-        draws = [R.gammavariate(max(w / tot * PLAN_CONC, 0.05), 1.0) for w in weights]
+        c = PLAN_CONC if conc is None else conc
+        draws = [R.gammavariate(max(w / tot * c, 0.05), 1.0) for w in weights]
         return list(accumulate(draws))
 
     def _pick(self, R, items, cum):
@@ -235,8 +245,9 @@ class Game:
         # game-level draws
         form_off = [R.gauss(0, FORM_SD), R.gauss(0, FORM_SD)]
         form_def = [R.gauss(0, FORM_SD), R.gauss(0, FORM_SD)]
+        plan = [R.gauss(0, PLAN_SD), R.gauss(0, PLAN_SD)]
         tgt_cum = [None, None]
-        car_cum = [self._plan(R, s.car_w) for s in sides]
+        car_cum = [self._plan(R, s.car_w, CARRY_CONC) for s in sides]
         tgt_items = []
         for i, s in enumerate(sides):
             # defences that funnel targets to a position
@@ -395,7 +406,7 @@ class Game:
             else:
                 pp = self.playcall[down - 1, _nearest(self.TOGO, min(togo, 20)), _nearest(self.YL, yl),
                                    _nearest(self.SCORE, max(-24, min(24, sd))), _nearest(self.TIME, gsr)]
-                pp = _sig(_logit(float(pp)) + off.proe + 0.5 * de.def_proe)
+                pp = _sig(_logit(float(pp)) + off.proe + 0.5 * de.def_proe + plan[poss])
                 kind = "pass" if R.random() < pp else "run"
 
             # --- special teams
@@ -472,6 +483,8 @@ class Game:
                     rs["drive"] = {"team": poss, "start": yl, "cur": yl, "gsr": gsr, "ot": ot, "plays": 0}
                 rs["drive"]["plays"] += 1
             fo = form_off[poss] - form_def[1 - poss] + (self.home_edge if poss == 0 else -self.home_edge)
+            if yl <= 20:
+                fo += RZ_EDGE
             if kind == "pass":
                 tb = 0 if togo <= 2 else 1 if togo <= 5 else 2 if togo <= 9 else 3
                 self._dd = f"{min(down, 4)}_{tb}"
@@ -820,6 +833,8 @@ class Game:
         elif yl <= 20:
             pool = pools["rz_run"][int(yl)]
             yds = int(pool[int(R.random() * len(pool))])
+            if yds < yl and R.random() < RZ_EDGE:
+                yds = max(yds, int(pool[int(R.random() * len(pool))]))
         else:
             yds = self._draw(R, r["rush"], r["rush_a"],
                              pools["run_by_pos"].get(r["pos"], pools["run_by_pos"]["RB"]), yl)

@@ -268,11 +268,14 @@ def main():
     ap.add_argument("--plan-conc", type=float)
     ap.add_argument("--home-edge", type=float)
     ap.add_argument("--strength", type=float)
+    ap.add_argument("--plan-sd", type=float)
+    ap.add_argument("--rz-edge", type=float)
     ap.add_argument("--tag", default="")
     args = ap.parse_args()
     BT_DIR.mkdir(parents=True, exist_ok=True)
     overrides = {k: v for k, v in (("FORM_SD", args.form_sd), ("PLAN_CONC", args.plan_conc),
-                                   ("STRENGTH", args.strength)) if v is not None}
+                                   ("STRENGTH", args.strength), ("PLAN_SD", args.plan_sd),
+                                   ("RZ_EDGE", args.rz_edge)) if v is not None}
     for k, v in overrides.items():
         setattr(engine, k, v)
 
