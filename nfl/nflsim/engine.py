@@ -40,6 +40,7 @@ STAT_NAMES = ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int",
               "rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td"]
 
 QTR_ENDS = (2700, 1800, 900, 0)
+CENSORED = 1000.0           # pool flag: a touchdown sample, "at least this far" (see params.cens)
 ONSIDE_RECOVER = 0.10      # success rate under the current kickoff rules
 # Margins (after the touchdown) where the standard chart goes for two in the 4th.
 TWO_POINT_CHART = (-2, -5, -10, -13, -16, 1, 5, 12)
@@ -69,7 +70,7 @@ class Side:
     """One team's offence and defence as the engine needs them."""
     __slots__ = ("team", "qb", "rec", "rec_pos", "tgt_w", "rush", "car_w", "proe", "def_proe",
                  "off_sack", "def_sack", "def_cpoe", "def_int", "def_yac", "def_rush", "tempo",
-                 "fourth", "kick", "pl", "names")
+                 "fourth", "sneak", "kick", "pl", "names")
 
 
 def build_side(params, team, players, qb_id, posmap, names):
@@ -95,6 +96,7 @@ def build_side(params, team, players, qb_id, posmap, names):
     s.def_rush = t.get("def_rush", 0.0)
     s.tempo = t.get("tempo", 1.0)
     s.fourth = t.get("fourth", 0.0)
+    s.sneak = t.get("sneak", params["league"].get("sneak", 0.25))
     s.kick = params["kickers"].get(team, 0.0)
     # per-player sampling bits, with mixing weights from how much evidence each has
     K = params.get("mix_k", {"air": 60, "yac": 40, "rush": 80, "scr": 60})
@@ -138,6 +140,11 @@ class Game:
         self.lg_sack = _logit(params["league"]["sack"])
         self.sack_dd = params["league"].get("sack_dd") or [0.0] * 16
         self.scr_dd = params["league"].get("scr_dd") or [0.0] * 16
+        self.sack_rz = params["league"].get("sack_rz", 0.0)
+        self.sneak_adj = params["league"].get("sneak_adj", {"early1": -1.2, "two": -1.0})
+        self._togo, self._down = 10, 1
+        self._srt = {}        # sorted views of yardage pools, for censored draws
+        self.fourth_pass = params["league"].get("fourth_pass") or [0.5] * 11
         k = params["kick"]
         self.fg_curve, self.xp, self.two = k["fg_curve"], k["xp"], k["two"]
         self.sp = params["special"]
@@ -154,10 +161,31 @@ class Game:
         self._ddi = 3         # the same bucket as an index (down-1)*4 + to-go band
 
     # ------------------------------------------------------------ helpers
-    def _draw(self, R, own, alpha, pool):
+    def _draw(self, R, own, alpha, pool, dist=None):
         if alpha > 0 and R.random() < alpha:
-            return own[int(R.random() * len(own))]
-        return pool[int(R.random() * len(pool))]
+            pool = own
+        x = pool[int(R.random() * len(pool))]
+        return x if dist is None else self._unc(R, pool, x, dist)
+
+    def _unc(self, R, pool, x, dist):
+        """Resolve a censored sample (a touchdown that only says "at least v
+        yards") against `dist` yards of field: if v covers it, that's a score;
+        otherwise draw again from the part of the pool at or beyond v."""
+        n = 0
+        while x >= CENSORED:
+            v = x - CENSORED
+            if v >= dist or n > 25:
+                return float(max(v, dist) if v >= dist else v)
+            srt = self._srt.get(id(pool))
+            if srt is None:
+                vals = sorted(pool, key=lambda z: z - CENSORED if z >= CENSORED else z)
+                keys = [z - CENSORED if z >= CENSORED else z for z in vals]
+                srt = self._srt[id(pool)] = (keys, vals)
+            keys, vals = srt
+            i = bisect_left(keys, v)
+            x = vals[i + int(R.random() * (len(vals) - i))]
+            n += 1
+        return x
 
     def _plan(self, R, weights):
         """Per-game usage: a Dirichlet draw around the average shares."""
@@ -250,6 +278,9 @@ class Game:
 
             # --- halftime / end of regulation
             if not ot and not half2_started and gsr <= 1800:
+                if self.diag is not None and drive_rz:
+                    self.diag["rz_end_clock"] = self.diag.get("rz_end_clock", 0) + 1
+                    self.diag["rz_end_clock_h1"] = self.diag.get("rz_end_clock_h1", 0) + 1
                 gsr = 1800.0
                 half2_started = True
                 timeouts = [3, 3]
@@ -258,6 +289,8 @@ class Game:
                 clock_running = False
                 continue
             if gsr <= 0:
+                if self.diag is not None and drive_rz:
+                    self.diag["rz_end_clock"] = self.diag.get("rz_end_clock", 0) + 1
                 if not ot and score[0] == score[1]:
                     ot = True
                     gsr = 900.0 if self.playoff else 600.0
@@ -375,8 +408,10 @@ class Game:
                 gsr = self._advance(gsr, self.t_pen, two_min_done)
                 continue
             if r < pools["pen_off_rate"] + pools["pen_def_rate"]:
-                yds, fd = pools["pen_def"][int(R.random() * len(pools["pen_def"]))]
-                yds = min(int(yds), max(1, yl // 2)) if yds >= yl else int(yds)
+                yds, fd, spot = pools["pen_def"][int(R.random() * len(pools["pen_def"]))]
+                if yds >= yl:
+                    yds = yl - 1 if spot else min(int(yds), max(1, yl // 2))
+                yds = max(int(yds), 0)
                 yl = max(1, yl - yds)
                 togo -= yds
                 if fd or togo <= 0:
@@ -398,6 +433,7 @@ class Game:
                 self._ddi = (min(down, 4) - 1) * 4 + tb
                 res = self._pass(R, off, de, yl, fo, poss, stats, pidx, tgt_cum, tgt_items)
             else:
+                self._togo, self._down = togo, down
                 res = self._run(R, off, de, yl, fo, poss, stats, pidx, car_cum)
             gained, td, turnover, stop, safety, kind_out = res
             # Recorded gains rarely land exactly on the marker (spots are in inches):
@@ -436,7 +472,22 @@ class Game:
             if not stop and sd < 0 and gsr <= 60 and timeouts[poss] > 0:
                 timeouts[poss] -= 1
                 stop = True
-            gsr = self._advance(gsr, self._elapsed(R, sit, stop, off.tempo), two_min_done)
+            dt = self._elapsed(R, sit, stop, off.tempo)
+            # Two-minute drill: an offence that wants points (any time before the
+            # half, or tied/trailing late) calls timeout, or spikes it, rather than
+            # let the clock die with a field goal in range.
+            if not stop and not safety and not turnover and not td:
+                left = gsr - 1800 if gsr > 1800 else gsr
+                wants = (gsr > 1800) or sd <= 0
+                if wants and left <= 120:
+                    if timeouts[poss] > 0 and (yl - gained) <= 60:
+                        timeouts[poss] -= 1
+                        dt = self._elapsed(R, sit, True, off.tempo)
+                    elif left - dt < 4 and (yl - gained) <= 40:
+                        dt = max(0.0, left - 4)       # hurry up and spike
+                        if down <= 2:
+                            down += 1
+            gsr = self._advance(gsr, dt, two_min_done)
 
             if safety:
                 score[1 - poss] += 2
@@ -520,9 +571,8 @@ class Game:
         tot = go + fg + punt or 1.0
         x = R.random() * tot
         if x < go:
-            # pass or run on a 4th-down try follows the same grid as 3rd down
-            pp = float(self.playcall[2, _nearest(self.TOGO, min(togo, 20)), _nearest(self.YL, yl),
-                                     _nearest(self.SCORE, max(-24, min(24, sd))), _nearest(self.TIME, gsr)])
+            # 4th-down tries are their own call: past 1 to go it is nearly all passes
+            pp = self.fourth_pass[min(togo, len(self.fourth_pass) - 1)]
             return "pass" if R.random() < _sig(_logit(pp) + off.proe) else "run"
         return "fg" if x < go + fg else "punt"
 
@@ -545,7 +595,8 @@ class Game:
         qi = pidx.get(qb, None)
         # sack
         k = self._ddi
-        if R.random() < _sig(self.lg_sack + self.sack_dd[k] + off.off_sack + de.def_sack - 0.5 * fo):
+        if R.random() < _sig(self.lg_sack + self.sack_dd[k] + (self.sack_rz if yl <= 20 else 0.0)
+                             + off.off_sack + de.def_sack - 0.5 * fo):
             yds = int(pools["sack"][int(R.random() * len(pools["sack"]))])
             if yl - yds >= 100:
                 return 0, False, None, False, True, "sack"
@@ -554,7 +605,7 @@ class Game:
             return yds, False, None, False, False, "sack"
         # scramble
         if q and R.random() < _sig(_logit(max(q["scramble"], 1e-4)) + self.scr_dd[k]):
-            yds = int(self._draw(R, q["scr"], q["scr_a"], pools["scramble"]))
+            yds = int(self._draw(R, q["scr"], q["scr_a"], pools["scramble"], yl))
             if qi is not None:
                 stats[qi * NSTAT + RA] += 1
             if yds >= yl:
@@ -602,13 +653,12 @@ class Game:
         if rem <= 0:
             yac = 0                       # caught in the end zone
         elif rem <= 20:
-            key = 2 if rem <= 2 else (5 if rem <= 5 else (10 if rem <= 10 else 20))
-            pool = pools["rz_yac"][key]
-            yac = int(pool[int(R.random() * len(pool))])
+            pool = pools["rz_yac"][int(rem)]
+            yac = int(rem + pool[int(R.random() * len(pool))])
         else:
             band = 0 if air <= 0 else 1 if air <= 4 else 2 if air <= 9 else 3 if air <= 19 else 4
             pool = r["yac_band"][band]
-            yac = pool[int(R.random() * len(pool))] + r["yoe"]
+            yac = self._unc(R, pool, pool[int(R.random() * len(pool))], rem) + r["yoe"]
             yac = int(round(yac * de.def_yac)) if yac > 0 else int(round(yac))
         yds = air + yac
         if D is not None:
@@ -635,16 +685,29 @@ class Game:
         pools = self.pools
         if not off.rush:
             return 0, False, None, False, False, "run"
-        rid = self._pick(R, off.rush, car_cum[poss])
+        togo = self._togo
+        sneak = False
+        if togo <= 2 and off.qb in pidx:
+            p = _sig(_logit(min(max(off.sneak, 0.01), 0.95))
+                     + (self.sneak_adj["two"] if togo == 2 else
+                        self.sneak_adj["early1"] if self._down <= 2 else 0.0))
+            sneak = R.random() < p
+        rid = off.qb if sneak else self._pick(R, off.rush, car_cum[poss])
         r = off.pl[rid]
         ri = pidx[rid]
         stats[ri * NSTAT + RA] += 1
-        if yl <= 20:
+        if sneak:
+            pool = pools["sneak"]
+            yds = int(self._unc(R, pool, pool[int(R.random() * len(pool))], yl))
+        elif togo <= 2 and yl > 20:
+            pool = pools["short_run"][(togo, self._down >= 3)]
+            yds = int(round(self._unc(R, pool, pool[int(R.random() * len(pool))], yl) + de.def_rush + 2.0 * fo))
+        elif yl <= 20:
             pool = pools["rz_run"][int(yl)]
             yds = int(pool[int(R.random() * len(pool))])
         else:
             yds = self._draw(R, r["rush"], r["rush_a"],
-                             pools["run_by_pos"].get(r["pos"], pools["run_by_pos"]["RB"]))
+                             pools["run_by_pos"].get(r["pos"], pools["run_by_pos"]["RB"]), yl)
             yds = int(round(yds + de.def_rush + 2.0 * fo))
         if yl - yds >= 100:
             stats[ri * NSTAT + RY] += yds

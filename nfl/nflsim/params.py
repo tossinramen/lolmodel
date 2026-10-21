@@ -97,6 +97,17 @@ def prepare(pbp):
     return df
 
 
+CENSORED = 1000.0
+
+
+def cens(yards, td, lo=-15):
+    """Yardage samples where a touchdown only says "at least this far": flagged
+    by adding CENSORED, so the engine can draw a longer gain when it has more
+    field to cover (a 30-yard TD from the 30 is not a 30-yard ceiling)."""
+    y = np.asarray(yards, dtype=float).clip(lo, 99)
+    return np.where(np.asarray(td) == 1, y + CENSORED, y)
+
+
 def _sample_pool(values, weights=None, cap=POOL_CAP, seed=0):
     v = np.asarray(values, dtype=float)
     # Plays wiped out by a penalty can carry no yardage; never let a NaN in.
@@ -313,23 +324,43 @@ def fit_pools(df, asof):
             sl = ofc[(ofc.receiver_pos == g) & (ofc_band == b)]
             if len(sl) < 150:
                 sl = ofc[ofc_band == b]
-            pools["yac_band"][g].append(_sample_pool(sl.yards_after_catch.fillna(0).clip(-10, 99)))
+            pools["yac_band"][g].append(_sample_pool(cens(sl.yards_after_catch.fillna(0), sl.pass_touchdown, -10)))
     # Red zone: air yards and YAC by distance to goal, since the end zone caps
     # both - open-field samples would hand out touchdowns too freely.
-    pools["rz_air"] = {y: _sample_pool(pa[(pa.yardline_100 >= y - 1) & (pa.yardline_100 <= y + 1)]
-                                       .air_yards.clip(-10, y + 10), cap=1500) for y in range(1, 21)}
+    # Depth is relative to the goal line here, so neighbouring yard lines are
+    # pooled on (air - distance to goal) and re-anchored at y.
+    pools["rz_air"] = {}
+    for y in range(1, 21):
+        w = pa[(pa.yardline_100 >= y - 1) & (pa.yardline_100 <= y + 1)]
+        pools["rz_air"][y] = _sample_pool((w.air_yards - w.yardline_100 + y).clip(-10, y + 10), cap=1500)
     rem = (comp.yardline_100 - comp.air_yards)
+    # YAC on catches short of the goal line, kept as (YAC - yards left), so 0 is
+    # a touchdown and neighbouring distances pool without blurring that line.
     pools["rz_yac"] = {}
-    for lo, hi in ((1, 2), (3, 5), (6, 10), (11, 20)):
-        sl = comp[(rem >= lo) & (rem <= hi)]
-        pools["rz_yac"][hi] = _sample_pool(sl.yards_after_catch.fillna(0).clip(-10, 30), cap=1500)
+    for r in range(1, 21):
+        sl = comp[(rem >= max(r - 1, 1)) & (rem <= r + 1)]
+        # the touchdown flag decides the 0; recorded YAC on a score can be a yard
+        # off the spot, and a non-score always stops at least a yard short
+        v = (sl.yards_after_catch.fillna(0) - (sl.yardline_100 - sl.air_yards)).clip(-30, -1)
+        v = v.where(sl.pass_touchdown != 1, 0)
+        pools["rz_yac"][r] = _sample_pool(v, cap=1500)
     runs = recent[recent.designed_run]
     orun = runs[runs.yardline_100 > 20]
-    pools["run_by_pos"] = {g: _sample_pool(orun[orun.rusher_pos == g].yards_gained.clip(-15, 99))
+    # Short yardage: sneaks, and everyone else's runs at 1 or 2 to go (stacked boxes)
+    sn = runs[runs.sneak]
+    pools["sneak"] = _sample_pool(cens(sn.yards_gained, sn.rush_touchdown, -5))
+    sy = orun[~orun.sneak]
+    pools["short_run"] = {}
+    for k in (1, 2):
+        for late in (False, True):
+            sl = sy[(sy.ydstogo == k) & ((sy.down >= 3) == late)]
+            pools["short_run"][(k, late)] = _sample_pool(cens(sl.yards_gained, sl.rush_touchdown))
+    pools["run_by_pos"] = {g: _sample_pool(cens(orun[orun.rusher_pos == g].yards_gained,
+                                                orun[orun.rusher_pos == g].rush_touchdown))
                            for g in ("RB", "WR", "TE", "QB")}
     # Runs inside the 20 are sampled from runs at that exact distance to goal, so
     # the touchdown rate on a 3rd-and-goal from the 2 matches what really happens.
-    pools["rz_run"] = {y: _sample_pool(runs[runs.yardline_100 == y].yards_gained.clip(-15, y), cap=1500)
+    pools["rz_run"] = {y: _sample_pool(runs[(runs.yardline_100 == y) & ~runs.sneak].yards_gained.clip(-15, y), cap=1500)
                        for y in range(1, 21)}
     # How deep a throw goes depends on down and distance - on 3rd and long the
     # ball goes past the sticks. Open-field shift by (position, down, distance)
@@ -345,7 +376,7 @@ def fit_pools(df, asof):
         pools["air_shift"][g] = {f"{int(d)}_{int(t)}": float((r["mean"] - base) * r["size"] / (r["size"] + 100))
                                  for (d, t), r in m.iterrows()}
     sc = recent[recent.is_scramble & (recent.yardline_100 > 20)]
-    pools["scramble"] = _sample_pool(sc.yards_gained.clip(-10, 99))
+    pools["scramble"] = _sample_pool(cens(sc.yards_gained, sc.rush_touchdown, -10))
     sk = recent[recent.is_sack]
     pools["sack"] = _sample_pool(sk.yards_gained.clip(-30, 0))
     ints = recent[recent.interception == 1]
@@ -361,9 +392,14 @@ def fit_pools(df, asof):
     pools["t_pen"] = float((recent.game_sec - nx).loc[pen.index].dropna().clip(0, 60).mean())
     pools["pen_def_rate"] = len(de) / len(snaps)
     pools["pen_off"] = _sample_pool(off.penalty_yards.fillna(10).clip(0, 30), cap=1500)
-    dd = de[["penalty_yards", "first_down"]].fillna(0)
+    dd = de[["penalty_yards", "first_down", "play_type"]].copy()
+    dd[["penalty_yards", "first_down"]] = dd[["penalty_yards", "first_down"]].fillna(0)
+    # Spot fouls (pass interference) on pass plays: yardage that isn't a flat
+    # 5/10/15. Reaching the end zone, those put the ball at the 1, not half the distance.
+    dd["spot"] = ((dd.play_type == "pass") & ~dd.penalty_yards.isin([5, 10, 15])).astype(int)
     idx = np.random.default_rng(1).choice(len(dd), size=min(1500, len(dd)), replace=False)
-    pools["pen_def"] = [(float(dd.penalty_yards.iloc[i]), int(dd.first_down.iloc[i])) for i in idx]
+    pools["pen_def"] = [(float(dd.penalty_yards.iloc[i]), int(dd.first_down.iloc[i]), int(dd.spot.iloc[i]))
+                        for i in idx]
     # fumbles lost per touch
     rec = recent[recent.pass_att & (recent.complete_pass == 1)]
     pools["fum_rec"] = float(rec.fumble_lost.fillna(0).mean())
@@ -472,6 +508,11 @@ def fit_teams(df, asof, widx, grids):
         c = rec[cell == k]
         league["sack_dd"].append(logit(shrink(float(c.sk.sum()), len(c), base_sk, 300)) - logit(base_sk))
         league["scr_dd"].append(logit(shrink(float(c.is_scramble.sum()), len(c), base_sc, 300)) - logit(base_sc))
+    # Inside the 20 the field is short and the ball comes out quicker: an extra
+    # offset over what down & distance alone predicts there.
+    exp_sk = np.array([1 / (1 + np.exp(-(logit(base_sk) + league["sack_dd"][k]))) for k in cell])
+    inrz = (rec.yardline_100 <= 20).to_numpy()
+    league["sack_rz"] = float(logit(rec.sk.to_numpy()[inrz].mean()) - logit(exp_sk[inrz].mean()))
     off_sack = {t: logit(shrink(float((g.sk * g.w).sum()), float(g.w.sum()), league["sack"], K["off_sack"]))
                 - logit(league["sack"]) for t, g in db.groupby("posteam")}
     def_sack = {t: logit(shrink(float((g.sk * g.w).sum()), float(g.w.sum()), league["sack"], K["def_sack"]))
@@ -523,8 +564,27 @@ def fit_teams(df, asof, widx, grids):
         act = shrink(num, den, exp / den if den else 0.2, K["fourth"])
         fourth[t] = logit(act) - logit(exp / den if den else 0.2)
 
+    # Sneak rate on 3rd/4th & 1 runs by team, and how much less often the same
+    # call comes on early downs or at 2 to go (league ratios).
+    sr = df[df.designed_run & (df.ydstogo <= 2) & (df.season >= asof[0] - 2)].copy()
+    key = sr[(sr.ydstogo == 1) & sr.down.isin([3, 4])]
+    base = float(key.sneak.mean())
+    league["sneak"] = base
+    # Pass share of 4th-down tries by yards to go (index 1..10, 10 = 10+)
+    f4 = df[df.scrim & (df.down == 4) & (df.season >= asof[0] - 3) & (df.qb_kneel != 1)]
+    tg = f4.ydstogo.clip(1, 10).astype(int)
+    lg = float(f4.dropback.mean())
+    league["fourth_pass"] = [lg] + [shrink(float(f4.dropback[tg == t].sum()), float((tg == t).sum()), lg, 20)
+                                   for t in range(1, 11)]
+    league["sneak_adj"] = {
+        "early1": logit(float(sr[(sr.ydstogo == 1) & sr.down.isin([1, 2])].sneak.mean())) - logit(base),
+        "two": logit(float(sr[sr.ydstogo == 2].sneak.mean())) - logit(base)}
+    # A scheme call: last season and this one, counted plainly (~40 a season per team)
+    key = key[key.season >= asof[0] - 1]
+    sneak = {t: shrink(float(g.sneak.sum()), float(len(g)), base, 15) for t, g in key.groupby("posteam")}
+
     for t in set(proe) | set(def_proe):
-        teams[t] = {"proe": proe.get(t, 0.0), "def_proe": def_proe.get(t, 0.0),
+        teams[t] = {"sneak": sneak.get(t, base),"proe": proe.get(t, 0.0), "def_proe": def_proe.get(t, 0.0),
                     "off_sack": off_sack.get(t, 0.0), "def_sack": def_sack.get(t, 0.0),
                     "def_cpoe": def_cpoe.get(t, 0.0), "def_int": def_int.get(t, 0.0),
                     "def_yac": def_yac.get(t, 1.0), "def_rush": def_rush.get(t, 0.0),
@@ -618,14 +678,14 @@ def fit_players(df, asof, widx, grids, league, activity):
         players.setdefault(pid, {})
         players[pid]["scramble"] = shrink(float((g.is_scramble * g.w).sum()), float(g.w.sum()),
                                           league_scr, K["qb_scramble"])
-        players[pid]["scr_yds"] = _sample_pool(sc.yards_gained.clip(-10, 99), sc.w, cap=200) if len(sc) else []
+        players[pid]["scr_yds"] = _sample_pool(cens(sc.yards_gained, sc.rush_touchdown, -10), sc.w, cap=200) if len(sc) else []
         players[pid]["scr_n"] = float(sc.w.sum())
     # rushers: own carry samples, mixed with the position pool by evidence
     runs = df[df.designed_run & df.rusher_player_id.notna() & (df.yardline_100 > 20)].copy()
     runs["w"] = recency(runs, asof, "efficiency", widx)
     for pid, g in runs.groupby("rusher_player_id"):
         players.setdefault(pid, {})
-        players[pid]["rush"] = _sample_pool(g.yards_gained.clip(-15, 99), g.w, cap=400)
+        players[pid]["rush"] = _sample_pool(cens(g.yards_gained, g.rush_touchdown), g.w, cap=400)
         players[pid]["rush_n"] = float(g.w.sum())
     return players
 
@@ -638,7 +698,7 @@ def fit_usage(activity, df, asof, widx):
     offence runs through him when he is out there.
     """
     pa = df[df.pass_att & df.receiver_player_id.notna()][["game_id", "posteam", "receiver_player_id", "season", "week"]]
-    runs = df[df.designed_run & df.rusher_player_id.notna()][["game_id", "posteam", "rusher_player_id", "season", "week"]]
+    runs = df[df.designed_run & ~df.sneak & df.rusher_player_id.notna()][["game_id", "posteam", "rusher_player_id", "season", "week"]]
     team_tgt = pa.groupby(["game_id", "posteam"]).size()
     team_car = runs.groupby(["game_id", "posteam"]).size()
     tg = pa.groupby(["game_id", "posteam", "receiver_player_id"]).size()
@@ -685,6 +745,9 @@ def fit_all(pbp, activity, posmap, asof):
     df = prepare(pbp)
     df["receiver_pos"] = df.receiver_player_id.map(posmap)
     df["rusher_pos"] = df.rusher_player_id.map(posmap)
+    # QB sneaks (incl. the tush push) are their own short-yardage play, called
+    # by team, and kept out of the QB's ordinary carry share.
+    df["sneak"] = df.designed_run & (df.rusher_pos == "QB") & (df.ydstogo <= 2)
     widx = week_index(pd.concat([df[["season", "week"]], pd.DataFrame({"season": [asof[0]], "week": [asof[1]]})]))
     grids = {"playcall": fit_playcall(df, asof), "fourth": fit_fourth(df, asof),
              "completion": fit_completion(df, asof)}
