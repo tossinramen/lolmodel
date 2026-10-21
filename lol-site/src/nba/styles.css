@@ -541,3 +541,5 @@
 .nba-root .sim-card-picks .pick b { color: var(--accent); }
 
 .nba-root .plays-note { font-size: 11px; color: var(--amber); }
+
+.nba-root .sim-weekpick .seg.weeks { flex-wrap: wrap; max-width: 100%; }

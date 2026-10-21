@@ -100,7 +100,7 @@ export function getColumns(D) {
     // NFL: the game sims' call on this line (python -m nflsim.run). Green when
     // the sims land over the posted FanDuel/Underdog line, red when under; the
     // big number is the sim median, the small one how often it goes that way.
-    ...(D.sp.sport === "nfl" ? [{
+    ...([{
       k: "sim", l: "Sim", title: "5,000 game sims: median projection; green = sims go over the line, red = under",
       sort: (r, x) => simP(r, x), csv: (r, x) => (simOf(r, x) == null ? "" : `${simOf(r, x).med} (${Math.round(simOf(r, x).over * 100)}% over)`),
       td: (r, x) => {
@@ -114,7 +114,7 @@ export function getColumns(D) {
           </td>
         );
       },
-    }] : []),
+    }]),
     {
       k: "odds", l: "Odds", sort: r => decimalOdds(r.c.best?.o), csv: r => (r.c.best ? `${fmtOdds(r.c.best.o)} ${r.c.best.b}` : ""),
       td: (r, x) => r.books.length ? (

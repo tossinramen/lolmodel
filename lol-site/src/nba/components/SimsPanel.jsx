@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useDraggable } from "../lib/useDraggable";
 import { dateLabel } from "../lib/format";
 
-// The week's game sims (/nfl_sims.json, python -m nflsim.run) and this
-// season's past results (/nfl_past.json, python -m nflsim.past). Each file
-// is fetched once, the first time it is needed.
+// Upcoming game sims (/<sport>_sims.json: python -m nflsim.run / nbasim.run)
+// and this season's past results (/<sport>_past.json). Each file is fetched
+// once, the first time it is needed. One panel serves both sports; the bits
+// that differ (box scores, team stats, wording) switch on SportCtx.
+const SportCtx = createContext("nfl");
+const RUN = { nfl: "nfl/ → python -m nflsim", nba: "nba/ → python -m nbasim" };
 const cache = {};
 function useJson(url, enabled = true) {
   const [data, setData] = useState(cache[url] || null);
   const [err, setErr] = useState(null);
+  useEffect(() => { setData(cache[url] || null); setErr(null); }, [url]);
   useEffect(() => {
-    if (!enabled || cache[url]) return;
+    if (!enabled || !url || cache[url]) return;
     fetch(url, { cache: "no-store" })
       .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then(j => { cache[url] = j; setData(j); })
@@ -20,8 +24,8 @@ function useJson(url, enabled = true) {
 }
 
 /** prop (pid, cat, line) -> simulated P(over), for the board's SIM % column. */
-export function useSimIndex(enabled) {
-  const [sims] = useJson("/nfl_sims.json", enabled);
+export function useSimIndex(enabled, sport = "nfl") {
+  const [sims] = useJson(`/${sport}_sims.json`, enabled);
   return useMemo(() => {
     const idx = new Map();
     for (const g of sims?.games || []) {
@@ -45,13 +49,16 @@ const teamBy = (g, m) => (Math.abs(m) < 0.05 ? "even" : m > 0 ? `${g.home} by ${
 const favLine = (g, sp) => (sp == null ? "no line" : sp === 0 ? "pick'em" : sp > 0 ? `${g.home} −${sp}` : `${g.away} −${-sp}`);
 
 const CAT = { pyd: "Pass Yds", ptd: "Pass TD", cmp: "Cmp", att: "Att", int: "INT", ryd: "Rush Yds", car: "Car",
-  rec: "Rec", tgt: "Tgt", reyd: "Rec Yds", rry: "Rush+Rec", pry: "Pass+Rush", td: "Anytime TD", rtd: "Rush TD", retd: "Rec TD" };
+  rec: "Rec", tgt: "Tgt", reyd: "Rec Yds", rry: "Rush+Rec", pry: "Pass+Rush", td: "Anytime TD", rtd: "Rush TD", retd: "Rec TD",
+  pts: "Pts", reb: "Reb", ast: "Ast", fg3m: "3PM", stl: "Stl", blk: "Blk", tov: "TO", pra: "PRA", pr: "P+R", pa: "P+A",
+  ra: "R+A", stocks: "Stl+Blk", fgm: "FGM", fga: "FGA", fg3a: "3PA", ftm: "FTM" };
 
 /** GAME SIMS (this week) or PAST SIMS (a finished week you pick), as a draggable popup. */
-export function SimsPanel({ mode = "week", onClose }) {
+export function SimsPanel({ mode = "week", sport = "nfl", onClose }) {
   const drag = useDraggable();
   const past = mode === "past";
   return (
+    <SportCtx.Provider value={sport}>
     <aside className={`parlay modal simpop${past ? " pastpop" : ""}`} ref={drag.ref} style={drag.style}
       role="dialog" aria-label={past ? "Past sims" : "Game sims"}>
       <header onMouseDown={drag.onMouseDown}>
@@ -60,19 +67,21 @@ export function SimsPanel({ mode = "week", onClose }) {
       </header>
       {past ? <PastResults /> : <ThisWeek />}
     </aside>
+    </SportCtx.Provider>
   );
 }
 
 function ThisWeek() {
-  const [sims, err] = useJson("/nfl_sims.json");
+  const sport = useContext(SportCtx);
+  const [sims, err] = useJson(`/${sport}_sims.json`);
   const [sel, setSel] = useState(null);
-  if (err) return <p className="dim sim-empty">No sims yet. Run <code>python -m nflsim.run</code> from nfl/.</p>;
+  if (err) return <p className="dim sim-empty">No sims yet. Run <code>{RUN[sport]}.run</code>.</p>;
   if (!sims) return <p className="dim sim-empty">Loading sims…</p>;
   const games = sims.games;
   const g = games.find(x => x.id === sel) || games[0];
   return (
     <>
-      <div className="sim-sub dim">week {sims.meta.week} · {sims.meta.sims.toLocaleString()} sims per game, anchored to the market spread and total · updated {sims.meta.generated}</div>
+      <div className="sim-sub dim">{sport === "nba" ? `${dateLabel(sims.meta.date)} on` : `week ${sims.meta.week}`} · {sims.meta.sims.toLocaleString()} sims per game, anchored to the market spread and total · updated {sims.meta.generated}</div>
       <div className="sim-body">
         <nav className="sim-list">
           {games.map(x => <GameCard key={x.id} x={x} on={x === g} onClick={() => setSel(x.id)} />)}
@@ -108,6 +117,7 @@ function GameCard({ x, on, onClick }) {
 
 /** The spread pick: the side of the market line the projected margin favours. */
 function PickBox({ g, rule }) {
+  const sport = useContext(SportCtx);
   const m = g.market || {};
   const sp = g.pick?.spread;
   const a = g.actual;
@@ -122,14 +132,24 @@ function PickBox({ g, rule }) {
           {a && <Mark r={sp.result} />}
         </div>
       ) : <div className="bestbet"><small>SPREAD</small><b>No pick</b><span>no market line yet</span></div>}
-      <p className="dim sim-note">
-        Pick = whichever side of the closing spread the projected margin is on (projected {teamBy(g, g.proj?.margin ?? 0)};
-        market {favLine(g, m.spread)}). The projection is an opponent-adjusted EPA rating model (passing, rushing, points,
-        starting QB, rest) pulled {Math.round((1 - (rule?.shrink ?? 0.6)) * 100)}% toward a close game, so about 9 in 10 picks
-        are underdogs. 2019–25 it won 51.6% at closing lines, and bigger edges did not win more often than small ones.
-        Win odds, score ranges and player numbers below come from the {g.sims.toLocaleString()} snap-by-snap sims, anchored to
-        the market spread and total so each team's volume follows a realistic game script.
-      </p>
+      {sport === "nba" ? (
+        <p className="dim sim-note">
+          Pick = whichever side of the spread the projected margin is on (projected {teamBy(g, g.proj?.margin ?? 0)};
+          market {favLine(g, m.spread)}). The projection rates every player by ridge regression on game margins and
+          on-court plus-minus (with a box-score prior), adds up who is expected to play and for how long, and adds team
+          form, rest and home court. Win odds, score ranges and player numbers come from {g.sims.toLocaleString()}
+          possession-by-possession sims, anchored to the market spread and total.
+        </p>
+      ) : (
+        <p className="dim sim-note">
+          Pick = whichever side of the closing spread the projected margin is on (projected {teamBy(g, g.proj?.margin ?? 0)};
+          market {favLine(g, m.spread)}). The projection is an opponent-adjusted EPA rating model (passing, rushing, points,
+          starting QB, rest) pulled {Math.round((1 - (rule?.shrink ?? 0.6)) * 100)}% toward a close game, so about 9 in 10 picks
+          are underdogs. 2019–25 it won 51.6% at closing lines, and bigger edges did not win more often than small ones.
+          Win odds, score ranges and player numbers below come from the {g.sims.toLocaleString()} snap-by-snap sims, anchored to
+          the market spread and total so each team's volume follows a realistic game script.
+        </p>
+      )}
     </section>
   );
 }
@@ -145,6 +165,8 @@ function WinBar({ g, big }) {
 }
 
 function GameDetail({ g, rule }) {
+  const sport = useContext(SportCtx);
+  const nba = sport === "nba";
   const m = g.market || {};
   const a = g.actual;
   return (
@@ -164,7 +186,7 @@ function GameDetail({ g, rule }) {
           )}
         </div>
         <div className="sim-meta dim">
-          QBs: {g.away} {g.qb[g.away]} · {g.home} {g.qb[g.home]}
+          {g.qb ? <>QBs: {g.away} {g.qb[g.away]} · {g.home} {g.qb[g.home]}</> : null}
           {[g.away, g.home].map(t => (g.out?.[t]?.length ? <span key={t}> · <span className="neg">{t} out:</span> {g.out[t].join(", ")}</span> : null))}
         </div>
       </section>
@@ -177,13 +199,14 @@ function GameDetail({ g, rule }) {
           <Hist counts={g.margin_hist} lo={-40} mark={m.spread != null ? m.spread : null} actual={a ? a.home - a.away : null}
             markLabel={m.spread != null ? `market ${favLine(g, m.spread)}` : null}
             fmt={x => (x > 0 ? `${g.home} by ${x}` : x < 0 ? `${g.away} by ${-x}` : "tie")} n={g.sims}
-            ticks={[-28, -14, 0, 14, 28]} tickFmt={x => (x > 0 ? `${g.home} +${x}` : x < 0 ? `${g.away} +${-x}` : "0")} />
+            ticks={nba ? [-30, -15, 0, 15, 30] : [-28, -14, 0, 14, 28]} tickFmt={x => (x > 0 ? `${g.home} +${x}` : x < 0 ? `${g.away} +${-x}` : "0")} />
         </div>
         <div className="panelbox">
           <div className="sec-title">TOTAL POINTS</div>
-          <Hist counts={g.total_hist} lo={0} mark={m.total ?? null} actual={a ? a.home + a.away : null}
+          <Hist counts={g.total_hist} lo={g.total_lo ?? 0} mark={m.total ?? null} actual={a ? a.home + a.away : null}
             markLabel={m.total != null ? `market ${m.total}` : null}
-            fmt={x => `${x} points`} n={g.sims} clip={[10, 85]} ticks={[20, 30, 40, 50, 60, 70, 80]} />
+            fmt={x => `${x} points`} n={g.sims} clip={nba ? [180, 280] : [10, 85]}
+            ticks={nba ? [190, 210, 230, 250, 270] : [20, 30, 40, 50, 60, 70, 80]} />
         </div>
       </section>
       <div className="sim-tops dim">Most likely exact finals:{" "}
@@ -192,18 +215,22 @@ function GameDetail({ g, rule }) {
 
       {g.team && <TeamStats g={g} />}
       {g.actual_box && <ActualBox g={g} />}
-      <Typical g={g} />
+      {g.typical && <Typical g={g} />}
       <PlayerSims g={g} />
     </div>
   );
 }
 
+const NBA_TEAM_ROWS = [["Field goals made", "fgm"], ["Field goals attempted", "fga"], ["3-pointers made", "fg3m"],
+  ["Rebounds", "reb"], ["Assists", "ast"], ["Turnovers", "tov"], ["Steals", "stl"], ["Blocks", "blk"]];
 const TEAM_ROWS = [["Total yards", "yds"], ["Passing yards", "pyd"], ["Rushing yards", "ryd"], ["Pass attempts", "att"],
   ["Completions", "cmp"], ["Carries", "car"], ["Passing TDs", "ptd"], ["Rushing TDs", "rtd"], ["Interceptions thrown", "int"],
   ["Sacks taken", "sacks"], ["Fumbles lost", "fum"]];
 
 /** Team stat lines: the sims' average for each side, and the real one for past games. */
 function TeamStats({ g }) {
+  const nba = useContext(SportCtx) === "nba";
+  const ROWS = nba ? NBA_TEAM_ROWS : TEAM_ROWS;
   const act = g.actual_team;
   const fmt = v => (v == null ? "—" : Number.isInteger(v) ? v : v.toFixed(v < 10 ? 1 : 0));
   const teams = [g.away, g.home];
@@ -221,7 +248,7 @@ function TeamStats({ g }) {
             return [<td key={t + "s"} className={act ? "dim" : ""}>{home ? g.score.home.m : g.score.away.m}</td>,
               act && <td key={t + "a"}><b>{g.actual[home ? "home" : "away"]}</b></td>];
           })}</tr>
-          {TEAM_ROWS.filter(([, k]) => k in (g.team[g.home] || {}) || (act && k in (act[g.home] || {}))).map(([label, k]) => (
+          {ROWS.filter(([, k]) => k in (g.team[g.home] || {}) || (act && k in (act[g.home] || {}))).map(([label, k]) => (
             <tr key={k}><td className="l">{label}</td>{teams.map(t => {
               const sim = g.team[t]?.[k];
               const real = act?.[t]?.[k];
@@ -233,20 +260,39 @@ function TeamStats({ g }) {
           ))}
         </tbody>
       </table>
-      {act && <p className="dim sim-note">An actual number is highlighted when it is more than a quarter off the sim average (green above, red below). Sacks and fumbles aren't counted per sim.</p>}
+      {act && <p className="dim sim-note">An actual number is highlighted when it is more than a quarter off the sim average (green above, red below).{nba ? "" : " Sacks and fumbles aren't counted per sim."}</p>}
     </section>
   );
 }
 
 /** The real box score of a finished game: every skill player who touched the ball. */
 function ActualBox({ g }) {
+  const Box = useContext(SportCtx) === "nba" ? NbaBox : BoxScore;
   return (
     <section className="panelbox">
       <div className="sec-title">ACTUAL BOX SCORE · FINAL {g.away} {g.actual.away} – {g.actual.home} {g.home}</div>
       <div className="box-cols">
-        {[g.away, g.home].map(team => <BoxScore key={team} team={team} rows={g.actual_box[team] || []} />)}
+        {[g.away, g.home].map(team => <Box key={team} team={team} rows={g.actual_box[team] || []} />)}
       </div>
     </section>
+  );
+}
+
+/** Basketball box score: everyone who played, by minutes. */
+function NbaBox({ team, rows }) {
+  return (
+    <div className="box">
+      <div className="grp">{team}</div>
+      <table className="boxtbl">
+        <tbody>
+          <tr className="h"><td className="l">Player</td><td>MIN</td><td>PTS</td><td>REB</td><td>AST</td><td>3PM</td><td>STL</td><td>BLK</td><td>TO</td></tr>
+          {rows.map(r => (
+            <tr key={r.pid}><td className="l">{r.n}</td><td>{r.min}</td><td>{r.pts}</td><td>{r.reb}</td><td>{r.ast}</td>
+              <td>{r.fg3m}</td><td>{r.stl}</td><td>{r.blk}</td><td>{r.tov}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -372,6 +418,7 @@ function BoxScore({ team, rows }) {
 }
 
 function PlayerSims({ g }) {
+  const nba = useContext(SportCtx) === "nba";
   const [team, setTeam] = useState(g.away);
   const rows = g.players.filter(p => p.t === team);
   const past = !!g.actual;
@@ -384,7 +431,7 @@ function PlayerSims({ g }) {
         </span>
       </div>
       <table className="psims">
-        <thead><tr><th className="l">Player</th><th>Stat lines</th><th>TD</th>{!past && <th className="l">Props: sim P(over) · fair odds · edge</th>}</tr></thead>
+        <thead><tr><th className="l">Player</th><th>Stat lines</th><th>{nba ? "MIN" : "TD"}</th>{!past && <th className="l">Props: sim P(over) · fair odds · edge</th>}</tr></thead>
         <tbody>
           {rows.map(p => (
             <tr key={p.pid} className={past && !p.act ? "dnp" : ""}>
@@ -407,7 +454,8 @@ function PlayerSims({ g }) {
                   );
                 })}
               </td>
-              <td className="tdp">{pct(p.td)}{p.act && <span className={p.act.td ? "pos" : "dim"}> {p.act.td ? "✓ TD" : ""}</span>}</td>
+              {nba ? <td className="tdp">{p.min}{p.act ? <span className="dim"> → {p.act.min}</span> : null}</td>
+                : <td className="tdp">{pct(p.td)}{p.act && <span className={p.act.td ? "pos" : "dim"}> {p.act.td ? "✓ TD" : ""}</span>}</td>}
               {!past && (
                 <td className="l">
                   {p.props.some(o => o.main) ? p.props.filter(o => o.main).map(o => {
@@ -431,32 +479,51 @@ function PlayerSims({ g }) {
 }
 
 function PastResults() {
-  const [past, err] = useJson("/nfl_past.json");
-  // "season" shows the season record; a number shows that week's games
+  const sport = useContext(SportCtx);
+  const nba = sport === "nba";
+  const [past, err] = useJson(`/${sport}_past.json`);
+  // "season" shows the season record; otherwise a week's games
   const [week, setWeek] = useState(null);
+  const [season, setSeason] = useState(null);
   const [sel, setSel] = useState(null);
-  if (err) return <p className="dim sim-empty">No past sims yet. Run <code>python -m nflsim.past</code> from nfl/.</p>;
+  const seasons = past?.meta?.seasons?.filter(x => past.weeks.some(w => w.season === x)) || [];
+  const curSeason = season ?? seasons.at(-1) ?? null;
+  const shown = (past?.weeks || []).filter(w => !curSeason || !w.season || w.season === curSeason);
+  const wk = week ?? shown[0]?.week;              // newest finished week first
+  const wkObj = shown.find(w => w.week === wk);
+  // big seasons ship a file per week, fetched when the week is opened
+  const [wkData, wkErr] = useJson(wkObj?.file ? `/${wkObj.file}` : "", !!wkObj?.file && !wkObj?.games);
+  if (err) return <p className="dim sim-empty">No past sims yet. Run <code>{RUN[sport]}.past</code>.</p>;
   if (!past) return <p className="dim sim-empty">Loading past sims…</p>;
-  const wk = week ?? past.weeks[0]?.week;            // newest finished week first
-  const games = wk === "season" ? [] : (past.weeks.find(w => w.week === wk)?.games || []);
+  const games = wk === "season" ? [] : (wkObj?.games || wkData?.games || []);
   const g = games.find(x => x.game_id === sel) || games[0];
-  const rec = past.picks?.by_week?.find(w => w.week === wk);
+  const rec = past.picks?.by_week?.find(w => w.week === wk) || (wkObj && wkObj.w != null ? wkObj : null);
   const pick = w => { setWeek(w); setSel(null); };
   return (
     <>
       <div className="sim-weekpick">
-        <span className="dim">Week</span>
-        <span className="seg">
-          {[...past.weeks].reverse().map(w => (
-            <button key={w.week} type="button" className={wk === w.week ? "on" : ""} onClick={() => pick(w.week)}>{w.week}</button>
+        {seasons.length > 1 && (
+          <span className="seg">
+            {seasons.map(x => (
+              <button key={x} type="button" className={curSeason === x ? "on" : ""}
+                onClick={() => { setSeason(x); setWeek(null); setSel(null); }}>{x}</button>
+            ))}
+          </span>
+        )}
+        <span className="dim">{nba ? "Week of" : "Week"}</span>
+        <span className="seg weeks">
+          {[...shown].reverse().map(w => (
+            <button key={w.week} type="button" className={wk === w.week ? "on" : ""} onClick={() => pick(w.week)}>{nba ? dateLabel(w.week) : w.week}</button>
           ))}
           <button type="button" className={wk === "season" ? "on" : ""} onClick={() => pick("season")}>SEASON</button>
         </span>
-        {rec && <span className="dim">week {wk} spread picks: <b>{wl(rec)}</b> ({rate(rec)})</span>}
-        <span className="dim sim-weeknote">{past.meta.sims.toLocaleString()} sims per game, using only what was known before kickoff</span>
+        {rec && <span className="dim">{nba ? "this week's" : `week ${wk}`} spread picks: <b>{wl(rec)}</b> ({rate(rec)})</span>}
+        <span className="dim sim-weeknote">{past.meta.sims.toLocaleString()} sims per game, using only what was known before {nba ? "tip-off" : "kickoff"}</span>
       </div>
       {wk === "season" ? (
         <div className="sim-body"><PastSummary past={past} /></div>
+      ) : wkObj?.file && !wkObj.games && !wkData ? (
+        <p className="dim sim-empty">{wkErr ? "Couldn't load this week." : "Loading week…"}</p>
       ) : (
         <div className="sim-body">
           <nav className="sim-list">
@@ -470,6 +537,7 @@ function PastResults() {
 }
 
 function PastSummary({ past }) {
+  const nba = useContext(SportCtx) === "nba";
   const pk = past.picks;
   if (!pk) return <div className="sim-detail"><p className="dim">No finished games yet.</p></div>;
   const lr = past.long_run || [];
@@ -489,7 +557,7 @@ function PastSummary({ past }) {
               return (
                 <tr key={i}>
                   <td className="l">{e ? e.label : ""}</td><td>{e ? wl(e) : ""}</td><td>{e ? rate(e) : ""}</td>
-                  <td className="l">{w ? `Week ${w.week}` : ""}</td><td>{w ? wl(w) : ""}</td><td>{w ? rate(w) : ""}</td>
+                  <td className="l">{w ? (nba ? `Week of ${dateLabel(w.week)}` : `Week ${w.week}`) : ""}</td><td>{w ? wl(w) : ""}</td><td>{w ? rate(w) : ""}</td>
                 </tr>
               );
             })}
@@ -530,8 +598,8 @@ function PastSummary({ past }) {
               </tr>
             </tbody>
           </table>
-          <p className="dim sim-note">A spread bet at −110 needs 52.4% to make money. Long-run this rule wins a little over half its picks;
-            single seasons swing from about 48% to 57%, so a hot stretch (like this one) is mostly the underdog run, not a sure thing.</p>
+          <p className="dim sim-note">A spread bet at −110 needs 52.4% to make money.{nba ? " Seasons are graded walk-forward against ESPN's closing lines, each pick made only from earlier games."
+            : " Long-run this rule wins a little over half its picks; single seasons swing from about 48% to 57%, so a hot stretch (like this one) is mostly the underdog run, not a sure thing."}</p>
         </section>
       )}
       <p className="dim sim-note">Pick a week above to see each game's sims next to what actually happened.</p>

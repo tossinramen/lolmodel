@@ -105,7 +105,7 @@ function Board({ D }) {
   const [injOpen, setInjOpen] = useState(false);
   // NFL: this week's game sims, or a finished week's (null = closed)
   const [simMode, setSimMode] = useState(null);
-  const sim = useSimIndex(D.sp.sport === "nfl");
+  const sim = useSimIndex(true, D.sp.sport);
   const [h2h, setH2H] = useState(null);
   const injCount = useMemo(() => (D.injury_games || [])
     .reduce((a, g) => a + Object.values(g.teams).reduce((b, t) => b + t.length, 0), 0), [D]);
@@ -250,7 +250,7 @@ function Board({ D }) {
         parlay={{ open: parlayOpen, setOpen: setParlayOpen, count: legList.length }}
         modelParlays={{ open: mpOpen, setOpen: setMpOpen }}
         injuries={{ open: injOpen, setOpen: setInjOpen, count: injCount }}
-        sims={D.sp.sport === "nfl" ? { mode: simMode, setMode: setSimMode } : null} />
+        sims={{ mode: simMode, setMode: setSimMode }} />
 
       <PropTable rows={pageRows} columns={shown} ctx={ctx} sort={sort} onSort={onSort}
         openKey={openKey} onOpen={setOpenKey}
@@ -261,7 +261,7 @@ function Board({ D }) {
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
       {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
       {injOpen && <InjuryPanel D={D} onClose={() => setInjOpen(false)} />}
-      {simMode && <SimsPanel key={simMode} mode={simMode} onClose={() => setSimMode(null)} />}
+      {simMode && <SimsPanel key={simMode} mode={simMode} sport={D.sp.sport} onClose={() => setSimMode(null)} />}
       {h2h && <H2HPanel D={D} row={h2h} onClose={() => setH2H(null)} />}
       {openRow && (
         <PlayerPanel D={D} row={openRow} side={side} hasCustom={openRow.key in custom}

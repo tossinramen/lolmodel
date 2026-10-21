@@ -288,6 +288,74 @@ def build_features(G, pg, first="2021-10-01"):
     return pd.DataFrame(rows)
 
 
+SHRINK = 1.0             # projection used for picks = SHRINK x model margin (walk-forward tuned)
+
+
+def features_cached(G, pg, first="2021-10-01"):
+    """Walk-forward features for every finished game, cached; only new game days are added."""
+    path = data.CACHE / "features.parquet"
+    F = pd.read_parquet(path) if path.exists() else None
+    done = set(F.game_id) if F is not None else set()
+    todo = G[(G.date >= first) & G.margin.notna() & ~G.game_id.isin(done)]
+    if len(todo):
+        Fn = build_features(G, pg, first=todo.date.min())
+        Fn = Fn[Fn.game_id.isin(set(todo.game_id))]
+        F = pd.concat([F, Fn], ignore_index=True) if F is not None else Fn
+        F.to_parquet(path)
+    return F
+
+
+def expected_minutes(pg, book, team, d, roster, p_play):
+    """Expected minutes for a roster on date d: recent minutes when he plays x how
+    often he has been playing (last 10 team games) x his chance of playing."""
+    tg = pg[(pg.TEAM_ABBREVIATION == team) & (pg.GAME_DATE < d)].GAME_ID.unique()
+    last10 = set(sorted(tg)[-10:])
+    played = pg[pg.GAME_ID.isin(last10) & (pg.TEAM_ABBREVIATION == team)].groupby("PLAYER_ID").size()
+    out = {}
+    for pid in roster:
+        m = book.asof(pid, d)
+        if m is None:
+            m, freq = 12.0, 0.5
+        else:
+            freq = played.get(pid, 0) / max(len(last10), 1) if last10 else 1.0
+            freq = max(freq, 0.25)
+        out[pid] = m * freq * p_play.get(pid, 1.0)
+    tot = sum(out.values()) or 1.0
+    return {p: 240.0 * v / tot for p, v in out.items() if v > 0}
+
+
+def project_games(P, T, L, games_meta, roster, p_play):
+    """Projected home margins for upcoming games: {(date, home, away): {'pred', 'proj'}}."""
+    G = build_games(P, T, L)
+    pg = player_games(P)
+    F = features_cached(G, pg)
+    D = F.merge(G[["game_id", "margin"]], on="game_id")
+    coef = fit_linear(D[FEATURES].to_numpy(), D.margin.to_numpy())
+    book = MinutesBook(pg)
+    out = {}
+    fits = {}
+    last_game = {}
+    for r in G[G.margin.notna()].itertuples():
+        last_game[r.home] = max(last_game.get(r.home, ""), r.date)
+        last_game[r.away] = max(last_game.get(r.away, ""), r.date)
+    for gm in games_meta:
+        d, h, a = gm["date"], gm["home"], gm["away"]
+        if d not in fits:
+            fits[d] = fit_ratings(G, pg, d)
+        fit = fits[d]
+        mh = expected_minutes(pg, book, h, d, roster.get(h, []), p_play)
+        ma = expected_minutes(pg, book, a, d, roster.get(a, []), p_play)
+        pace = (fit["pace"].get(h, fit["league_pace"]) + fit["pace"].get(a, fit["league_pace"])) / 2
+        rest = lambda t: min((pd.Timestamp(d) - pd.Timestamp(last_game[t])).days - 1, 4) if t in last_game else 3
+        x = np.array([(team_strength(fit, mh) - team_strength(fit, ma)) * pace / 100,
+                      (fit["team"].get(h, 0.0) - fit["team"].get(a, 0.0)) * pace / 100,
+                      float(np.clip(rest(h), 0, 3) - np.clip(rest(a), 0, 3)),
+                      fit["hfa"] * pace / 100])
+        pred = float(np.r_[x, 1.0] @ coef)
+        out[(d, h, a)] = {"pred": pred, "proj": SHRINK * pred}
+    return out
+
+
 def fit_linear(X, y, lam=1.0):
     A = np.c_[X, np.ones(len(X))]
     reg = np.full(A.shape[1], lam)
