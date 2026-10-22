@@ -267,6 +267,8 @@ def main():
         for gm in games:
             gm["week"] = asof[1]
         all_weeks.append({"week": asof[1], "games": games})
+    from . import parlay as PL
+    PL.grade(sched, weekly, set(zip(act.game_id, act.player_id)))   # logged prop parlays, now that games are final
     print("Margin model projections (walk-forward, 2019 on)...")
     D = MG.projections()
     proj = D.set_index("game_id")

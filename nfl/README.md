@@ -22,12 +22,32 @@ git add lol-site/public/nfl_board.json && git commit -m "nfl board" && git push
 
 `--no-props` skips the sportsbooks; `--refresh` re-downloads cached past seasons.
 
+## Sims, spread picks and prop parlays (`nfl/nflsim/`)
+
+From `nfl/`, weekly:
+
+```
+python -m nflsim.run      # the week's games, 5,000 snap-by-snap sims each -> lol-site/public/nfl_sims.json
+python -m nflsim.past     # finished weeks -> nfl_past.json (also grades logged parlays)
+```
+
+- **Spread pick** (`margin.py`): opponent-adjusted EPA ratings, starting QB, rest; the
+  side of the spread the projection (pulled 40% toward a close game) favours. 2021-25
+  regular seasons: 50.3% against closing lines and 50.2% against Tuesday lines (The Odds
+  API history) - no edge at either time.
+- **Prop parlays** (`parlay.py`): per game and per book (FanDuel, DraftKings), the three
+  overs (yards, receptions, pass TDs, anytime TD; alt ladders allowed) most likely to all
+  hit at about +100, and a bigger one at +250 to +450, plus the same across the week's
+  slate. Leg chances blend the sims with the book's price (`blend.json`, fit by
+  `python -m nflsim.props_bt` on real 2025 FanDuel and DraftKings prices). Logged to
+  `lol-site/public/nfl_parlays.json`, graded by `nflsim.past`.
+
 ## Sources
 
 - **nflverse** (free): weekly player stats, snap counts, rosters, injury report
   for 2024-2026, and the schedule from `nflverse/nfldata`. Past seasons are
   cached after the first pull; the current season is re-downloaded each run.
-- **FanDuel / Underdog**: player prop lines for the coming week (passing,
+- **FanDuel / DraftKings / Underdog**: player prop lines for the coming week (passing,
   rushing, receiving, receptions, combos, anytime TD, and alt ladders).
 
 ## Notes

@@ -29,6 +29,7 @@ from nflprops import source as props_source
 
 from . import data, engine, matchups, params as P
 from . import margin as MG
+from . import parlay as PL
 from .fit import fit_week
 
 OUT_JSON = config.ROOT.parent / "lol-site" / "public" / "nfl_sims.json"
@@ -393,6 +394,13 @@ def load_board():
     return {(g["home"], g["away"]): g["id"] for g in b.get("games", [])}, b.get("props", [])
 
 
+def board_games():
+    try:
+        return json.loads(config.BOARD_JSON.read_text(encoding="utf-8")).get("games", [])
+    except (OSError, ValueError):
+        return []
+
+
 def main():
     sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -438,7 +446,7 @@ def main():
     board_ids, props = load_board()
     sched = props_source.schedule()
     sched = sched.set_index("game_id")
-    out_games = []
+    out_games, all_legs, game_par = [], [], {}
     for gi, (g, (sc, st)) in enumerate(zip(games, results)):
         gid = g.meta["game_id"]
         r = sched.loc[gid] if gid in sched.index else None
@@ -447,14 +455,28 @@ def main():
         gp = [p for p in props if p.get("game") == bid]
         s = summarize(g, sc, st, base, gi, gp, market, bid)
         attach_pick(s, proj.loc[gid] if gid in proj.index else None)
+        # prop parlays: three players' overs, per book (FanDuel, DraftKings), from this game's sims
+        s["parlays"] = {}
+        for book in PL.BOOKS:
+            offers = [{"pid": p["pid"], "cat": p["cat"], "line": p["line"], "o": b["o"]}
+                      for p in gp for b in p.get("books", []) if b.get("b") == book and b.get("o") is not None]
+            legs = PL.game_legs(g, st, offers, bid, g.names, book)
+            all_legs += legs
+            if len({lg["pid"] for lg in legs}) >= 3:
+                s["parlays"][book] = PL.game_parlays(legs)
+        if s["parlays"]:
+            game_par[bid] = s["parlays"]
         out_games.append(s)
         pk = (s.get("pick") or {}).get("spread")
         print(f"  {s['away']:>3} @ {s['home']:<3}  proj {s['away']} {s['proj']['away'] if s['proj'] else '?'}"
               f"-{s['proj']['home'] if s['proj'] else '?'} {s['home']}  pick {pk['label'] + ' (edge ' + str(pk['edge']) + ')' if pk else '-'}")
+    slate = PL.slate_parlays(all_legs)
+    kickoffs = {gm["id"]: datetime.fromisoformat(gm["tipoff"]) for gm in board_games() if gm.get("tipoff")}
+    PL.log_picks(f"{asof[0]}-wk{asof[1]:02d}", game_par, slate, kickoffs)
     out = {"meta": {"season": asof[0], "week": asof[1], "sims": args.sims,
                     "generated": datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET"),
-                    "box": BOX},
-           "games": out_games}
+                    "box": BOX, "parlay_bt": PL.backtest_note()},
+           "games": out_games, "slate_parlays": slate}
     tmp = OUT_JSON.with_suffix(".tmp")
     tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     tmp.replace(OUT_JSON)

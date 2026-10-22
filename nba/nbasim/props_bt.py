@@ -1,0 +1,352 @@
+"""Player props against real sportsbook prices.
+
+The Odds API history (python -m nbasim.odds_api --pull) has FanDuel's and
+DraftKings' points / rebounds / assists / PRA ladders an hour before tip for
+a sample of 2025-26 games. Each of those games is simmed from what was known
+before it (rates as of the day, the players who dressed, anchored to the
+closing spread and total) and every line the books offered is graded:
+
+  calibration  how often legs given X% hit: the sims, the recalibrated sims,
+               the book's price, the blend
+  blend        hit ~ logit(price) + logit(sims), fit on half the game days and
+               scored on the other half; refit on all of them -> blend.json
+  value        do overs the blend rates above the price actually pay?
+  parlays      the parlay picker replayed on real prices, per game and daily
+
+    python -m nbasim.props_bt            # sims cached in data/sim/props_bt/
+"""
+import argparse
+import json
+import sys
+import time
+
+import numpy as np
+import pandas as pd
+
+from nbaprops.build import norm_name
+
+from . import data, model as M, odds_api, parlay as PL, params as PR, sim
+from .past import settings
+
+BOOKS = ("fanduel", "draftkings")
+CATS = ("pts", "reb", "ast", "pra")
+OUT = data.CACHE / "props_bt"
+
+
+# ------------------------------------------------------------------ prices + ids
+def prices(season):
+    D = pd.read_parquet(odds_api.CACHE / f"props_{season}.parquet")
+    D = D[D.book.isin(BOOKS) & D.cat.isin(CATS)]
+    # one price per book / game / player / stat / side / line (a ladder can repeat the main line)
+    D = D.groupby(["book", "date", "home", "away", "name", "cat", "side", "line"], as_index=False).price.median()
+    D["d"] = np.where(D.price > 0, 1 + D.price / 100, 1 + 100 / -D.price)
+    D["p_impl"] = 1 / D.d
+    return D
+
+
+def attach_ids(D, G, P):
+    """game_id from (date, home, away); player id by name among that game's box score (else: he sat)."""
+    gid = {(r.date, r.home, r.away): r.game_id for r in G.itertuples()}
+    D = D.assign(game_id=[gid.get(k) for k in zip(D.date, D.home, D.away)])
+    D = D[D.game_id.notna()].copy()
+    box = P[P.GAME_ID.isin(set(D.game_id))]
+    by_name, by_last = {}, {}
+    for r in box.itertuples():
+        k = norm_name(r.PLAYER_NAME)
+        by_name[(r.GAME_ID, k)] = r.PLAYER_ID
+        parts = k.split(" ")
+        by_last.setdefault((r.GAME_ID, parts[-1], parts[0][:1]), []).append(r.PLAYER_ID)
+    season_names = {norm_name(n) for n in P.PLAYER_NAME.unique()}
+    pids, unknown = [], {}
+    for g, n in zip(D.game_id, D.name):
+        k = norm_name(n)
+        pid = by_name.get((g, k))
+        if pid is None:
+            parts = k.split(" ")
+            c = by_last.get((g, parts[-1], parts[0][:1]), [])
+            pid = c[0] if len(c) == 1 else None
+        if pid is None and k not in season_names:
+            unknown[n] = unknown.get(n, 0) + 1
+        pids.append(pid)
+    D["pid"] = pids
+    return D, unknown
+
+
+# ------------------------------------------------------------------ sims
+def sim_games(D, G, P, T, n_sims, workers):
+    """{game_id: {pid: {"on": bool[n], cat: int16[n]}}}, cached per game."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    key = json.dumps({"settings": settings(), "sims": n_sims}, sort_keys=True, default=str)
+    played = P[P.MIN > 0].groupby(["GAME_ID", "TEAM_ABBREVIATION"]).PLAYER_ID.apply(list).to_dict()
+    want = G[G.game_id.isin(set(D.game_id))]
+    out, todo = {}, []
+    for r in want.itertuples():
+        f = OUT / f"{r.game_id}.npz"
+        if f.exists():
+            z = np.load(f, allow_pickle=False)
+            if str(z["key"]) == key:
+                out[r.game_id] = unpack(z)
+                continue
+        todo.append(r)
+    book = PR.PlayerBook(P)
+    by_date = {}
+    for r in todo:
+        by_date.setdefault(r.date, []).append(r)
+    t0 = time.time()
+    for d, rs in sorted(by_date.items()):
+        games = [sim.build_game(book, T, r.date, r.home, r.away,
+                                {r.home: played.get((r.game_id, r.home), []), r.away: played.get((r.game_id, r.away), [])},
+                                neutral=r.neutral) for r in rs]
+        markets = [None if pd.isna(r.home_line) or pd.isna(r.total) else {"spread": -float(r.home_line), "total": float(r.total)}
+                   for r in rs]
+        base = int(pd.Timestamp(d).strftime("%Y%m%d"))
+        sim.anchor(games, markets, workers, base)
+        res = sim.simulate(games, n_sims, workers, base)
+        for r, g, (sc, st) in zip(rs, games, res):
+            arrs = {"key": np.array(key)}
+            for pid, pi in g.pidx.items():
+                arrs[f"{pid}_on"] = st[:, pi * sim.E.NSTAT + sim.E.ACT] == 1
+                for c in CATS:
+                    arrs[f"{pid}_{c}"] = sim.col(st, pi, c).astype(np.int16)
+            np.savez_compressed(OUT / f"{r.game_id}.npz", **arrs)
+            out[r.game_id] = unpack(arrs)
+        print(f"  simmed {d}: {len(rs)} games ({time.time() - t0:.0f}s)", flush=True)
+    return out
+
+
+def unpack(z):
+    g = {}
+    for k in z.keys() if hasattr(z, "keys") else z:
+        if k == "key":
+            continue
+        pid, what = k.rsplit("_", 1)
+        g.setdefault(int(pid), {})[what] = np.asarray(z[k])
+    return g
+
+
+# ------------------------------------------------------------------ legs
+def leg_table(D, S, P):
+    """Every priced line with the sims' chance (raw, recalibrated) and whether it hit."""
+    act = P[P.MIN > 0].drop_duplicates(["GAME_ID", "PLAYER_ID"]).set_index(["GAME_ID", "PLAYER_ID"])
+    rows = []
+    for (g, pid, cat), x in D[D.pid.notna()].groupby(["game_id", "pid", "cat"]):
+        pid = int(pid)
+        arr = S.get(g, {}).get(pid)
+        if arr is None or (g, pid) not in act.index:
+            continue                                         # not simmed / sat out (books void it)
+        y = act.loc[(g, pid)]
+        yv = {"pts": y.PTS, "reb": y.REB, "ast": y.AST, "pra": y.PTS + y.REB + y.AST}[cat]
+        on = arr["on"]
+        v = np.sort(arr[cat][on]) if on.sum() >= 100 else np.sort(arr[cat])
+        p_over = 1 - np.searchsorted(v, x.line.to_numpy(), side="right") / len(v)
+        over = (x.side == "Over").to_numpy()
+        p_sim = np.where(over, p_over, 1 - p_over)
+        cal = np.array([PL.calibrate(cat, float(q)) for q in p_over])
+        p_cal = np.where(over, cal, 1 - cal)
+        hit = np.where(over, yv > x.line.to_numpy(), yv < x.line.to_numpy())
+        rows.append(x.assign(pid=pid, p_sim=p_sim, p_cal=p_cal, hit=hit.astype(float), actual=float(yv),
+                             play=float(on.mean()), mins=float(arr.get("min", np.array([np.nan])).mean())))
+    return pd.concat(rows, ignore_index=True)
+
+
+# ------------------------------------------------------------------ the blend
+def lg(p):
+    p = np.clip(p, 1e-4, 1 - 1e-4)
+    return np.log(p / (1 - p))
+
+
+def logit_fit(X, y, l2=1e-4):
+    X1 = np.c_[np.ones(len(X)), X]
+    w = np.zeros(X1.shape[1])
+    for _ in range(60):
+        p = 1 / (1 + np.exp(-(X1 @ w)))
+        g = X1.T @ (y - p) - l2 * w
+        H = (X1 * (p * (1 - p))[:, None]).T @ X1 + l2 * np.eye(len(w))
+        step = np.linalg.solve(H, g)
+        w += step
+        if np.abs(step).max() < 1e-9:
+            break
+    return w
+
+
+def predict(w, X):
+    return 1 / (1 + np.exp(-(np.c_[np.ones(len(X)), X] @ w)))
+
+
+def scores(p, y):
+    p = np.clip(p, 1e-4, 1 - 1e-4)
+    return {"logloss": float(-(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()), "brier": float(((p - y) ** 2).mean())}
+
+
+MODELS = {"price": ["l_impl"], "sims": ["l_cal"], "blend": ["l_impl", "l_cal"]}
+
+
+def crossfit(L):
+    """Two folds by game day (alternating): each half scored with fits from the other half."""
+    days = sorted(L.date.unique())
+    fold = {d: i % 2 for i, d in enumerate(days)}
+    L = L.assign(fold=L.date.map(fold), l_impl=lg(L.p_impl), l_cal=lg(L.p_cal))
+    for name, cols in MODELS.items():
+        L[f"p_{name}"] = np.nan
+        for book in BOOKS:
+            for f in (0, 1):
+                tr = (L.book == book) & (L.fold != f)
+                te = (L.book == book) & (L.fold == f)
+                w = logit_fit(L.loc[tr, cols].to_numpy(), L.loc[tr, "hit"].to_numpy())
+                L.loc[te, f"p_{name}"] = predict(w, L.loc[te, cols].to_numpy())
+    return L
+
+
+# ------------------------------------------------------------------ parlays replayed
+def replay(L, S, prob, book):
+    """Per game and per day: the picker's safe/big parlays on this book's overs, graded."""
+    x = L[(L.book == book) & (L.side == "Over") & (L.play >= PL.MIN_PLAY) & L.d.between(*PL.LEG_ODDS)]
+    out = []
+    by_day = {}
+    for g, xg in x.groupby("game_id"):
+        legs = []
+        for r in xg.itertuples():
+            arr = S[g][r.pid]
+            mins = arr.get("min")
+            legs.append({"gid": g, "pid": r.pid, "n": r.name, "t": "", "cat": r.cat, "line": r.line, "main": False,
+                         "o": int(round(r.price)), "d": r.d, "p_sim": r.p_sim, "p_cal": r.p_cal, "p_fd": r.p_impl,
+                         "p": getattr(r, prob), "hit": r.hit,
+                         "_hit": (arr[r.cat] > r.line) & arr["on"], "_on": arr["on"]})
+        by_day.setdefault(xg.date.iloc[0], []).extend(legs)
+        pruned = PL.prune(legs)
+        for kind, w in PL.WINDOWS.items():
+            par = PL.choose(pruned, w, same_game=True)
+            if par:
+                out.append(grade_par(par, legs, "game", kind, xg.date.iloc[0]))
+    for d, legs in by_day.items():
+        games = {}
+        for lg_ in legs:
+            games.setdefault(lg_["gid"], []).append(lg_)
+        if len(games) < 3:
+            continue
+        pool = []
+        for v in games.values():
+            pool += sorted(PL.prune(v), key=lambda q: -q["p"] * q["d"])[:12]
+        for kind, w in PL.WINDOWS.items():
+            par = PL.choose(pool, w, same_game=False)
+            if par:
+                out.append(grade_par(par, legs, "daily", kind, d))
+    return pd.DataFrame(out)
+
+
+def grade_par(par, legs, scope, kind, d):
+    hit = {(lg_["gid"], lg_["pid"], lg_["cat"], lg_["line"]): lg_["hit"] for lg_ in legs}
+    won = all(hit[(q["gid"], q["pid"], q["cat"], q["line"])] == 1 for q in par["legs"])
+    return {"scope": scope, "kind": kind, "date": d, "p": par["p"], "p_book": par["p_fd"], "d": par["d"], "won": won,
+            "legs": " | ".join(f"{q['n']} {q['line'] + 0.5:g}+ {q['cat']} ({q['o']:+d})" for q in par["legs"])}
+
+
+def summarize_parlays(R):
+    rows = []
+    for (scope, kind), x in R.groupby(["scope", "kind"]):
+        units = np.where(x.won, x.d - 1, -1.0)
+        rows.append({"scope": scope, "kind": kind, "n": len(x), "won": int(x.won.sum()), "hit": float(x.won.mean()),
+                     "expected": float(x.p.mean()), "book_says": float(x.p_book.mean()), "odds": float(x.d.mean()),
+                     "roi": float(units.mean())})
+    return rows
+
+
+# ------------------------------------------------------------------ main
+def main():
+    sys.stdout.reconfigure(errors="replace")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--season", default="2025-26")
+    ap.add_argument("--sims", type=int, default=5000)
+    ap.add_argument("--workers", type=int, default=15)
+    args = ap.parse_args()
+    t0 = time.time()
+    i = data.SEASONS.index(args.season)
+    seasons = data.SEASONS[max(0, i - 1):i + 1]
+    P, T, L0 = data.player_logs(seasons), data.team_logs(seasons), data.all_lines(seasons)
+    G = M.build_games(P, T, L0)
+    D, unknown = attach_ids(prices(args.season), G, P)
+    print(f"{len(D):,} prices on {D.game_id.nunique()} games; matched players on {D.pid.notna().mean():.1%} "
+          f"(the rest sat out or have unmatched names: {sorted(unknown.items(), key=lambda t: -t[1])[:8]})")
+    S = sim_games(D, G, P, T, args.sims, args.workers)
+    L = leg_table(D, S, P)
+    print(f"{len(L):,} graded lines ({(L.side == 'Over').mean():.0%} overs), {time.time() - t0:.0f}s")
+    L = crossfit(L)
+    rep = {"season": args.season, "games": int(L.game_id.nunique()), "lines": int(len(L))}
+
+    print("\nOUT-OF-SAMPLE SCORE (lower is better; folds by game day)")
+    rep["scores"] = {}
+    for book in BOOKS:
+        x = L[L.book == book]
+        s = {name: scores(x[f"p_{name}"].to_numpy(), x.hit.to_numpy()) for name in MODELS}
+        s["raw price"] = scores(x.p_impl.to_numpy(), x.hit.to_numpy())
+        s["raw sims"] = scores(x.p_cal.to_numpy(), x.hit.to_numpy())
+        rep["scores"][book] = s
+        print(f"  {book:<10} " + "  ".join(f"{k} {v['logloss']:.4f}/{v['brier']:.4f}" for k, v in s.items()))
+
+    print("\nCALIBRATION, overs (chance given -> how often it hit)")
+    bins = [0, .3, .5, .6, .7, .8, .85, .9, .95, 1]
+    ov = L[L.side == "Over"]
+    rep["calibration"] = {}
+    for col in ("p_impl", "p_sim", "p_cal", "p_price", "p_blend"):
+        b = ov.groupby(pd.cut(ov[col], bins), observed=True).agg(p=(col, "mean"), hit=("hit", "mean"), n=("hit", "size"))
+        rep["calibration"][col] = [{"p": round(r.p, 3), "hit": round(r.hit, 3), "n": int(r.n)} for r in b.itertuples()]
+        print(f"  {col:<8} " + "  ".join(f"{r.p:.2f}->{r.hit:.2f}" for r in b.itertuples()))
+
+    print("\nVALUE: overs the model rates above the price (flat 1 unit each, out of sample)")
+    rep["value"] = {}
+    for book in BOOKS:
+        x = ov[ov.book == book]
+        for name in ("price", "sims", "blend"):
+            ev = x[f"p_{name}"] * x.d - 1
+            for th in (0.0, 0.05, 0.10):
+                sel = x[ev > th]
+                if len(sel) < 30:
+                    continue
+                roi = float(np.where(sel.hit == 1, sel.d - 1, -1).mean())
+                rep["value"][f"{book}_{name}_{th}"] = {"n": int(len(sel)), "hit": float(sel.hit.mean()), "roi": roi}
+                print(f"  {book:<10} {name:<6} EV>{th:.0%}: {len(sel):>6} bets  hit {sel.hit.mean():.1%}  ROI {roi:+.1%}")
+        allroi = float(np.where(x.hit == 1, x.d - 1, -1).mean())
+        print(f"  {book:<10} every over: {len(x)} bets  ROI {allroi:+.1%}")
+
+    print("\nPARLAYS REPLAYED ON REAL PRICES (same-game ROI uses the legs' prices multiplied: the book's own SGP price is usually lower)")
+    rep["parlays"] = {}
+    for book in BOOKS:
+        for prob in ("p_blend", "p_price", "p_sims"):
+            R = replay(L, S, prob, book)
+            if R.empty:
+                continue
+            rows = summarize_parlays(R)
+            rep["parlays"][f"{book}_{prob}"] = rows
+            for r in rows:
+                print(f"  {book:<10} {prob:<8} {r['scope']:<5} {r['kind']:<4} n={r['n']:>3}  won {r['won']:>3} "
+                      f"({r['hit']:.0%}; expected {r['expected']:.0%}, book {r['book_says']:.0%})  avg odds {r['odds']:.2f}  ROI {r['roi']:+.1%}")
+            if prob == "p_blend":
+                R.to_csv(OUT / f"parlays_{book}.csv", index=False)
+
+    # the blend for live use: refit on every day, per book
+    cols = MODELS["blend"]
+    blend = {}
+    for book in BOOKS:
+        x = L[L.book == book]
+        w = logit_fit(x[cols].to_numpy(), x.hit.to_numpy())
+        blend[book] = {"a": round(float(w[0]), 4), "b_price": round(float(w[1]), 4), "b_sims": round(float(w[2]), 4),
+                       "n": int(len(x)), "season": args.season}
+    blend["backtest"] = {}
+    for code, book, label in (("FD", "fanduel", "FanDuel"), ("DK", "draftkings", "DraftKings")):
+        bt = {"book": label, "season": args.season, "games": rep["games"]}
+        for r in rep["parlays"].get(f"{book}_p_blend", []):
+            scope = "slate" if r["scope"] == "daily" else "game"
+            bt[f"{scope}_{r['kind']}"] = {k: r[k] for k in ("n", "won", "hit", "expected", "roi")}
+        bt["note"] = (f"Same-game returns use the three prices multiplied; {label}'s own same-game price is usually "
+                      "lower, so the real return is a little worse.")
+        blend["backtest"][code] = bt
+    PL.BLEND_PATH.write_text(json.dumps(blend, indent=1))
+    rep["blend"] = blend
+    print(f"\nblend.json: {blend}")
+    (OUT / "report.json").write_text(json.dumps(rep, indent=1, default=float))
+    L.drop(columns=["l_impl", "l_cal"]).to_parquet(OUT / "legs.parquet")
+    print(f"done in {time.time() - t0:.0f}s")
+
+
+if __name__ == "__main__":
+    main()

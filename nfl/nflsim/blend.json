@@ -1,0 +1,50 @@
+{
+ "fanduel": {
+  "a": -0.2183,
+  "b_price": 0.8332,
+  "b_sims": 0.1574,
+  "n": 26549,
+  "season": 2025
+ },
+ "draftkings": {
+  "a": -0.2141,
+  "b_price": 0.8871,
+  "b_sims": 0.1332,
+  "n": 33250,
+  "season": 2025
+ },
+ "backtest": {
+  "book": "FanDuel",
+  "season": 2025,
+  "games": 104,
+  "game_big": {
+   "n": 103,
+   "won": 28,
+   "hit": 0.27184466019417475,
+   "expected": 0.2605417475728155,
+   "roi": -0.045126213592233025
+  },
+  "game_safe": {
+   "n": 103,
+   "won": 47,
+   "hit": 0.4563106796116505,
+   "expected": 0.48349320388349515,
+   "roi": -0.12903883495145638
+  },
+  "slate_big": {
+   "n": 4,
+   "won": 1,
+   "hit": 0.25,
+   "expected": 0.308975,
+   "roi": -0.11850000000000005
+  },
+  "slate_safe": {
+   "n": 4,
+   "won": 0,
+   "hit": 0.0,
+   "expected": 0.5443,
+   "roi": -1.0
+  },
+  "note": "Same-game returns use the three prices multiplied; FanDuel's own same-game price is usually lower, so the real return is a little worse."
+ }
+}

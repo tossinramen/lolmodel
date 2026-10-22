@@ -46,7 +46,8 @@ def _old_index():
 
 def settings():
     """What the cached sims depend on (the spread model's picks are recomputed every run)."""
-    return {"engine": [E.MIN_SD, E.PACE_SD, E.FORM_SD, E.BLOWOUT, E.BLOWOUT_STARTER, E.ROTATION], "v": 2}
+    return {"engine": [E.MIN_SD, E.PACE_SD, E.FORM_SD, E.BLOWOUT, E.BLOWOUT_STARTER, E.ROTATION,
+                       E.AST_2, E.AST_3, E.P_STEAL, E.P_BLOCK, E.P_TEAM_REB, E.P_EXIT, PR.MIN_PULL], "v": 3}
 
 
 def week_of(d):
@@ -205,6 +206,9 @@ def main():
            "picks": picks if cur else None, "picks_by_season": by_season, "long_run": long_run, "props_check": props, "rule": {"shrink": M.SHRINK},
            "weeks": weeks[::-1]}
     OUT_JSON.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+    from . import parlay as PL
+    for k, r in PL.record(PL.grade(P)).items():              # logged prop parlays, now that games are final
+        print(f"  parlays {k:<11} {r['w']}-{r['l']}  (expected {r['expected']:.0%})  units {r['units']:+.2f}")
     from .seal import seal_all
     seal_all()                               # readable only with the password (see seal.py)
     sp = picks["spread"]

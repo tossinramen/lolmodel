@@ -23,6 +23,7 @@ from nbaprops import config
 
 from . import data, engine as E, model as M
 from . import params as PR
+from . import parlay as PL
 from . import sim
 
 OUT_JSON = config.ROOT.parent / "lol-site" / "public" / "nba_sims.json"
@@ -234,19 +235,39 @@ def main():
     print(f"  simulated in {time.time() - t0:.0f}s")
     # spread model: ratings as of today, the availability-weighted rosters
     proj = M.project_games(P, T, L, games_meta, roster, {k: v for k, v in inj.items()})
-    out_games = []
+    out_games, all_legs, game_par = [], [], {}
     for g, meta, mk, (sc, st) in zip(games, metas, markets, res):
         props = [p for p in board.get("props", []) if p.get("game") == meta["id"]]
         s = summarize(g, sc, st, meta, props, mk, names, pos)
         pr = proj.get((meta["date"], meta["home"], meta["away"]))
         attach_pick(s, pr["proj"] if pr else None, pr["pred"] if pr else 0.0)
+        # prop parlays: three players' overs, per book (FanDuel, DraftKings), from this game's sims
+        s["parlays"] = {}
+        for book in PL.BOOKS:
+            legs = PL.game_legs(g, st, props, names, meta["id"], book)
+            all_legs += legs
+            if len({lg["pid"] for lg in legs}) >= 3:
+                s["parlays"][book] = PL.game_parlays(legs)
+        if s["parlays"]:
+            game_par[meta["id"]] = s["parlays"]
         out_games.append(s)
         pk = (s.get("pick") or {}).get("spread")
+        safe = (s["parlays"].get("FD") or {}).get("safe")
         print(f"  {s['away']:>3} @ {s['home']:<3}  sim {s['score']['away']['m']}-{s['score']['home']['m']}"
-              f"  pick {pk['label'] + ' (edge ' + str(pk['edge']) + ')' if pk else '-'}")
+              f"  pick {pk['label'] + ' (edge ' + str(pk['edge']) + ')' if pk else '-'}"
+              + (f"  parlay {safe['odds']:+d} {safe['p']:.0%}" if safe else ""))
+    daily = PL.daily_parlays(all_legs)
+    tipoffs = {gm["id"]: datetime.fromisoformat(gm["tipoff"].replace("Z", "+00:00")) for gm in games_meta if gm.get("tipoff")}
+    PL.log_picks(game_par, daily, tipoffs, all_legs)
+    for d, books in daily.items():
+        for book, pars in books.items():
+            for kind, par in pars.items():
+                if par:
+                    print(f"  daily {d} {book} {kind}: {par['odds']:+d}, {par['p']:.0%} - "
+                          + "; ".join(f"{lg['n']} {lg['line'] + 0.5:g}+ {lg['cat']}" for lg in par["legs"]))
     out = {"meta": {"sport": "nba", "sims": args.sims, "generated": datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET"),
-                    "box": BOX, "date": games_meta[0]["date"]},
-           "games": out_games}
+                    "box": BOX, "date": games_meta[0]["date"], "parlay_bt": PL.backtest_note()},
+           "games": out_games, "daily_parlays": daily}
     tmp = OUT_JSON.with_suffix(".tmp")
     tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     tmp.replace(OUT_JSON)

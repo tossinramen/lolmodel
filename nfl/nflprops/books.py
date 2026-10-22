@@ -1,4 +1,4 @@
-"""NFL player prop lines from FanDuel and Underdog.
+"""NFL player prop lines from FanDuel, DraftKings and Underdog.
 
 The same unofficial JSON feeds the NBA board reads, pointed at football. Every
 offer is normalized to:
@@ -160,10 +160,85 @@ def fanduel():
     return offers
 
 
+# ---------------------------------------------------------------- DraftKings
+DK_BASE = "https://sportsbook-nash.draftkings.com/api/sportscontent/dkusnj/v1/leagues"
+DK_HEADERS = {"Accept": "*/*", "Accept-Language": "en-US,en;q=0.9", "Origin": "https://sportsbook.draftkings.com",
+              "Referer": "https://sportsbook.draftkings.com/", "sec-fetch-site": "same-site", "sec-fetch-mode": "cors"}
+DK_NFL = 88808
+# (category, subcategory) -> stat. The O/U subcategories are main lines; the rest "X+" milestones (alt).
+DK_SUBCATS = {(1000, 9524): "pyd", (1000, 16569): "pyd", (1000, 9525): "ptd", (1000, 16568): "ptd",
+              (1000, 9522): "cmp", (1000, 16889): "cmp", (1000, 9517): "att", (1000, 15937): "int",
+              (1000, 9532): "pry", (1342, 14114): "reyd", (1342, 16570): "reyd", (1342, 14115): "rec",
+              (1342, 16821): "rec", (1001, 9514): "ryd", (1001, 16571): "ryd", (1001, 9523): "rry",
+              (1001, 16572): "rry", (1001, 9518): "car"}
+DK_MAIN = {9524, 9525, 9522, 9517, 15937, 9532, 14114, 14115, 9514, 9523, 9518}
+DK_TD = (1003, 12438)        # TD scorer: "Anytime TD Scorer" (1+) and "2+ TDs" markets
+
+
+def _dk_get(path):
+    r = SESSION.get(f"{DK_BASE}/{path}", headers=DK_HEADERS, timeout=60)
+    r.raise_for_status()
+    return r.json()
+
+
+def _dk_team(nick):
+    return next((code for full, code in config.TEAMS.items() if nick and full.endswith(nick)), None)
+
+
+def _dk_events(j, now, horizon):
+    events = {}
+    for e in j.get("events", []):
+        start = datetime.fromisoformat(e["startEventDate"][:19] + "+00:00")
+        if not now < start < horizon:
+            continue
+        teams = {p.get("venueRole"): _dk_team(p.get("metadata", {}).get("rosettaTeamName") or "")
+                 for p in e.get("participants", [])}
+        if teams.get("Home") and teams.get("Away"):
+            events[e["id"]] = {"away": teams["Away"], "home": teams["Home"], "tipoff": start.isoformat()}
+    return events
+
+
+def draftkings():
+    now = datetime.now(timezone.utc)
+    horizon = now + timedelta(days=config.LOOKAHEAD_DAYS + 1)
+    odds_of = lambda s: _american(s.get("displayOdds", {}).get("american", "").replace("−", "-"))
+    offers = []
+    for (cat, sub), stat in list(DK_SUBCATS.items()) + [(DK_TD, "td")]:
+        try:
+            j = _dk_get(f"{DK_NFL}/categories/{cat}/subcategories/{sub}")
+        except (requests.RequestException, ValueError) as e:
+            print(f"  DraftKings {stat} ({sub}): {e}")
+            continue
+        events = _dk_events(j, now, horizon)
+        markets = {m["id"]: m for m in j.get("markets", []) if m.get("eventId") in events and m.get("subcategoryId") == sub}
+        sides = {}
+        for s in j.get("selections", []):
+            m = markets.get(s.get("marketId"))
+            name = ((s.get("participants") or [{}])[0]).get("name")
+            if not m or not name:
+                continue
+            base = {"book": "DK", "name": name, "cat": stat, **events[m["eventId"]], "pos": ""}
+            if stat == "td":
+                line = {"Anytime TD Scorer": 0.5, "2+ TDs": 1.5}.get(m.get("name"))
+                if line is not None:
+                    offers.append({**base, "line": line, "over": odds_of(s), "under": None, "main": line == 0.5})
+            elif sub in DK_MAIN:
+                if s.get("points") is not None and s.get("outcomeType") in ("Over", "Under"):
+                    sides.setdefault((name, float(s["points"]), m["eventId"]), dict(base))[s["outcomeType"]] = odds_of(s)
+            elif s.get("milestoneValue") is not None:
+                offers.append({**base, "line": float(s["milestoneValue"]) - 0.5, "over": odds_of(s), "under": None,
+                               "main": False})
+        for (name, line, _), v in sides.items():
+            offers.append({**{k: v[k] for k in ("book", "name", "cat", "away", "home", "tipoff", "pos")},
+                           "line": line, "over": v.get("Over"), "under": v.get("Under"), "main": True})
+        time.sleep(0.3)
+    return offers
+
+
 def fetch_all():
     """All offers from every book that responds; failures are reported, not raised."""
     offers = []
-    for name, fn in [("Underdog", underdog), ("FanDuel", fanduel)]:
+    for name, fn in [("Underdog", underdog), ("FanDuel", fanduel), ("DraftKings", draftkings)]:
         try:
             got = fn()
             print(f"  {name}: {len(got)} lines")

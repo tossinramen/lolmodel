@@ -546,3 +546,27 @@
 
 .nba-root .sim-lock { display: flex; align-items: center; gap: 10px; padding: 40px 20px; justify-content: center; flex-wrap: wrap; }
 .nba-root .sim-lock input { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 160px; }
+
+/* ---- prop parlays */
+.nba-root .parl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.nba-root .parl-card { border: 2px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.nba-root .parl-card.g { border-color: rgba(63,191,106,.8); background: rgba(63,191,106,.10); }
+.nba-root .parl-card.r { border-color: rgba(232,64,87,.6); background: rgba(232,64,87,.06); }
+.nba-root .parl-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.nba-root .parl-head small { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.nba-root .parl-head > b { font-size: 19px; color: var(--accent); }
+.nba-root .parl-head .parl-p { font-size: 16px; color: var(--text); }
+.nba-root ol.parl-legs { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.nba-root ol.parl-legs li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--line); }
+.nba-root .parl-leg, .nba-root .parl-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nba-root .parl-line { color: var(--accent); font-weight: 700; }
+.nba-root .parl-odds { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nba-root .parl-res { white-space: nowrap; }
+.nba-root .parl-daily { padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.nba-root .parl-daily-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; font-size: 14px; }
+.nba-root .parl-daily-head .seg button { padding: 3px 10px; font-size: 13px; }
+.nba-root .parl-hist { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.nba-root .parl-day { font-size: 12px; margin-bottom: 2px; }
+@media (max-width: 760px) {
+  .nba-root .parl-grid, .nba-root .parl-hist { grid-template-columns: 1fr; }
+}

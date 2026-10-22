@@ -4,7 +4,7 @@
 
 import { sportProfile } from "./sport";
 
-export const BOOKS = { FD: "FanDuel", UD: "Underdog" };
+export const BOOKS = { FD: "FanDuel", DK: "DraftKings", UD: "Underdog" };
 
 export const normalize = s => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 

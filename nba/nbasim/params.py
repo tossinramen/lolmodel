@@ -7,6 +7,7 @@ from .engine import P_AND1
 GAME_HL = 15.0            # games: half-life of a player's rates
 N_GAMES = 60              # look back this many games at most
 MIN_HL = 8.0              # games: half-life of the minutes projection
+MIN_PULL = (18.0, 0.92)   # recent minutes overstate the big roles: pulled toward 18 (backtest: real = 0.91 x sim + 1.6)
 SHRINK = {"fg2": (0.535, 80.0), "fg3": (0.360, 120.0), "ft": (0.780, 40.0)}   # (league, attempts of prior)
 COLS = ["MIN", "PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "AST", "STL", "BLK", "TOV"]
 
@@ -42,6 +43,7 @@ class PlayerBook:
         wm = 0.5 ** (age / MIN_HL)
         m_recent = X[:, 0]
         min_proj = float(np.average(m_recent, weights=wm))
+        min_proj = MIN_PULL[0] + MIN_PULL[1] * (min_proj - MIN_PULL[0]) if min_proj > MIN_PULL[0] else min_proj
         min_sd = float(np.sqrt(np.average((m_recent - min_proj) ** 2, weights=wm))) if len(X) > 2 else 6.0
         return {
             "min": min_proj, "min_sd": min(min_sd, 9.0),

@@ -80,7 +80,37 @@ sims' median for each posted line (green = sims go over, red = under).
 - **Data** (`data.py`, cached in `nba/data/sim/`): stats.nba.com player and team logs
   2019-20 on, ESPN closing spreads/totals/moneylines for every game.
 - `python -m nbasim.model` re-runs the walk-forward evaluation; `python -m nbasim.tune`
-  grids its settings; `python -m nbasim.backtest` grades the player lines.
+  grids its settings; `python -m nbasim.backtest` grades the player lines (and refits
+  the over-line calibration: `python -m nbasim.parlay --fit`).
+
+### Prop parlays (`parlay.py`)
+
+Every game gets two parlays per book (FanDuel, DraftKings - the board scrapes both for
+free): **safe** (the three overs most likely to all hit at about +100) and **bigger**
+(+250 to +450), plus the same two across the day's slate (three different games).
+Legs are points / rebounds / assists and their combos, main or alt lines, three
+different players. A leg's chance blends the sims (recalibrated - they run a little hot
+on overs) with the book's own price, weighted by a logistic fit on a season of real
+prices and results (`blend.json`); the parlay's chance multiplies the legs' and adjusts
+for how often they hit together in the sims. Picks are logged to
+`lol-site/public/nba_parlays.json` before tip-off and graded by `nbasim.past`.
+
+### Historical odds (`odds_api.py`, The Odds API)
+
+Used only for backtests - the daily board never spends credits. Key: `ODDS_API_KEY` in
+the repo's `.env`. Every response is cached in `nba/data/odds_api/` (paid once; cost per
+call in `ledger.csv`). Pulled, an hour before tip, for FanDuel, DraftKings, Pinnacle and
+seven other books:
+
+| File | What |
+|---|---|
+| `nba/data/odds_api/props_2025-26.parquet` | 224 games (30 game days): points, rebounds, assists, PRA alt ladders. Columns: date, event, home, away, book, market, alt, cat, name, side (Over/Under), line, price (American), snap (time of the snapshot) |
+| `nfl/data/odds_api/props_2025.parquet` | 104 games (weeks 3-15, odd): pass / rush / receiving yards, receptions, pass TDs (alt ladders), anytime TD; same columns + week |
+| `nfl/data/odds_api/props_lines_open.parquet` | Tuesday spreads, every 2021-25 week: season, week, home, away, book, home_line, price |
+
+`python -m nbasim.props_bt` sims every priced game from what was known before it and
+grades every line (calibration, the blend fit, whether value overs pay, the parlay picker
+replayed on real prices); it writes `blend.json`.
 
 ## Columns
 

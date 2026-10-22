@@ -15,7 +15,9 @@ Each sim of a game:
 The result is a full box score per sim, so a player's points, rebounds,
 assists, threes and the team score all come out of the same game.
 """
+import json
 import math
+import os
 import random
 from bisect import bisect_left
 from itertools import accumulate
@@ -31,11 +33,18 @@ PACE_SD = 4.0            # possessions per team
 FORM_SD = 0.025          # per-game shooting form (multiplier sd) per side
 BLOWOUT = 18             # margin entering the 4th that empties the benches
 BLOWOUT_STARTER = 0.45   # starters' share of their usual floor time once it's out of hand
-AST_2, AST_3 = 0.52, 0.82
-P_STEAL = 0.52           # turnovers that are steals
-P_BLOCK = 0.115          # missed twos that were blocked
+AST_2, AST_3 = 0.538, 0.848
+P_STEAL = 0.60           # turnovers that are steals
+P_BLOCK = 0.20           # missed twos that were blocked
 P_AND1 = 0.022           # made shots with a free throw added
+P_TEAM_REB = 0.10        # missed shots no player is credited with rebounding (team rebounds)
+P_EXIT = 0.02            # a player who plays leaves early (injury, fouls, illness)...
+EXIT_KEEP = (0.1, 0.6)   # ...keeping this share of his minutes
 ROTATION = 11            # most players a side uses in a game (the drawn minutes' top 11 play)
+# (the box-score rates above are matched to 2025-26 team totals: python -m nbasim.backtest)
+
+# dev hook: NBASIM_ENGINE='{"P_BLOCK": 0.2}' overrides constants in every worker process
+globals().update(json.loads(os.environ.get("NBASIM_ENGINE") or "{}"))
 
 
 class Side:
@@ -66,7 +75,10 @@ class Game:
                 out.append(0.0)
                 continue
             sd = math.hypot(p["min_sd"], MIN_SD * p["min"])
-            out.append(min(max(R.gauss(p["min"], sd), 0.0), 44.0) if p["min"] > 0 else 0.0)
+            m = min(max(R.gauss(p["min"], sd), 0.0), 44.0) if p["min"] > 0 else 0.0
+            if m > 0 and R.random() < P_EXIT:
+                m *= R.uniform(*EXIT_KEEP)
+            out.append(m)
         starter = [p.get("starter", False) for p in P]
         if not any(starter):                     # no lineup: the five biggest projected roles start
             for j in sorted(range(len(P)), key=lambda j: -P[j]["min"])[:5]:
@@ -113,11 +125,15 @@ class Game:
                 ms = [m * 240.0 / tot for m in ms]
             P = sides[si].players
             share = [m / 48.0 for m in ms]
+            # a passer can't assist his own basket, so a scorer's assist weight is scaled
+            # up by the share of the team's shots he doesn't take (else stars come out low)
+            fg = [sh * p["use"] * max(1.0 - p["p_tov"] - p["p_ft"], 0.0) for sh, p in zip(share, P)]
+            fg_tot = sum(fg) or 1.0
             return {
                 "use": list(accumulate(sh * p["use"] for sh, p in zip(share, P))),
                 "oreb": list(accumulate(sh * p["oreb"] for sh, p in zip(share, P))),
                 "dreb": list(accumulate(sh * p["dreb"] for sh, p in zip(share, P))),
-                "ast": [sh * p["ast"] for sh, p in zip(share, P)],
+                "ast": [sh * p["ast"] / max(1.0 - f / fg_tot, 0.4) for sh, p, f in zip(share, P, fg)],
                 "stl": list(accumulate(sh * p["stl"] for sh, p in zip(share, P))),
                 "blk": list(accumulate(sh * p["blk"] for sh, p in zip(share, P))),
                 "min": ms,
@@ -188,15 +204,16 @@ class Game:
                     k = pick(wd["blk"])
                     if k is not None:
                         stats[self.pidx[D[k]["pid"]] * NSTAT + BLK] += 1
-                # rebound
+                # rebound (a team rebound changes nothing but whose name goes in the box)
+                credit = R.random() >= P_TEAM_REB
                 if R.random() < tm["oreb_pct"]:
-                    k = pick(w["oreb"])
+                    k = pick(w["oreb"]) if credit else None
                     if k is not None:
                         ii = self.pidx[P[k]["pid"]] * NSTAT
                         stats[ii + OREB] += 1
                         stats[ii + REB] += 1
                     continue
-                k = pick(wd["dreb"])
+                k = pick(wd["dreb"]) if credit else None
                 if k is not None:
                     ii = self.pidx[D[k]["pid"]] * NSTAT
                     stats[ii + DREB] += 1

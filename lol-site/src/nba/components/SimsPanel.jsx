@@ -135,11 +135,13 @@ function ThisWeek() {
   return (
     <>
       <div className="sim-sub dim">{sport === "nba" ? `${dateLabel(sims.meta.date)} on` : `week ${sims.meta.week}`} · {sims.meta.sims.toLocaleString()} sims per game, anchored to the market spread and total · updated {sims.meta.generated}</div>
+      {sims.daily_parlays && Object.keys(sims.daily_parlays).length > 0 && <SlateParlays slates={sims.daily_parlays} bt={sims.meta.parlay_bt} />}
+      {sims.slate_parlays && <SlateParlays slates={{ [`Week ${sims.meta.week}`]: sims.slate_parlays }} bt={sims.meta.parlay_bt} />}
       <div className="sim-body">
         <nav className="sim-list">
           {games.map(x => <GameCard key={x.id} x={x} on={x === g} onClick={() => setSel(x.id)} />)}
         </nav>
-        {g && <GameDetail key={g.id} g={g} />}
+        {g && <GameDetail key={g.id} g={g} bt={sims.meta.parlay_bt} />}
       </div>
     </>
   );
@@ -148,6 +150,7 @@ function ThisWeek() {
 function Mark({ r }) {
   if (!r) return null;
   if (r === "P") return <span className="dim">PUSH</span>;
+  if (r === "V") return <span className="dim">VOID</span>;
   return <span className={r === "W" ? "pos" : "neg"}>{r === "W" ? "WIN" : "LOSS"}</span>;
 }
 
@@ -162,6 +165,7 @@ function GameCard({ x, on, onClick }) {
       <div className="sim-card-picks">
         <div className="pick"><small>Pick</small><span><b>{sp ? sp.label : "no line"}</b>{sp ? <span className="dim"> · edge {sp.edge}</span> : null}</span><Mark r={sp?.result} /></div>
         <div className="pick"><small>Projected</small><span className="dim">{projText(x)}</span></div>
+        {cardParlay(x) && <div className="pick"><small>Parlay</small><span><b>{odds(cardParlay(x).odds)}</b><span className="dim"> · {pct(cardParlay(x).p)} to hit</span></span><Mark r={cardParlay(x).result} /></div>}
         {a && <div className="pick"><small>Final</small><span>{x.away} {a.away} – {a.home} {x.home}</span></div>}
       </div>
     </button>
@@ -217,7 +221,7 @@ function WinBar({ g, big }) {
   );
 }
 
-function GameDetail({ g, rule }) {
+function GameDetail({ g, rule, parlays, bt }) {
   const sport = useContext(SportCtx);
   const nba = sport === "nba";
   const m = g.market || {};
@@ -245,6 +249,7 @@ function GameDetail({ g, rule }) {
       </section>
 
       {g.pick && <PickBox g={g} rule={rule} />}
+      {hasParlays(g.parlays || parlays) && <ParlayBox sets={g.parlays || parlays} bt={bt} />}
 
       <section className="sim-charts">
         <div className="panelbox">
@@ -535,6 +540,7 @@ function PastResults() {
   const sport = useContext(SportCtx);
   const nba = sport === "nba";
   const [past, err] = useJson(`/${sport}_past.json`);
+  const [plog] = useJson(`/${sport}_parlays.json`);
   // "season" shows the season record; otherwise a week's games
   const [week, setWeek] = useState(null);
   const [season, setSeason] = useState(null);
@@ -575,7 +581,7 @@ function PastResults() {
         <span className="dim sim-weeknote">{past.meta.sims.toLocaleString()} sims per game, using only what was known before {nba ? "tip-off" : "kickoff"}</span>
       </div>
       {wk === "season" ? (
-        <div className="sim-body"><PastSummary past={past} season={curSeason} /></div>
+        <div className="sim-body"><PastSummary past={past} season={curSeason} plog={plog} /></div>
       ) : wkObj?.file && !wkObj.games && !wkData ? (
         <p className="dim sim-empty">{wkErr ? "Couldn't load this week." : "Loading week…"}</p>
       ) : (
@@ -583,17 +589,18 @@ function PastResults() {
           <nav className="sim-list">
             {games.map(x => <GameCard key={x.game_id} x={x} on={x === g} onClick={() => setSel(x.game_id)} />)}
           </nav>
-          {g && <GameDetail key={g.game_id} g={g} rule={past.rule} />}
+          {g && <GameDetail key={g.game_id} g={g} rule={past.rule} parlays={loggedParlays(plog, g)} />}
         </div>
       )}
     </>
   );
 }
 
-function PastSummary({ past, season }) {
+function PastSummary({ past, season, plog }) {
   const nba = useContext(SportCtx) === "nba";
   const pk = (season && past.picks_by_season?.[season]) || past.picks;
   if (!pk) return <div className="sim-detail"><p className="dim">No finished games yet.</p></div>;
+  const showParlays = plog && (!season || !past.meta.seasons || season === past.meta.seasons.at(-1));
   const lr = past.long_run || [];
   const tot = lr.reduce((t, x) => ({ w: t.w + x.spread.W, l: t.l + x.spread.L, p: t.p + x.spread.P }), { w: 0, l: 0, p: 0 });
   return (
@@ -656,8 +663,189 @@ function PastSummary({ past, season }) {
             : " Long-run this rule wins a little over half its picks; single seasons swing from about 48% to 57%, so a hot stretch (like this one) is mostly the underdog run, not a sure thing."}</p>
         </section>
       )}
+      {showParlays && <ParlayRecord plog={plog} />}
       <p className="dim sim-note">Pick a week above to see each game's sims next to what actually happened.</p>
     </div>
+  );
+}
+
+// ---- prop parlays: book overs, three players (nba/nbasim/parlay.py, nfl/nflsim/parlay.py)
+const LEG_CAT = { pts: "PTS", reb: "REB", ast: "AST", pr: "PTS+REB", pa: "PTS+AST", ra: "REB+AST", pra: "PTS+REB+AST",
+  pyd: "pass yds", ryd: "rush yds", reyd: "rec yds", rec: "receptions", ptd: "pass TDs", td: "TD", rry: "rush+rec yds" };
+const legLine = lg => (lg.cat === "td" && lg.line === 0.5 ? "anytime TD"
+  : `${Number.isInteger(lg.line) ? `o${lg.line}` : `${lg.line + 0.5}+`} ${LEG_CAT[lg.cat] || lg.cat}`);
+const gameOf = gid => { const [, a, h] = gid.split("_"); return `${a} @ ${h}`; };
+const KIND = { safe: "SAFE · about +100", big: "BIGGER · +250 to +450" };
+// past games: the parlays logged for this game before it started
+const loggedParlays = (plog, g) => {
+  const gid = `${g.date}_${g.away}_${g.home}`;
+  for (const rec of Object.values(plog?.days || plog?.weeks || {})) if (rec.games?.[gid]) return rec.games[gid];
+  return null;
+};
+
+function ParlayCard({ par, kind, games }) {
+  if (!par) return <div className="parl-card"><small>{KIND[kind]}</small><span className="dim">nothing in that price range</span></div>;
+  const r = par.result;
+  return (
+    <div className={`parl-card${r === "W" ? " g" : r === "L" ? " r" : ""}`}>
+      <div className="parl-head">
+        <small>{KIND[kind]}</small>
+        <b>{odds(par.odds)}</b>
+        <span><b className="parl-p">{pct(par.p)}</b> to hit</span>
+        <span className="dim">the prices alone say {pct(par.p_fd)}</span>
+        {r && <Mark r={r} />}
+      </div>
+      <ol className="parl-legs">
+        {par.legs.map(lg => (
+          <li key={`${lg.pid}${lg.cat}${lg.line}`}>
+            <span className="parl-leg"><b>{lg.n}</b> <span className="dim">{games ? gameOf(lg.gid) : lg.t}</span></span>
+            <span className="parl-line">{legLine(lg)}</span>
+            <span className="dim parl-odds" title={`sims ${pct(lg.p_sim)}${lg.p_cal != null ? ` (recalibrated ${pct(lg.p_cal)})` : ""} · price ${pct(lg.p_fd)}`}>{odds(lg.o)} · {pct(lg.p)}</span>
+            {lg.result ? <span className="parl-res">{lg.actual != null ? `${lg.actual} ` : ""}<Mark r={lg.result} /></span> : <span />}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+// parlays come per book: {FD: {safe, big}, DK: {safe, big}}
+const PBOOKS = { FD: "FanDuel", DK: "DraftKings" };
+const hasParlays = sets => !!sets && Object.values(sets).some(x => x && (x.safe || x.big));
+const cardParlay = x => x.parlays?.FD?.safe || x.parlays?.DK?.safe || null;
+const PB_KEY = "parlay_book_v1";
+function useParlayBook(sets) {
+  const [b, setB] = useState(() => { try { return localStorage.getItem(PB_KEY) || "FD"; } catch { return "FD"; } });
+  const choose = v => { setB(v); try { localStorage.setItem(PB_KEY, v); } catch { /* storage blocked */ } };
+  const have = Object.keys(PBOOKS).filter(k => sets?.[k]);
+  return [have.includes(b) ? b : have[0] || "FD", choose, have];
+}
+function BookSeg({ book, setBook, have }) {
+  if (have.length < 2) return <span className="dim">{PBOOKS[have[0]] || ""}</span>;
+  return <span className="seg">{have.map(k => <button key={k} type="button" className={k === book ? "on" : ""} onClick={() => setBook(k)}>{PBOOKS[k]}</button>)}</span>;
+}
+
+// the backtest behind the parlays, in a sentence (meta.parlay_bt[book], from props_bt on real prices)
+function BtNote({ bt, scope = "game" }) {
+  if (!bt) return null;
+  const s2 = bt[`${scope}_safe`], b = bt[`${scope}_big`];
+  const one = (x, lab) => (x ? `${lab} ${x.won}/${x.n} hit (${pct(x.hit)}; we expected ${pct(x.expected)}), ${x.roi >= 0 ? "+" : ""}${(x.roi * 100).toFixed(0)}% return` : null);
+  const parts = [one(s2, "safe"), one(b, "bigger")].filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <p className="dim sim-note">
+      Backtest on real {bt.book} prices ({bt.games} {bt.season} games): {parts.join("; ")}. {bt.note}
+    </p>
+  );
+}
+
+function ParlayBox({ sets, bt }) {
+  const [book, setBook, have] = useParlayBook(sets);
+  const pars = sets[book] || {};
+  return (
+    <section className="panelbox">
+      <div className="sec-title sim-ps-head">
+        <span>PROP PARLAYS · three players</span>
+        <BookSeg book={book} setBook={setBook} have={have} />
+      </div>
+      <div className="parl-grid">
+        <ParlayCard par={pars.safe} kind="safe" />
+        <ParlayCard par={pars.big} kind="big" />
+      </div>
+      <p className="dim sim-note">
+        Each leg's chance is a blend of the sims and the book's own price, fitted on a season of real FanDuel and DraftKings
+        lines and results (the price carries most of the weight: books are sharp on player lines). The parlay's chance
+        multiplies the legs' and adjusts for how often the three hit together in the sims. Odds = the three prices
+        multiplied; in a same-game parlay the book prices in how the legs move together, so its price is usually a little lower.
+      </p>
+      <BtNote bt={bt?.[book]} />
+    </section>
+  );
+}
+
+function SlateParlays({ slates, bt }) {
+  const keys = Object.keys(slates);
+  const [k, setK] = useState(keys[0]);
+  const [open, setOpen] = useState(true);
+  const sets = slates[k] || {};
+  const [book, setBook, have] = useParlayBook(sets);
+  if (!keys.length) return null;
+  const pars = sets[book] || {};
+  return (
+    <section className="parl-daily">
+      <div className="parl-daily-head">
+        <button type="button" className="linkbtn" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</button>
+        <b>SLATE PARLAYS</b>
+        <span className="dim">three legs, three different games</span>
+        {keys.length > 1 && (
+          <span className="seg">{keys.map(x => <button key={x} type="button" className={x === k ? "on" : ""} onClick={() => setK(x)}>{/^\d{4}-/.test(x) ? dateLabel(x) : x}</button>)}</span>
+        )}
+        <BookSeg book={book} setBook={setBook} have={have} />
+      </div>
+      {open && (
+        <>
+          <div className="parl-grid">
+            <ParlayCard par={pars.safe} kind="safe" games />
+            <ParlayCard par={pars.big} kind="big" games />
+          </div>
+          <BtNote bt={bt?.[book]} scope="slate" />
+        </>
+      )}
+    </section>
+  );
+}
+
+function ParlayRecord({ plog }) {
+  const rows = {};
+  const slate = [];
+  const add = (k, one) => { if (one && (one.result === "W" || one.result === "L")) (rows[k] = rows[k] || []).push(one); };
+  const recs = Object.entries(plog.days || plog.weeks || {}).sort((a, b) => b[0].localeCompare(a[0]));
+  for (const [day, rec] of recs) {
+    for (const [book, pars] of Object.entries(rec.slate || rec.daily || {})) {
+      for (const [kind, one] of Object.entries(pars || {})) {
+        if (!one) continue;
+        slate.push({ day, book, kind, one });
+        add(`slate|${book}|${kind}`, one);
+      }
+    }
+    for (const books of Object.values(rec.games || {})) {
+      for (const [book, pars] of Object.entries(books || {})) {
+        for (const [kind, one] of Object.entries(pars || {})) add(`game|${book}|${kind}`, one);
+      }
+    }
+  }
+  const order = [];
+  for (const scope of ["slate", "game"]) for (const book of Object.keys(PBOOKS)) for (const kind of ["safe", "big"]) order.push(`${scope}|${book}|${kind}`);
+  const label = k => { const [scope, book, kind] = k.split("|"); return `${scope === "slate" ? "Slate" : "Per game"} · ${PBOOKS[book]} · ${kind === "safe" ? "about +100" : "+250 to +450"}`; };
+  return (
+    <section className="panelbox">
+      <div className="sec-title">PROP PARLAYS · logged before the games, graded on the box score</div>
+      <table className="bets records">
+        <thead><tr><th className="l">Parlay</th><th>Record</th><th>Hit rate</th><th>Expected</th><th>Units (1 a bet)</th></tr></thead>
+        <tbody>
+          {order.map(k => {
+            const xs = rows[k] || [];
+            const w = xs.filter(x => x.result === "W").length, n = xs.length;
+            const units = xs.reduce((u, x) => u + (x.result === "W" ? x.d - 1 : -1), 0);
+            return (
+              <tr key={k}>
+                <td className="l">{label(k)}</td><td>{n ? `${w}-${n - w}` : "—"}</td><td>{n ? pct(w / n) : ""}</td>
+                <td className="dim">{n ? pct(xs.reduce((s2, x) => s2 + x.p, 0) / n) : ""}</td>
+                <td className={units > 0 ? "pos" : units < 0 ? "neg" : ""}>{n ? `${units >= 0 ? "+" : ""}${units.toFixed(2)}` : ""}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {slate.length > 0 && (
+        <div className="parl-hist">
+          {slate.slice(0, 20).map(({ day, book, kind, one }) => (
+            <div key={`${day}${book}${kind}`}><div className="dim parl-day">{/^\d{4}-/.test(day) ? dateLabel(day) : day} · {PBOOKS[book]}</div><ParlayCard par={one} kind={kind} games /></div>
+          ))}
+        </div>
+      )}
+      <p className="dim sim-note">Voided legs (the player sat) drop out, as at the book. "Expected" is the average chance the picks were given when made - the record should track it over a few hundred parlays, not a few days.</p>
+    </section>
   );
 }
 
