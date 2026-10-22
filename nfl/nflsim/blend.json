@@ -265,24 +265,24 @@
    },
    "game_safe": {
     "n": 103,
-    "won": 44,
-    "hit": 0.42718446601941745,
-    "expected": 0.49984563106796115,
-    "roi": -0.1795145631067961
+    "won": 36,
+    "hit": 0.34951456310679613,
+    "expected": 0.47487669902912616,
+    "roi": -0.2900388349514563
    },
    "slate_big": {
     "n": 7,
-    "won": 2,
-    "hit": 0.2857142857142857,
-    "expected": 0.33899999999999997,
-    "roi": 0.0014285714285713982
+    "won": 1,
+    "hit": 0.14285714285714285,
+    "expected": 0.32154285714285713,
+    "roi": -0.49914285714285717
    },
    "slate_safe": {
     "n": 7,
-    "won": 1,
-    "hit": 0.14285714285714285,
-    "expected": 0.5611857142857143,
-    "roi": -0.728
+    "won": 2,
+    "hit": 0.2857142857142857,
+    "expected": 0.5117142857142858,
+    "roi": -0.4255714285714286
    },
    "note": "Same-game returns use the three prices multiplied; FanDuel's own same-game price is usually lower, so the real return is a little worse."
   },
@@ -299,24 +299,24 @@
    },
    "game_safe": {
     "n": 104,
-    "won": 50,
-    "hit": 0.4807692307692308,
-    "expected": 0.5153634615384616,
-    "roi": -0.07690384615384616
+    "won": 48,
+    "hit": 0.46153846153846156,
+    "expected": 0.4894394230769231,
+    "roi": -0.06602884615384617
    },
    "slate_big": {
     "n": 7,
     "won": 1,
     "hit": 0.14285714285714285,
-    "expected": 0.32527142857142854,
-    "roi": -0.4982857142857143
+    "expected": 0.31075714285714284,
+    "roi": -0.489
    },
    "slate_safe": {
     "n": 7,
-    "won": 2,
-    "hit": 0.2857142857142857,
-    "expected": 0.5784,
-    "roi": -0.45614285714285724
+    "won": 3,
+    "hit": 0.42857142857142855,
+    "expected": 0.5251714285714285,
+    "roi": -0.1377142857142857
    },
    "note": "Same-game returns use the three prices multiplied; DraftKings's own same-game price is usually lower, so the real return is a little worse."
   }

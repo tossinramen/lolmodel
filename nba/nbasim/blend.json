@@ -249,18 +249,18 @@
    "season": "2025-26",
    "games": 223,
    "slate_big": {
-    "n": 29,
-    "won": 9,
-    "hit": 0.3103448275862069,
-    "expected": 0.32397241379310343,
-    "roi": 0.10231034482758618
+    "n": 30,
+    "won": 11,
+    "hit": 0.36666666666666664,
+    "expected": 0.31662999999999997,
+    "roi": 0.29686666666666667
    },
    "slate_safe": {
-    "n": 28,
-    "won": 14,
-    "hit": 0.5,
-    "expected": 0.5297964285714285,
-    "roi": -0.02682142857142859
+    "n": 30,
+    "won": 16,
+    "hit": 0.5333333333333333,
+    "expected": 0.5009966666666666,
+    "roi": 0.08909999999999996
    },
    "game_big": {
     "n": 223,
@@ -271,17 +271,17 @@
    },
    "game_safe": {
     "n": 223,
-    "won": 114,
-    "hit": 0.5112107623318386,
-    "expected": 0.48978071748878926,
-    "roi": -0.02097757847533633
+    "won": 108,
+    "hit": 0.484304932735426,
+    "expected": 0.4671874439461884,
+    "roi": -0.020260089686098676
    },
-   "note": "Same-game returns use the three prices multiplied; FanDuel's own same-game price is usually lower, so the real return is a little worse.",
    "single": {
     "n": 1071,
     "hit": 0.49673202614379086,
     "roi": 0.06875313314934385
    },
+   "note": "Same-game returns use the three prices multiplied; FanDuel's own same-game price is usually lower, so the real return is a little worse.",
    "out_of_season": {
     "season": "2024-25",
     "games": 79,
@@ -294,10 +294,10 @@
     },
     "game_safe": {
      "n": 79,
-     "won": 36,
-     "hit": 0.45569620253164556,
-     "expected": 0.49212278481012645,
-     "roi": -0.12786075949367093
+     "won": 33,
+     "hit": 0.4177215189873418,
+     "expected": 0.4693354430379747,
+     "roi": -0.15803797468354433
     },
     "single": {
      "n": 306,
@@ -312,18 +312,18 @@
    "season": "2025-26",
    "games": 223,
    "slate_big": {
-    "n": 29,
+    "n": 30,
     "won": 10,
-    "hit": 0.3448275862068966,
-    "expected": 0.3169172413793103,
-    "roi": 0.22248275862068964
+    "hit": 0.3333333333333333,
+    "expected": 0.30695666666666666,
+    "roi": 0.18276666666666663
    },
    "slate_safe": {
-    "n": 29,
-    "won": 14,
-    "hit": 0.4827586206896552,
-    "expected": 0.5221793103448276,
-    "roi": -0.05848275862068967
+    "n": 30,
+    "won": 15,
+    "hit": 0.5,
+    "expected": 0.50139,
+    "roi": 0.007933333333333332
    },
    "game_big": {
     "n": 223,
@@ -334,17 +334,17 @@
    },
    "game_safe": {
     "n": 223,
-    "won": 115,
-    "hit": 0.515695067264574,
-    "expected": 0.49578923766816146,
-    "roi": -0.014273542600896872
+    "won": 109,
+    "hit": 0.48878923766816146,
+    "expected": 0.47393273542600894,
+    "roi": -0.015591928251121101
    },
-   "note": "Same-game returns use the three prices multiplied; DraftKings's own same-game price is usually lower, so the real return is a little worse.",
    "single": {
     "n": 506,
     "hit": 0.5375494071146245,
     "roi": 0.05677872389963949
    },
+   "note": "Same-game returns use the three prices multiplied; DraftKings's own same-game price is usually lower, so the real return is a little worse.",
    "out_of_season": {
     "season": "2024-25",
     "games": 79,
@@ -357,10 +357,10 @@
     },
     "game_safe": {
      "n": 79,
-     "won": 35,
-     "hit": 0.4430379746835443,
-     "expected": 0.48352025316455693,
-     "roi": -0.1521518987341772
+     "won": 37,
+     "hit": 0.46835443037974683,
+     "expected": 0.4626,
+     "roi": -0.057227848101265855
     },
     "single": {
      "n": 123,
