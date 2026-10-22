@@ -7,7 +7,7 @@ and the sims' chance (blend.json, fit by python -m nflsim.props_bt on
 real FanDuel and DraftKings prices); a parlay's chance multiplies its legs'
 and adjusts for how often the three hit together in the sims. Picks:
 
-  safe   most likely to hit at ~+100 (decimal 1.9-2.4)
+  safe   most likely to hit between +100 and +150 (decimal 2.0-2.5)
   big    most likely to hit at ~+250 to +450
 """
 import itertools
@@ -25,7 +25,7 @@ LEG_CATS = ("ryd", "reyd", "rec", "td", "rry")
 BOOKS = {"FD": "fanduel", "DK": "draftkings"}      # board code -> blend.json key
 MIN_PLAY = 0.9           # legs only from players this likely to suit up
 LEG_ODDS = (1.04, 3.0)   # decimal odds a single leg may have
-WINDOWS = {"safe": (1.9, 2.4), "big": (3.5, 5.5)}
+WINDOWS = {"safe": (2.001, 2.499), "big": (3.5, 5.5)}   # safe: over +100, under +150 (a daily boost)
 CORR = (0.6, 1.6)        # bounds on the sims' together-vs-apart factor
 BLEND_PATH = Path(__file__).with_name("blend.json")
 DEFAULT_BLEND = {"a": 0.0, "b_price": 0.8, "b_sims": 0.2}

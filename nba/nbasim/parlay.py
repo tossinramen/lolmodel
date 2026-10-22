@@ -15,7 +15,7 @@ A parlay's chance is the product of its legs' chances times how much more
 (or less) often they hit together than apart in the sims (same pace, same
 blowout, teammates sharing shots). Picks:
 
-  safe   most likely to hit at ~+100 (decimal 1.9-2.4)
+  safe   most likely to hit between +100 and +150 (decimal 2.0-2.5)
   big    most likely to hit at ~+250 to +450
   daily  the same two across the slate, three different games
 
@@ -44,7 +44,7 @@ BOOKS = {"FD": "fanduel", "DK": "draftkings"}      # board code -> blend.json ke
 MIN_PLAY = 0.9           # legs only from players this likely to play...
 MIN_MIN = 18.0           # ...and to play this many minutes
 LEG_ODDS = (1.04, 3.0)   # decimal odds a single leg may have
-WINDOWS = {"safe": (1.9, 2.4), "big": (3.5, 5.5)}
+WINDOWS = {"safe": (2.001, 2.499), "big": (3.5, 5.5)}   # safe: over +100, under +150 (a daily boost)
 CORR = (0.6, 1.6)        # bounds on the sims' together-vs-apart factor
 CAL_PATH = Path(__file__).with_name("leg_cal.json")
 BLEND_PATH = Path(__file__).with_name("blend.json")
@@ -207,7 +207,9 @@ def choose(legs, window, same_game, top=300):
     p = np.array([lg["p"] for lg in legs])
     a, b, c = idx.T
     ok = (pid[a] != pid[b]) & (pid[a] != pid[c]) & (pid[b] != pid[c])
-    if not same_game:
+    if same_game == "mixed":                       # two-game day: not all three from one game
+        ok &= ~((gid[a] == gid[b]) & (gid[a] == gid[c]))
+    elif not same_game:
         ok &= (gid[a] != gid[b]) & (gid[a] != gid[c]) & (gid[b] != gid[c])
     D = d[a] * d[b] * d[c]
     ok &= (D >= lo) & (D <= hi)
@@ -229,6 +231,18 @@ def choose(legs, window, same_game, top=300):
             "legs": [public(lg) for lg in sorted(trio, key=lambda lg: (lg["gid"], lg["t"], -lg["p"]))]}
 
 
+def value_legs(legs, min_ev=0.03, top=3):
+    """Single overs the blend rates at least min_ev above the price: the best line per player, best first.
+    (Backtest: such overs returned +5% to +28% in 2025-26 and 2024-25; small samples, see blend.json.)"""
+    best = {}
+    for lg in legs:
+        ev = lg["p"] * lg["d"] - 1
+        if ev >= min_ev and (lg["pid"] not in best or ev > best[lg["pid"]][0]):
+            best[lg["pid"]] = (ev, lg)
+    out = sorted(best.values(), key=lambda t: -t[0])[:top]
+    return [{**public(lg), "ev": round(ev, 4)} for ev, lg in out]
+
+
 def game_parlays(legs):
     legs = prune(legs)
     return {k: choose(legs, w, same_game=True) for k, w in WINDOWS.items()}
@@ -244,12 +258,13 @@ def daily_parlays(all_legs):
             for lg in all_legs:
                 if lg["gid"][:10] == d and lg["book"] == book:
                     by_game.setdefault(lg["gid"], []).append(lg)
-            if len(by_game) < 3:
+            if len(by_game) < 2:
                 continue
+            mode = False if len(by_game) >= 3 else "mixed"     # 3+ games: one leg a game
             pool = []
             for v in by_game.values():
                 pool += sorted(prune(v), key=lambda lg: -lg["p"] * lg["d"])[:12]
-            out.setdefault(d, {})[book] = {k: choose(pool, w, same_game=False) for k, w in WINDOWS.items()}
+            out.setdefault(d, {})[book] = {k: choose(pool, w, same_game=mode) for k, w in WINDOWS.items()}
     return out
 
 

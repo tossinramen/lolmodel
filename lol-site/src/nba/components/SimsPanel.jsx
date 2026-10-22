@@ -249,7 +249,7 @@ function GameDetail({ g, rule, parlays, bt }) {
       </section>
 
       {g.pick && <PickBox g={g} rule={rule} />}
-      {hasParlays(g.parlays || parlays) && <ParlayBox sets={g.parlays || parlays} bt={bt} />}
+      {hasParlays(g.parlays || parlays) && <ParlayBox sets={g.parlays || parlays} value={g.value} bt={bt} />}
 
       <section className="sim-charts">
         <div className="panelbox">
@@ -677,7 +677,7 @@ const LEG_CAT = { pts: "PTS", reb: "REB", ast: "AST", pr: "PTS+REB", pa: "PTS+AS
 const legLine = lg => (lg.cat === "td" && lg.line === 0.5 ? "anytime TD"
   : `${Number.isInteger(lg.line) ? `o${lg.line}` : `${lg.line + 0.5}+`} ${LEG_CAT[lg.cat] || lg.cat}`);
 const gameOf = gid => { const [, a, h] = gid.split("_"); return `${a} @ ${h}`; };
-const KIND = { safe: "SAFE · about +100", big: "BIGGER · +250 to +450" };
+const KIND = { safe: "SAFE · +100 to +150", big: "BIGGER · +250 to +450" };
 // past games: the parlays logged for this game before it started
 const loggedParlays = (plog, g) => {
   const gid = `${g.date}_${g.away}_${g.home}`;
@@ -727,21 +727,51 @@ function BookSeg({ book, setBook, have }) {
   return <span className="seg">{have.map(k => <button key={k} type="button" className={k === book ? "on" : ""} onClick={() => setBook(k)}>{PBOOKS[k]}</button>)}</span>;
 }
 
-// the backtest behind the parlays, in a sentence (meta.parlay_bt[book], from props_bt on real prices)
+// the backtest behind the parlays (meta.parlay_bt[book], from props_bt on real prices)
+const signedPct = x => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(0)}%`;
 function BtNote({ bt, scope = "game" }) {
   if (!bt) return null;
-  const s2 = bt[`${scope}_safe`], b = bt[`${scope}_big`];
-  const one = (x, lab) => (x ? `${lab} ${x.won}/${x.n} hit (${pct(x.hit)}; we expected ${pct(x.expected)}), ${x.roi >= 0 ? "+" : ""}${(x.roi * 100).toFixed(0)}% return` : null);
-  const parts = [one(s2, "safe"), one(b, "bigger")].filter(Boolean);
-  if (!parts.length) return null;
+  const one = (x, lab) => (x ? `${lab} ${x.won}/${x.n} hit (${pct(x.hit)}; we said ${pct(x.expected)}), ${signedPct(x.roi)} return` : null);
+  const line = (b, sc) => [one(b?.[`${sc}_safe`], "safe"), one(b?.[`${sc}_big`], "bigger")].filter(Boolean).join("; ");
+  const now = line(bt, scope), oos = bt.out_of_season && scope === "game" ? line(bt.out_of_season, "game") : "";
+  if (!now) return null;
   return (
     <p className="dim sim-note">
-      Backtest on real {bt.book} prices ({bt.games} {bt.season} games): {parts.join("; ")}. {bt.note}
+      Backtest on real {bt.book} prices, {bt.games} {bt.season} games: {now}.
+      {oos && <> On {bt.out_of_season.games} {bt.out_of_season.season} games it was never fit on: {oos}.</>}
+      {" "}{bt.note}
     </p>
   );
 }
 
-function ParlayBox({ sets, bt }) {
+function ValueLegs({ legs, bt }) {
+  if (!legs?.length) return null;
+  const s1 = bt?.single, s2 = bt?.out_of_season?.single;
+  return (
+    <div className="parl-value">
+      <div className="sec-title">BEST SINGLE OVERS · the blend rates them 3%+ above the price</div>
+      <ol className="parl-legs">
+        {legs.map(lg => (
+          <li key={`${lg.pid}${lg.cat}${lg.line}`}>
+            <span className="parl-leg"><b>{lg.n}</b> <span className="dim">{lg.t}</span></span>
+            <span className="parl-line">{legLine(lg)}</span>
+            <span className="dim parl-odds">{odds(lg.o)} · {pct(lg.p)}</span>
+            <span className="pos">{signedPct(lg.ev)} edge</span>
+          </li>
+        ))}
+      </ol>
+      {(s1 || s2) && (
+        <p className="dim sim-note">
+          Backtest: overs like these returned {s1 ? `${signedPct(s1.roi)} over ${s1.n.toLocaleString()} bets in ${bt.season}` : ""}
+          {s1 && s2 ? " and " : ""}{s2 ? `${signedPct(s2.roi)} over ${s2.n} in ${bt.out_of_season.season}` : ""} (every over at those
+          odds: about -4% to -8%). Several lines per player count separately there, so the real sample is smaller than it looks.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ParlayBox({ sets, value, bt }) {
   const [book, setBook, have] = useParlayBook(sets);
   const pars = sets[book] || {};
   return (
@@ -761,6 +791,7 @@ function ParlayBox({ sets, bt }) {
         multiplied; in a same-game parlay the book prices in how the legs move together, so its price is usually a little lower.
       </p>
       <BtNote bt={bt?.[book]} />
+      <ValueLegs legs={value?.[book]} bt={bt?.[book]} />
     </section>
   );
 }
@@ -818,7 +849,7 @@ function ParlayRecord({ plog }) {
   }
   const order = [];
   for (const scope of ["slate", "game"]) for (const book of Object.keys(PBOOKS)) for (const kind of ["safe", "big"]) order.push(`${scope}|${book}|${kind}`);
-  const label = k => { const [scope, book, kind] = k.split("|"); return `${scope === "slate" ? "Slate" : "Per game"} · ${PBOOKS[book]} · ${kind === "safe" ? "about +100" : "+250 to +450"}`; };
+  const label = k => { const [scope, book, kind] = k.split("|"); return `${scope === "slate" ? "Slate" : "Per game"} · ${PBOOKS[book]} · ${kind === "safe" ? "+100 to +150" : "+250 to +450"}`; };
   return (
     <section className="panelbox">
       <div className="sec-title">PROP PARLAYS · logged before the games, graded on the box score</div>

@@ -276,7 +276,36 @@
     "expected": 0.48978071748878926,
     "roi": -0.02097757847533633
    },
-   "note": "Same-game returns use the three prices multiplied; FanDuel's own same-game price is usually lower, so the real return is a little worse."
+   "note": "Same-game returns use the three prices multiplied; FanDuel's own same-game price is usually lower, so the real return is a little worse.",
+   "single": {
+    "n": 1071,
+    "hit": 0.49673202614379086,
+    "roi": 0.06875313314934385
+   },
+   "out_of_season": {
+    "season": "2024-25",
+    "games": 79,
+    "game_big": {
+     "n": 79,
+     "won": 25,
+     "hit": 0.31645569620253167,
+     "expected": 0.27980126582278486,
+     "roi": 0.1143037974683544
+    },
+    "game_safe": {
+     "n": 79,
+     "won": 36,
+     "hit": 0.45569620253164556,
+     "expected": 0.49212278481012645,
+     "roi": -0.12786075949367093
+    },
+    "single": {
+     "n": 306,
+     "players": 77,
+     "hit": 0.5816993464052288,
+     "roi": 0.2754137250949874
+    }
+   }
   },
   "DK": {
    "book": "DraftKings",
@@ -310,7 +339,36 @@
     "expected": 0.49578923766816146,
     "roi": -0.014273542600896872
    },
-   "note": "Same-game returns use the three prices multiplied; DraftKings's own same-game price is usually lower, so the real return is a little worse."
+   "note": "Same-game returns use the three prices multiplied; DraftKings's own same-game price is usually lower, so the real return is a little worse.",
+   "single": {
+    "n": 506,
+    "hit": 0.5375494071146245,
+    "roi": 0.05677872389963949
+   },
+   "out_of_season": {
+    "season": "2024-25",
+    "games": 79,
+    "game_big": {
+     "n": 79,
+     "won": 12,
+     "hit": 0.1518987341772152,
+     "expected": 0.2705582278481012,
+     "roi": -0.4650886075949367
+    },
+    "game_safe": {
+     "n": 79,
+     "won": 35,
+     "hit": 0.4430379746835443,
+     "expected": 0.48352025316455693,
+     "roi": -0.1521518987341772
+    },
+    "single": {
+     "n": 123,
+     "players": 45,
+     "hit": 0.5609756097560976,
+     "roi": 0.12264610939942859
+    }
+   }
   }
  }
 }

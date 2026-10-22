@@ -247,12 +247,13 @@ def main():
         pr = proj.get((meta["date"], meta["home"], meta["away"]))
         attach_pick(s, pr["proj"] if pr else None, pr["pred"] if pr else 0.0)
         # prop parlays: three players' overs, per book (FanDuel, DraftKings), from this game's sims
-        s["parlays"] = {}
+        s["parlays"], s["value"] = {}, {}
         for book in PL.BOOKS:
             legs = PL.game_legs(g, st, props, names, meta["id"], book)
             all_legs += legs
             if len({lg["pid"] for lg in legs}) >= 3:
                 s["parlays"][book] = PL.game_parlays(legs)
+            s["value"][book] = PL.value_legs(legs)
         if s["parlays"]:
             game_par[meta["id"]] = s["parlays"]
         out_games.append(s)

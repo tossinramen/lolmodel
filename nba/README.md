@@ -76,7 +76,11 @@ sims' median for each posted line (green = sims go over, red = under).
   expected lineup's minutes-weighted rating, team form, rest and home court give a
   projected margin; the pick is the side of the spread it favours. Walk-forward
   against ESPN's closing lines, 2022-23 to 2025-26: 2635-2590 ATS (50.4%), winners
-  63.6-68.9% vs the market favourite's 66.1-68.9%.
+  63.6-68.9% vs the market favourite's 66.1-68.9%. Against ESPN's *opening* lines it
+  goes 53.6% knowing who actually played and 51.9% using each team's previous-game roster
+  (2023-26) - the live model sees the morning injury report, so somewhere between: bet
+  picks early, before the line moves. When it is 70%+ sure of a winner it is right 80% of
+  the time (36% of games), the same as the market favourite.
 - **Data** (`data.py`, cached in `nba/data/sim/`): stats.nba.com player and team logs
   2019-20 on, ESPN closing spreads/totals/moneylines for every game.
 - `python -m nbasim.model` re-runs the walk-forward evaluation; `python -m nbasim.tune`
@@ -86,7 +90,7 @@ sims' median for each posted line (green = sims go over, red = under).
 ### Prop parlays (`parlay.py`)
 
 Every game gets two parlays per book (FanDuel, DraftKings - the board scrapes both for
-free): **safe** (the three overs most likely to all hit at about +100) and **bigger**
+free): **safe** (the three overs most likely to all hit at +100 to +150, for a daily boost) and **bigger**
 (+250 to +450), plus the same two across the day's slate (three different games).
 Legs are points / rebounds / assists and their combos, main or alt lines, three
 different players. A leg's chance blends the sims (recalibrated - they run a little hot
@@ -94,6 +98,23 @@ on overs) with the book's own price, weighted by a logistic fit on a season of r
 prices and results (`blend.json`); the parlay's chance multiplies the legs' and adjusts
 for how often they hit together in the sims. Picks are logged to
 `lol-site/public/nba_parlays.json` before tip-off and graded by `nbasim.past`.
+
+Backtest on real prices (`props_bt.py`; same-game returns use the three prices multiplied,
+and the books' own same-game prices are a little lower):
+
+| | 2025-26, 223 games (out of fold) | 2024-25, 79 games (never fit on) |
+|---|---|---|
+| FanDuel safe | 114 hit, 51% vs 49% stated, -2% | 36 hit, 46% vs 49%, -13% |
+| FanDuel bigger | 63 hit, 28% vs 28%, -0% | 25 hit, 32% vs 28%, +11% |
+| DraftKings safe | 115 hit, 52% vs 50%, -1% | 35 hit, 44% vs 48%, -15% |
+| DraftKings bigger | 54 hit, 24% vs 28%, -15% | 12 hit, 15% vs 27%, -47% |
+
+So the stated chances are honest and the parlays beat random ones at the same odds (picked
+on price alone: -10% to -42%), but they are not a proven profit. Single overs the blend rates
+3%+ above the price did better: +7% (FD, 1,071 bets) / +6% (DK) in 2025-26 and +28% / +12% in
+2024-25, on small samples (many bets share a player-game) - those are listed under each
+game's parlays. The blend beat the price alone out of sample (log loss 0.5605 vs 0.5629
+for the price refit on 2024-25 itself).
 
 ### Historical odds (`odds_api.py`, The Odds API)
 
@@ -105,6 +126,7 @@ seven other books:
 | File | What |
 |---|---|
 | `nba/data/odds_api/props_2025-26.parquet` | 224 games (30 game days): points, rebounds, assists, PRA alt ladders. Columns: date, event, home, away, book, market, alt, cat, name, side (Over/Under), line, price (American), snap (time of the snapshot) |
+| `nba/data/odds_api/props_2024-25.parquet` | 79 games (12 game days), same markets and columns |
 | `nfl/data/odds_api/props_2025.parquet` | 104 games (weeks 3-15, odd): pass / rush / receiving yards, receptions, pass TDs (alt ladders), anytime TD; same columns + week |
 | `nfl/data/odds_api/props_lines_open.parquet` | Tuesday spreads, every 2021-25 week: season, week, home, away, book, home_line, price |
 

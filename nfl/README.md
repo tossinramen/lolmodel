@@ -36,11 +36,15 @@ python -m nflsim.past     # finished weeks -> nfl_past.json (also grades logged 
   regular seasons: 50.3% against closing lines and 50.2% against Tuesday lines (The Odds
   API history) - no edge at either time.
 - **Prop parlays** (`parlay.py`): per game and per book (FanDuel, DraftKings), the three
-  overs (yards, receptions, pass TDs, anytime TD; alt ladders allowed) most likely to all
-  hit at about +100, and a bigger one at +250 to +450, plus the same across the week's
-  slate. Leg chances blend the sims with the book's price (`blend.json`, fit by
-  `python -m nflsim.props_bt` on real 2025 FanDuel and DraftKings prices). Logged to
-  `lol-site/public/nfl_parlays.json`, graded by `nflsim.past`.
+  overs (rushing / receiving yards, receptions, anytime TD; alt ladders allowed) most
+  likely to all hit at +100 to +150, and a bigger one at +250 to +450, plus the same across
+  the week's slate. Leg chances blend the sims with the book's price per stat
+  (`blend.json`, fit by `python -m nflsim.props_bt` on real 2025 FanDuel and DraftKings
+  prices, 104 games). QB passing legs are left out: on passing yards and TDs the sims made
+  the price worse. Backtest (out of fold): FanDuel safe 44/103 hit (43% vs 50% stated),
+  bigger 33/103 (32% vs 29%); DraftKings safe 50/104 (48% vs 52%), bigger 30/104 (29% vs
+  29%); returns -18% to +13% - break-even at best, better than parlays picked on price
+  alone. Logged to `lol-site/public/nfl_parlays.json`, graded by `nflsim.past`.
 
 ## Sources
 

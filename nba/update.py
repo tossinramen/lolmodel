@@ -135,8 +135,7 @@ def main():
         # last night's games into Past Sims, then today's slate (both read the board just written)
         env = dict(os.environ, PYTHONIOENCODING="utf-8")
         for mod in ("nbasim.past", "nbasim.run"):
-            print(f"
-python -m {mod}...")
+            print(f"\npython -m {mod}...", flush=True)
             subprocess.run([sys.executable, "-m", mod], cwd=config.ROOT, env=env, check=True)
     print(f"Done in {time.time() - t0:.0f}s. "
           f"View it with: cd lol-site && npm run dev  (NBA tab)")

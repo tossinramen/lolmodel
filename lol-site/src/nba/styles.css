@@ -570,3 +570,5 @@
 @media (max-width: 760px) {
   .nba-root .parl-grid, .nba-root .parl-hist { grid-template-columns: 1fr; }
 }
+.nba-root .parl-value { margin-top: 10px; }
+.nba-root .parl-value .sec-title { font-size: 12px; }

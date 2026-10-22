@@ -85,7 +85,7 @@ _REC = [("TGT", "tgt"), ("REC", "rec"), ("REYD", "reyd"), ("RETD", "retd"),
 STAT_COLUMNS = {"QB": _QB, "RB": _RB, "WR": _REC, "TE": _REC}
 
 # Book names that differ from the roster's (lowercase, no punctuation or Jr.).
-NAME_ALIASES = {}
+NAME_ALIASES = {"zonovan knight": "bam knight"}
 
 TEAMS = {
     "Arizona Cardinals": "ARI", "Atlanta Falcons": "ATL", "Baltimore Ravens": "BAL",

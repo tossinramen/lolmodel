@@ -327,7 +327,24 @@ def evaluate(L, S, season):
                 print(f"  {book:<10} {prob:<8} {r['scope']:<5} {r['kind']:<4} n={r['n']:>3}  won {r['won']:>3} "
                       f"({r['hit']:.0%}; expected {r['expected']:.0%}, book {r['book_says']:.0%})  avg odds {r['odds']:.2f}  "
                       f"ROI {r['roi']:+.1%} (+/- {r['roi_se']:.0%})", flush=True)
+    # single overs the blend rates 3%+ above the price
+    rep["value"] = {}
+    for book in BOOKS:
+        x = ov[(ov.book == book) & ov.d.between(*PL.LEG_ODDS)]
+        sel = x[x.p_live * x.d - 1 >= 0.03]
+        u = np.where(sel.hit == 1, sel.d - 1, -1)
+        rep["value"][book] = {"n": int(len(sel)), "players": int(sel.groupby(["game_id", "pid"]).ngroups),
+                              "hit": float(sel.hit.mean()), "roi": float(u.mean())}
+        print(f"  {book:<10} single overs EV>=3%: {len(sel)} bets  hit {sel.hit.mean():.1%}  ROI {u.mean():+.1%}")
     (OUT / f"report_eval_{season}.json").write_text(json.dumps(rep, indent=1, default=float))
+    # the page shows this check next to the in-season backtest
+    blend = json.loads(PL.BLEND_PATH.read_text())
+    for code, book in (("FD", "fanduel"), ("DK", "draftkings")):
+        par = {f"game_{r['kind']}": {k: r[k] for k in ("n", "won", "hit", "expected", "roi")}
+               for r in rep["parlays"].get(f"{book}_p_live", []) if r["scope"] == "game"}
+        blend.setdefault("backtest", {}).setdefault(code, {})["out_of_season"] = {
+            "season": season, "games": rep["games"], **par, "single": rep["value"][book]}
+    PL.BLEND_PATH.write_text(json.dumps(blend, indent=1))
 
 
 # ------------------------------------------------------------------ main
@@ -338,7 +355,7 @@ def main():
     ap.add_argument("--sims", type=int, default=5000)
     ap.add_argument("--workers", type=int, default=15)
     ap.add_argument("--eval", action="store_true",
-                    help="out of season: score the live blend.json on this season's lines (no refit, nothing written)")
+                    help="out of season: score the live blend.json on this season's lines (no refit; the result is added to blend.json's backtest notes)")
     args = ap.parse_args()
     t0 = time.time()
     legs_path = OUT / f"legs_raw_{args.season}.parquet"
@@ -429,6 +446,9 @@ def main():
         for r in rep["parlays"].get(f"{book}_p_final", []):
             scope = "slate" if r["scope"] == "daily" else "game"
             bt[f"{scope}_{r['kind']}"] = {k: r[k] for k in ("n", "won", "hit", "expected", "roi")}
+        v = rep["value"].get(f"{book}_final_0.03")
+        if v:
+            bt["single"] = {"n": v["n"], "hit": v["hit"], "roi": v["roi"]}
         bt["note"] = (f"Same-game returns use the three prices multiplied; {label}'s own same-game price is usually "
                       "lower, so the real return is a little worse.")
         blend["backtest"][code] = bt
