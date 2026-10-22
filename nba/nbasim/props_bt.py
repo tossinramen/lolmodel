@@ -262,19 +262,11 @@ def replay(L, S, prob, book):
             par = PL.choose(pruned, w, same_game=True)
             if par:
                 out.append(grade_par(par, legs, "game", kind, xg.date.iloc[0]))
-    for d, legs in by_day.items():
-        games = {}
-        for lg_ in legs:
-            games.setdefault(lg_["gid"], []).append(lg_)
-        if len(games) < 3:
-            continue
-        pool = []
-        for v in games.values():
-            pool += sorted(PL.prune(v), key=lambda q: -q["p"] * q["d"])[:12]
-        for kind, w in PL.WINDOWS.items():
-            par = PL.choose(pool, w, same_game=False)
-            if par:
-                out.append(grade_par(par, legs, "daily", kind, d))
+    # the day's pick: its most likely same-game parlay of each kind
+    G_ = pd.DataFrame(out)
+    if len(G_):
+        for (d, kind), x in G_[G_.scope == "game"].groupby(["date", "kind"]):
+            out.append({**x.loc[x.p.idxmax()].to_dict(), "scope": "daily"})
     return pd.DataFrame(out)
 
 

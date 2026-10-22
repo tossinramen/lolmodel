@@ -269,11 +269,11 @@ def replay(L, S, prob, book):
             par = PL.choose(pruned, w, same_game=True)
             if par:
                 out.append(grade_par(par, legs, "game", kind, xg.week.iloc[0]))
-    for wk, legs in by_week.items():
-        pars = PL.slate_parlays(legs, by_book=False) or {}
-        for kind, par in pars.items():
-            if par:
-                out.append(grade_par(par, legs, "week", kind, wk))
+    # the week's pick: its most likely same-game parlay of each kind
+    G_ = pd.DataFrame(out)
+    if len(G_):
+        for (wk, kind), x in G_[G_.scope == "game"].groupby(["week", "kind"]):
+            out.append({**x.loc[x.p.idxmax()].to_dict(), "scope": "week"})
     return pd.DataFrame(out)
 
 

@@ -470,7 +470,7 @@ def main():
         pk = (s.get("pick") or {}).get("spread")
         print(f"  {s['away']:>3} @ {s['home']:<3}  proj {s['away']} {s['proj']['away'] if s['proj'] else '?'}"
               f"-{s['proj']['home'] if s['proj'] else '?'} {s['home']}  pick {pk['label'] + ' (edge ' + str(pk['edge']) + ')' if pk else '-'}")
-    slate = PL.slate_parlays(all_legs)
+    slate = PL.slate_parlays(game_par)
     kickoffs = {gm["id"]: datetime.fromisoformat(gm["tipoff"]) for gm in board_games() if gm.get("tipoff")}
     PL.log_picks(f"{asof[0]}-wk{asof[1]:02d}", game_par, slate, kickoffs)
     out = {"meta": {"season": asof[0], "week": asof[1], "sims": args.sims,

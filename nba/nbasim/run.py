@@ -262,7 +262,7 @@ def main():
         print(f"  {s['away']:>3} @ {s['home']:<3}  sim {s['score']['away']['m']}-{s['score']['home']['m']}"
               f"  pick {pk['label'] + ' (edge ' + str(pk['edge']) + ')' if pk else '-'}"
               + (f"  parlay {safe['odds']:+d} {safe['p']:.0%}" if safe else ""))
-    daily = PL.daily_parlays(all_legs)
+    daily = PL.daily_parlays(game_par)
     tipoffs = {gm["id"]: datetime.fromisoformat(gm["tipoff"].replace("Z", "+00:00")) for gm in games_meta if gm.get("tipoff")}
     PL.log_picks(game_par, daily, tipoffs, all_legs)
     for d, books in daily.items():

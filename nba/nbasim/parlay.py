@@ -17,7 +17,7 @@ blowout, teammates sharing shots). Picks:
 
   safe   most likely to hit between +100 and +150 (decimal 2.0-2.5)
   big    most likely to hit at ~+250 to +450
-  daily  the same two across the slate, three different games
+  daily  the day's most likely same-game parlay of each kind
 
     python -m nbasim.parlay --fit      # refit leg_cal.json from nbasim.backtest's legs
     python -m nbasim.parlay --grade    # grade logged parlays (past.py also does this)
@@ -207,9 +207,7 @@ def choose(legs, window, same_game, top=300):
     p = np.array([lg["p"] for lg in legs])
     a, b, c = idx.T
     ok = (pid[a] != pid[b]) & (pid[a] != pid[c]) & (pid[b] != pid[c])
-    if same_game == "mixed":                       # two-game day: not all three from one game
-        ok &= ~((gid[a] == gid[b]) & (gid[a] == gid[c]))
-    elif not same_game:
+    if not same_game:
         ok &= (gid[a] != gid[b]) & (gid[a] != gid[c]) & (gid[b] != gid[c])
     D = d[a] * d[b] * d[c]
     ok &= (D >= lo) & (D <= hi)
@@ -248,23 +246,16 @@ def game_parlays(legs):
     return {k: choose(legs, w, same_game=True) for k, w in WINDOWS.items()}
 
 
-def daily_parlays(all_legs):
-    """Per date and book: three legs from three different games (priced as a plain parlay).
-    {date: {book: {kind: parlay}}}"""
+def daily_parlays(game_par):
+    """Per date and book: the day's most likely same-game parlay of each kind (all three legs from
+    one game). game_par: {gid: {book: {kind: parlay}}} -> {date: {book: {kind: parlay}}}"""
     out = {}
-    for d in sorted({lg["gid"][:10] for lg in all_legs}):
-        for book in BOOKS:
-            by_game = {}
-            for lg in all_legs:
-                if lg["gid"][:10] == d and lg["book"] == book:
-                    by_game.setdefault(lg["gid"], []).append(lg)
-            if len(by_game) < 2:
-                continue
-            mode = False if len(by_game) >= 3 else "mixed"     # 3+ games: one leg a game
-            pool = []
-            for v in by_game.values():
-                pool += sorted(prune(v), key=lambda lg: -lg["p"] * lg["d"])[:12]
-            out.setdefault(d, {})[book] = {k: choose(pool, w, same_game=mode) for k, w in WINDOWS.items()}
+    for gid, books in game_par.items():
+        for book, pars in (books or {}).items():
+            for kind, par in (pars or {}).items():
+                day = out.setdefault(gid[:10], {}).setdefault(book, {})
+                if par and (kind not in day or par["p"] > day[kind]["p"]):
+                    day[kind] = par
     return out
 
 

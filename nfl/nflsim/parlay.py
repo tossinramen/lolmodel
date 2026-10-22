@@ -9,6 +9,7 @@ and adjusts for how often the three hit together in the sims. Picks:
 
   safe   most likely to hit between +100 and +150 (decimal 2.0-2.5)
   big    most likely to hit at ~+250 to +450
+  slate  the week's most likely same-game parlay of each kind
 """
 import itertools
 import json
@@ -154,25 +155,17 @@ def game_parlays(legs):
     return {k: choose(legs, w, same_game=True) for k, w in WINDOWS.items()}
 
 
-def slate_parlays(all_legs, by_book=True):
-    """Across the week's games: three legs from three different games (a plain parlay).
-    {book: {kind: parlay}} (by_book=False: one {kind: parlay} from whatever legs are given)."""
-    if by_book:
-        out = {}
-        for book in BOOKS:
-            got = slate_parlays([lg for lg in all_legs if lg.get("book") == book], by_book=False)
-            if got:
-                out[book] = got
-        return out or None
-    by_game = {}
-    for lg in all_legs:
-        by_game.setdefault(lg["gid"], []).append(lg)
-    if len(by_game) < 3:
-        return None
-    pool = []
-    for v in by_game.values():
-        pool += sorted(prune(v), key=lambda lg: -lg["p"] * lg["d"])[:12]
-    return {k: choose(pool, w, same_game=False) for k, w in WINDOWS.items()}
+def slate_parlays(game_par):
+    """The week's most likely same-game parlay of each kind, per book (all three legs from one game).
+    game_par: {gid: {book: {kind: parlay}}} -> {book: {kind: parlay}}"""
+    out = {}
+    for books in game_par.values():
+        for book, pars in (books or {}).items():
+            for kind, par in (pars or {}).items():
+                best = out.setdefault(book, {})
+                if par and (kind not in best or par["p"] > best[kind]["p"]):
+                    best[kind] = par
+    return out or None
 
 
 # ------------------------------------------------------------------ log + grading
