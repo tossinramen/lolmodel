@@ -91,7 +91,7 @@ sims' median for each posted line (green = sims go over, red = under).
 
 Every game gets two parlays per book (FanDuel, DraftKings - the board scrapes both for
 free): **safe** (the three overs most likely to all hit at +100 to +150, for a daily boost) and **bigger**
-(+250 to +450), plus the same two across the day's slate (three different games).
+(+250 to +450), plus the day's most likely same-game parlay of each kind (every parlay is three legs from one game).
 Legs are points / rebounds / assists and their combos, main or alt lines, three
 different players. A leg's chance blends the sims (recalibrated - they run a little hot
 on overs) with the book's own price, weighted by a logistic fit on a season of real

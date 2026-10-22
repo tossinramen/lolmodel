@@ -808,8 +808,8 @@ function SlateParlays({ slates, bt }) {
     <section className="parl-daily">
       <div className="parl-daily-head">
         <button type="button" className="linkbtn" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</button>
-        <b>SLATE PARLAYS</b>
-        <span className="dim">three legs, three different games</span>
+        <b>TOP PARLAYS</b>
+        <span className="dim">the most likely same-game parlays (all three legs from one game)</span>
         {keys.length > 1 && (
           <span className="seg">{keys.map(x => <button key={x} type="button" className={x === k ? "on" : ""} onClick={() => setK(x)}>{/^\d{4}-/.test(x) ? dateLabel(x) : x}</button>)}</span>
         )}
@@ -849,7 +849,7 @@ function ParlayRecord({ plog }) {
   }
   const order = [];
   for (const scope of ["slate", "game"]) for (const book of Object.keys(PBOOKS)) for (const kind of ["safe", "big"]) order.push(`${scope}|${book}|${kind}`);
-  const label = k => { const [scope, book, kind] = k.split("|"); return `${scope === "slate" ? "Slate" : "Per game"} · ${PBOOKS[book]} · ${kind === "safe" ? "+100 to +150" : "+250 to +450"}`; };
+  const label = k => { const [scope, book, kind] = k.split("|"); return `${scope === "slate" ? "Top of the day/week" : "Per game"} · ${PBOOKS[book]} · ${kind === "safe" ? "+100 to +150" : "+250 to +450"}`; };
   return (
     <section className="panelbox">
       <div className="sec-title">PROP PARLAYS · logged before the games, graded on the box score</div>
