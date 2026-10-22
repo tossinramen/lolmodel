@@ -258,31 +258,31 @@
    "games": 104,
    "game_big": {
     "n": 103,
-    "won": 33,
-    "hit": 0.32038834951456313,
-    "expected": 0.2897601941747573,
-    "roi": 0.12761165048543688
+    "won": 28,
+    "hit": 0.27184466019417475,
+    "expected": 0.2862165048543689,
+    "roi": -0.03644660194174758
    },
    "game_safe": {
     "n": 103,
-    "won": 36,
-    "hit": 0.34951456310679613,
-    "expected": 0.47487669902912616,
-    "roi": -0.2900388349514563
+    "won": 38,
+    "hit": 0.36893203883495146,
+    "expected": 0.46954174757281547,
+    "roi": -0.2549805825242719
    },
    "slate_big": {
     "n": 7,
-    "won": 1,
-    "hit": 0.14285714285714285,
-    "expected": 0.32154285714285713,
-    "roi": -0.49914285714285717
+    "won": 0,
+    "hit": 0.0,
+    "expected": 0.31778571428571434,
+    "roi": -1.0
    },
    "slate_safe": {
     "n": 7,
-    "won": 2,
-    "hit": 0.2857142857142857,
-    "expected": 0.5117142857142858,
-    "roi": -0.4255714285714286
+    "won": 1,
+    "hit": 0.14285714285714285,
+    "expected": 0.5017571428571429,
+    "roi": -0.7135714285714286
    },
    "note": "Same-game returns use the three prices multiplied; FanDuel's own same-game price is usually lower, so the real return is a little worse."
   },
@@ -292,31 +292,31 @@
    "games": 104,
    "game_big": {
     "n": 104,
-    "won": 30,
-    "hit": 0.28846153846153844,
-    "expected": 0.28617403846153844,
-    "roi": 0.0194230769230769
+    "won": 29,
+    "hit": 0.27884615384615385,
+    "expected": 0.2833798076923077,
+    "roi": -0.007076923076923109
    },
    "game_safe": {
     "n": 104,
-    "won": 48,
-    "hit": 0.46153846153846156,
-    "expected": 0.4894394230769231,
-    "roi": -0.06602884615384617
+    "won": 47,
+    "hit": 0.4519230769230769,
+    "expected": 0.48738942307692307,
+    "roi": -0.08423076923076925
    },
    "slate_big": {
     "n": 7,
     "won": 1,
     "hit": 0.14285714285714285,
-    "expected": 0.31075714285714284,
+    "expected": 0.30942857142857144,
     "roi": -0.489
    },
    "slate_safe": {
     "n": 7,
-    "won": 3,
-    "hit": 0.42857142857142855,
-    "expected": 0.5251714285714285,
-    "roi": -0.1377142857142857
+    "won": 4,
+    "hit": 0.5714285714285714,
+    "expected": 0.5234428571428571,
+    "roi": 0.15228571428571427
    },
    "note": "Same-game returns use the three prices multiplied; DraftKings's own same-game price is usually lower, so the real return is a little worse."
   }
