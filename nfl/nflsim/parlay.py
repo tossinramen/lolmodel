@@ -1,7 +1,7 @@
 """Player-prop parlays from the game sims (the NFL twin of nba/nbasim/parlay.py).
 
 Legs are one book's overs (FanDuel or DraftKings, main and alt ladders) on
-passing / rushing / receiving yards, receptions, passing TDs and anytime TD,
+rushing / receiving yards, receptions and anytime TD (no QB passing legs),
 three different players a parlay; each book gets its own parlays. Each leg's chance is a fitted blend of the book's price
 and the sims' chance (blend.json, fit by python -m nflsim.props_bt on
 real FanDuel and DraftKings prices); a parlay's chance multiplies its legs'
@@ -19,7 +19,9 @@ import numpy as np
 
 from . import engine
 
-LEG_CATS = ("pyd", "ryd", "reyd", "rec", "ptd", "td", "rry")
+# no QB passing legs: on passing yards / TDs the sims made the books' prices worse, not better
+# (python -m nflsim.props_bt, 2025), and the blend ran overconfident on them
+LEG_CATS = ("ryd", "reyd", "rec", "td", "rry")
 BOOKS = {"FD": "fanduel", "DK": "draftkings"}      # board code -> blend.json key
 MIN_PLAY = 0.9           # legs only from players this likely to suit up
 LEG_ODDS = (1.04, 3.0)   # decimal odds a single leg may have

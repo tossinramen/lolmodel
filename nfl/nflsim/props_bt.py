@@ -253,7 +253,8 @@ def crossfit(L):
 
 
 def replay(L, S, prob, book):
-    x = L[(L.book == book) & (L.play >= PL.MIN_PLAY) & L.d.between(*PL.LEG_ODDS) & (L[prob] >= 0.3)]
+    x = L[(L.book == book) & (L.play >= PL.MIN_PLAY) & L.d.between(*PL.LEG_ODDS) & (L[prob] >= 0.3)
+          & L.cat.isin(PL.LEG_CATS)]
     out, by_week = [], {}
     for gid, xg in x.groupby("game_id"):
         legs = []

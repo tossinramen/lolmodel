@@ -517,11 +517,13 @@ function PlayerSims({ g }) {
               {!past && (
                 <td className="l">
                   {p.props.some(o => o.main) ? p.props.filter(o => o.main).map(o => {
-                    const ev = o.best_o != null ? o.over * decimal(o.best_o) - 1 : null;
+                    // NBA P/R/A lines carry `p`: the sims blended with the price (what the backtest says to trust)
+                    const pc = o.p ?? o.over;
+                    const ev = o.best_o != null ? pc * decimal(o.best_o) - 1 : null;
                     return (
                       <span key={`${o.cat}${o.line}`} className={`propchip ${evTone(ev)}`}
-                        title={`sim median ${o.med}${o.best_o ? ` · best over price ${odds(o.best_o)}` : " · no over price"}`}>
-                        {CAT[o.cat] || o.cat} o{o.line}: <b>{pct(o.over)}</b> <small>{(1 / Math.max(o.over, 0.01)).toFixed(2)}{ev != null ? ` · ${evText(ev)}` : ""}</small>
+                        title={`sims ${pct(o.over)}${o.p != null ? `, blended with the price ${pct(o.p)}` : ""} · sim median ${o.med}${o.best_o ? ` · best over price ${odds(o.best_o)}` : " · no over price"}`}>
+                        {CAT[o.cat] || o.cat} o{o.line}: <b>{pct(pc)}</b> <small>{(1 / Math.max(pc, 0.01)).toFixed(2)}{ev != null ? ` · ${evText(ev)}` : ""}</small>
                       </span>
                     );
                   }) : <span className="dim">—</span>}

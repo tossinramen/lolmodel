@@ -117,10 +117,15 @@ def summarize(g, scores, stats, meta, props, market, names, pos):
                 if pr["cat"] not in sim.CATS:
                     continue
                 x = sim.col(own, pi, pr["cat"])
-                best = max((b.get("o") or -10_000 for b in pr.get("books", [])), default=None)
-                offers.append({"cat": pr["cat"], "line": pr["line"], "over": round(float((x > pr["line"]).mean()), 4),
+                over = float((x > pr["line"]).mean())
+                priced = [(b["o"], b.get("b")) for b in pr.get("books", []) if b.get("o") is not None]
+                best, best_b = max(priced, default=(None, None))
+                # the chance the board colours by: sims blended with the price (props_bt.py), P/R/A stats only
+                p = (PL.blend(over, PL.calibrate(pr["cat"], over), PL.dec(best), PL.BOOKS.get(best_b, "fanduel"), pr["cat"])
+                     if best is not None and pr["cat"] in PL.LEG_CATS else None)
+                offers.append({"cat": pr["cat"], "line": pr["line"], "over": round(over, 4),
                                "main": bool(pr.get("main")), "med": float(np.median(x)),
-                               "best_o": best if best and best > -10_000 else None})
+                               "best_o": best, "p": None if p is None else round(p, 4)})
             players.append({"pid": str(pid), "n": names.get(str(pid), str(pid)), "t": side.team, "p": pos.get(str(pid), ""),
                             "min": round(m_play, 1), "plays": round(plays, 3), "s": line, "props": offers})
         team[side.team] = {c: round(float(v.mean()), 1) for c, v in tot.items()}
