@@ -572,3 +572,5 @@
 }
 .nba-root .parl-value { margin-top: 10px; }
 .nba-root .parl-value .sec-title { font-size: 12px; }
+.nba-root .parl-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.nba-root .parl-tabs button { padding: 3px 10px; font-size: 12px; }

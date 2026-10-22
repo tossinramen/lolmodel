@@ -25,7 +25,7 @@ from . import engine
 LEG_CATS = ("ryd", "reyd", "rec", "td", "rry")
 BOOKS = {"FD": "fanduel", "DK": "draftkings"}      # board code -> blend.json key
 MIN_PLAY = 0.9           # legs only from players this likely to suit up
-LEG_ODDS = (1.04, 3.0)   # decimal odds a single leg may have
+LEG_ODDS = (1.10, 3.0)   # decimal odds a single leg may have (no leg shorter than -1000)
 WINDOWS = {"safe": (2.001, 2.499), "big": (3.5, 5.5)}   # safe: over +100, under +150 (a daily boost)
 CORR = (0.6, 1.6)        # bounds on the sims' together-vs-apart factor
 BLEND_PATH = Path(__file__).with_name("blend.json")

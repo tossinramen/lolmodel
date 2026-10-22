@@ -135,8 +135,8 @@ function ThisWeek() {
   return (
     <>
       <div className="sim-sub dim">{sport === "nba" ? `${dateLabel(sims.meta.date)} on` : `week ${sims.meta.week}`} · {sims.meta.sims.toLocaleString()} sims per game, anchored to the market spread and total · updated {sims.meta.generated}</div>
-      {sims.daily_parlays && Object.keys(sims.daily_parlays).length > 0 && <SlateParlays slates={sims.daily_parlays} bt={sims.meta.parlay_bt} />}
-      {sims.slate_parlays && <SlateParlays slates={{ [`Week ${sims.meta.week}`]: sims.slate_parlays }} bt={sims.meta.parlay_bt} />}
+      {sims.daily_parlays && Object.keys(sims.daily_parlays).length > 0 && <SlateParlays slates={sims.daily_parlays} games={sims.games} bt={sims.meta.parlay_bt} />}
+      {sims.slate_parlays && <SlateParlays slates={{ [`Week ${sims.meta.week}`]: sims.slate_parlays }} games={sims.games} bt={sims.meta.parlay_bt} />}
       <div className="sim-body">
         <nav className="sim-list">
           {games.map(x => <GameCard key={x.id} x={x} on={x === g} onClick={() => setSel(x.id)} />)}
@@ -796,32 +796,43 @@ function ParlayBox({ sets, value, bt }) {
   );
 }
 
-function SlateParlays({ slates, bt }) {
+// The day's (NFL: week's) parlays: the top pick, then a tab per game with its own.
+function SlateParlays({ slates, games, bt }) {
   const keys = Object.keys(slates);
   const [k, setK] = useState(keys[0]);
+  const [tab, setTab] = useState("top");
   const [open, setOpen] = useState(true);
-  const sets = slates[k] || {};
-  const [book, setBook, have] = useParlayBook(sets);
+  const isDay = /^\d{4}-/.test(k || "");
+  const dayGames = (games || []).filter(g => hasParlays(g.parlays) && (!isDay || g.date === k));
+  const cur = tab === "top" ? slates[k] || {} : dayGames.find(g => g.id === tab)?.parlays || {};
+  const [book, setBook, have] = useParlayBook(cur);
   if (!keys.length) return null;
-  const pars = sets[book] || {};
+  const pars = cur[book] || {};
+  const pickDay = x => { setK(x); setTab("top"); };
   return (
     <section className="parl-daily">
       <div className="parl-daily-head">
         <button type="button" className="linkbtn" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</button>
-        <b>TOP PARLAYS</b>
-        <span className="dim">the most likely same-game parlays (all three legs from one game)</span>
+        <b>PARLAYS</b>
+        <span className="dim">same-game, three legs · safe +100 to +150 · bigger +250 to +450</span>
         {keys.length > 1 && (
-          <span className="seg">{keys.map(x => <button key={x} type="button" className={x === k ? "on" : ""} onClick={() => setK(x)}>{/^\d{4}-/.test(x) ? dateLabel(x) : x}</button>)}</span>
+          <span className="seg">{keys.map(x => <button key={x} type="button" className={x === k ? "on" : ""} onClick={() => pickDay(x)}>{/^\d{4}-/.test(x) ? dateLabel(x) : x}</button>)}</span>
         )}
         <BookSeg book={book} setBook={setBook} have={have} />
       </div>
       {open && (
         <>
-          <div className="parl-grid">
-            <ParlayCard par={pars.safe} kind="safe" games />
-            <ParlayCard par={pars.big} kind="big" games />
+          <div className="seg parl-tabs">
+            <button type="button" className={tab === "top" ? "on" : ""} onClick={() => setTab("top")}>TOP PICK</button>
+            {dayGames.map(g => (
+              <button key={g.id} type="button" className={tab === g.id ? "on" : ""} onClick={() => setTab(g.id)}>{g.away} @ {g.home}</button>
+            ))}
           </div>
-          <BtNote bt={bt?.[book]} scope="slate" />
+          <div className="parl-grid">
+            <ParlayCard par={pars.safe} kind="safe" games={tab === "top"} />
+            <ParlayCard par={pars.big} kind="big" games={tab === "top"} />
+          </div>
+          <BtNote bt={bt?.[book]} scope={tab === "top" ? "slate" : "game"} />
         </>
       )}
     </section>
