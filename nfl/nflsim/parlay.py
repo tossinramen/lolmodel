@@ -45,14 +45,19 @@ def logit(p):
 _BLEND = None
 
 
-def blend(p_sims, d, book="fanduel"):
-    """The leg's chance from the sims' chance and the book's decimal price (fitted logistic)."""
+def blend(p_sims, d, book="fanduel", cat="_all"):
+    """The leg's chance from the sims' chance and the book's decimal price: the per-stat logistic
+    fit and isotonic recalibration in blend.json (python -m nflsim.props_bt)."""
     global _BLEND
     if _BLEND is None:
         _BLEND = json.loads(BLEND_PATH.read_text()) if BLEND_PATH.exists() else {}
-    w = _BLEND.get(book) or _BLEND.get("fanduel") or DEFAULT_BLEND
-    z = w["a"] + w["b_price"] * logit(1 / d) + w["b_sims"] * logit(p_sims)
-    return 1 / (1 + math.exp(-z))
+    w = _BLEND.get(book) or _BLEND.get("fanduel")
+    if not w or "coef" not in w:
+        z = DEFAULT_BLEND["a"] + DEFAULT_BLEND["b_price"] * logit(1 / d) + DEFAULT_BLEND["b_sims"] * logit(p_sims)
+        return 1 / (1 + math.exp(-z))
+    a, bp, bs = w["coef"].get(cat) or w["coef"]["_all"]
+    p = 1 / (1 + math.exp(-(a + bp * logit(1 / d) + bs * logit(p_sims))))
+    return float(np.interp(p, w["iso"]["x"], w["iso"]["y"])) if w.get("iso") else p
 
 
 def game_legs(g, stats, offers, gid, names, book="FD"):
@@ -75,7 +80,7 @@ def game_legs(g, stats, offers, gid, names, book="FD"):
         p_sim = float(hit.sum() / on.sum())
         legs.append({"gid": gid, "book": book, "pid": o["pid"], "n": names.get(o["pid"], o["pid"]), "t": team.get(o["pid"], ""),
                      "cat": o["cat"], "line": float(o["line"]), "o": int(o["o"]), "d": d, "p_sim": round(p_sim, 4),
-                     "p_fd": round(1 / d, 4), "p": round(blend(p_sim, d, BOOKS[book]), 4), "_hit": hit, "_on": on})
+                     "p_fd": round(1 / d, 4), "p": round(blend(p_sim, d, BOOKS[book], o["cat"]), 4), "_hit": hit, "_on": on})
     return legs
 
 

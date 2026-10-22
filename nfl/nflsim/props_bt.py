@@ -37,11 +37,17 @@ OUT = config.DATA_DIR / "props_bt"
 PROPS = config.DATA_DIR / "odds_api"
 
 
+# the books' spelling -> nflverse's
+ALIASES = {"cameron ward": "cam ward", "chigoziem okonkwo": "chig okonkwo", "kenneth gainwell": "kenny gainwell",
+           "joshua palmer": "josh palmer", "zonovan knight": "bam knight"}
+
+
 def norm(name):
     s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     s = re.sub(r"[.'’]", "", s).replace("-", " ")
     s = re.sub(r"\b(jr|sr|ii|iii|iv|v)\b", "", s)
-    return re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"\s+", " ", s).strip()
+    return ALIASES.get(s, s)
 
 
 def prices(season):
@@ -175,26 +181,79 @@ def scores(p, y):
     return {"logloss": float(-(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()), "brier": float(((p - y) ** 2).mean())}
 
 
-MODELS = {"price": ["l_impl"], "sims": ["l_cal"], "blend": ["l_impl", "l_cal"]}
+# candidate blends: (logit inputs, one fit per stat?)
+VARIANTS = {"price": (["l_impl"], False), "sims": (["l_sim"], False), "blend": (["l_impl", "l_sim"], True)}
+
+
+def fit_blend(x, cols, by_cat):
+    W = {"_all": logit_fit(x[cols].to_numpy(), x.hit.to_numpy())}
+    if by_cat:
+        for c, xc in x.groupby("cat"):
+            if len(xc) >= 1000:
+                W[c] = logit_fit(xc[cols].to_numpy(), xc.hit.to_numpy())
+    return W
+
+
+def apply_blend(W, x, cols):
+    p = np.empty(len(x))
+    cats = x.cat.to_numpy()
+    X = x[cols].to_numpy()
+    for c in np.unique(cats):
+        m = cats == c
+        p[m] = predict(W.get(c, W["_all"]), X[m])
+    return p
+
+
+def pav(y, w):
+    blocks = []
+    for v, n in zip(y, w):
+        blocks.append([v * n, n, 1])
+        while len(blocks) > 1 and blocks[-2][0] / blocks[-2][1] > blocks[-1][0] / blocks[-1][1]:
+            s_, n2, k = blocks.pop()
+            blocks[-1][0] += s_
+            blocks[-1][1] += n2
+            blocks[-1][2] += k
+    out = []
+    for s_, n, k in blocks:
+        out += [s_ / n] * k
+    return out
+
+
+def iso_fit(p, y, bins=40):
+    """Monotone map from a model's chance to how often such legs hit (PAV on quantile bins)."""
+    b = pd.DataFrame({"p": p, "y": y}).groupby(pd.qcut(p, bins, duplicates="drop"), observed=True).agg(
+        p=("p", "mean"), y=("y", "mean"), n=("y", "size"))
+    ys = pav(b.y.tolist(), b.n.tolist())
+    return {"x": [0.0] + [round(float(v), 4) for v in b.p] + [1.0], "y": [0.0] + [round(float(v), 4) for v in ys] + [1.0]}
 
 
 def crossfit(L):
+    """Two folds by week (alternating): each half scored with fits from the other half. Adds p_<variant>
+    and p_final - the per-stat blend recalibrated by an isotonic map fit on the training half."""
     weeks = sorted(L.week.unique())
     fold = {w: i % 2 for i, w in enumerate(weeks)}
-    L = L.assign(fold=L.week.map(fold), l_impl=lg(L.p_impl), l_cal=lg(L.p_cal))
-    for name, cols in MODELS.items():
+    L = L.assign(fold=L.week.map(fold), l_impl=lg(L.p_impl), l_sim=lg(L.p_sim)).reset_index(drop=True)
+    for name, (cols, by_cat) in VARIANTS.items():
         L[f"p_{name}"] = np.nan
         for book in BOOKS:
             for f in (0, 1):
-                tr = (L.book == book) & (L.fold != f)
-                te = (L.book == book) & (L.fold == f)
-                w = logit_fit(L.loc[tr, cols].to_numpy(), L.loc[tr, "hit"].to_numpy())
-                L.loc[te, f"p_{name}"] = predict(w, L.loc[te, cols].to_numpy())
+                tr = ((L.book == book) & (L.fold != f)).to_numpy()
+                te = ((L.book == book) & (L.fold == f)).to_numpy()
+                L.loc[te, f"p_{name}"] = apply_blend(fit_blend(L[tr], cols, by_cat), L[te], cols)
+    L["p_final"] = np.nan
+    cols = VARIANTS["blend"][0]
+    for book in BOOKS:
+        for f in (0, 1):
+            tr = ((L.book == book) & (L.fold != f)).to_numpy()
+            te = ((L.book == book) & (L.fold == f)).to_numpy()
+            W = fit_blend(L[tr], cols, True)
+            iso = iso_fit(apply_blend(W, L[tr], cols), L.hit[tr].to_numpy())
+            L.loc[te, "p_final"] = np.interp(apply_blend(W, L[te], cols), iso["x"], iso["y"])
     return L
 
 
 def replay(L, S, prob, book):
-    x = L[(L.book == book) & (L.play >= PL.MIN_PLAY) & L.d.between(*PL.LEG_ODDS)]
+    x = L[(L.book == book) & (L.play >= PL.MIN_PLAY) & L.d.between(*PL.LEG_ODDS) & (L[prob] >= 0.3)]
     out, by_week = [], {}
     for gid, xg in x.groupby("game_id"):
         legs = []
@@ -230,7 +289,7 @@ def summarize_parlays(R):
         units = np.where(x.won, x.d - 1, -1.0)
         rows.append({"scope": scope, "kind": kind, "n": len(x), "won": int(x.won.sum()), "hit": float(x.won.mean()),
                      "expected": float(x.p.mean()), "book_says": float(x.p_book.mean()), "odds": float(x.d.mean()),
-                     "roi": float(units.mean())})
+                     "roi": float(units.mean()), "roi_se": float(units.std() / max(len(x), 1) ** 0.5)})
     return rows
 
 
@@ -252,46 +311,48 @@ def main():
     L = crossfit(L)
     rep = {"season": args.season, "games": int(L.game_id.nunique()), "lines": int(len(L))}
 
-    print("\nOUT-OF-SAMPLE SCORE (lower is better; folds by week)")
+    print("\nOUT-OF-SAMPLE SCORE, logloss/brier (lower is better; folds by week)")
     rep["scores"] = {}
+    names = list(VARIANTS) + ["final"]
     for book in BOOKS:
         x = L[L.book == book]
-        s = {name: scores(x[f"p_{name}"].to_numpy(), x.hit.to_numpy()) for name in MODELS}
+        s = {name: scores(x[f"p_{name}"].to_numpy(), x.hit.to_numpy()) for name in names}
         s["raw price"] = scores(x.p_impl.to_numpy(), x.hit.to_numpy())
         s["raw sims"] = scores(x.p_sim.to_numpy(), x.hit.to_numpy())
         rep["scores"][book] = s
         print(f"  {book:<10} " + "  ".join(f"{k} {v['logloss']:.4f}/{v['brier']:.4f}" for k, v in s.items()))
-    for cat, x in L[L.book == "fanduel"].groupby("cat"):
-        s = {name: scores(x[f"p_{name}"].to_numpy(), x.hit.to_numpy())["logloss"] for name in MODELS}
-        print(f"    fanduel {cat:<5} n={len(x):>5}  " + "  ".join(f"{k} {v:.4f}" for k, v in s.items()))
+        for c, xc in x.groupby("cat"):
+            print(f"    {c:<5} n={len(xc):>6}  " + "  ".join(
+                f"{k} {scores(xc[f'p_{k}'].to_numpy(), xc.hit.to_numpy())['logloss']:.4f}" for k in names))
 
     print("\nCALIBRATION (chance given -> how often it hit)")
     bins = [0, .3, .5, .6, .7, .8, .85, .9, .95, 1]
     rep["calibration"] = {}
-    for col in ("p_impl", "p_sim", "p_price", "p_blend"):
+    for col in ("p_impl", "p_sim", "p_price", "p_blend", "p_final"):
         b = L.groupby(pd.cut(L[col], bins), observed=True).agg(p=(col, "mean"), hit=("hit", "mean"), n=("hit", "size"))
         rep["calibration"][col] = [{"p": round(r.p, 3), "hit": round(r.hit, 3), "n": int(r.n)} for r in b.itertuples()]
         print(f"  {col:<8} " + "  ".join(f"{r.p:.2f}->{r.hit:.2f}" for r in b.itertuples()))
 
-    print("\nVALUE: overs the model rates above the price (flat 1 unit each, out of sample)")
+    print("\nVALUE: overs at -10000 to +200 the model rates above the price (flat 1 unit each, out of sample)")
     rep["value"] = {}
     for book in BOOKS:
-        x = L[L.book == book]
-        for name in ("price", "sims", "blend"):
+        x = L[(L.book == book) & L.d.between(*PL.LEG_ODDS)]
+        print(f"  {book:<10} every over: {len(x)} bets  ROI {float(np.where(x.hit == 1, x.d - 1, -1).mean()):+.1%}")
+        for name in ("price", "sims", "final"):
             ev = x[f"p_{name}"] * x.d - 1
-            for th in (0.0, 0.05, 0.10):
+            for th in (0.0, 0.03, 0.06):
                 sel = x[ev > th]
                 if len(sel) < 30:
                     continue
-                roi = float(np.where(sel.hit == 1, sel.d - 1, -1).mean())
-                rep["value"][f"{book}_{name}_{th}"] = {"n": int(len(sel)), "hit": float(sel.hit.mean()), "roi": roi}
-                print(f"  {book:<10} {name:<6} EV>{th:.0%}: {len(sel):>6} bets  hit {sel.hit.mean():.1%}  ROI {roi:+.1%}")
-        print(f"  {book:<10} every over: {len(x)} bets  ROI {float(np.where(x.hit == 1, x.d - 1, -1).mean()):+.1%}")
+                u = np.where(sel.hit == 1, sel.d - 1, -1)
+                rep["value"][f"{book}_{name}_{th}"] = {"n": int(len(sel)), "hit": float(sel.hit.mean()), "roi": float(u.mean())}
+                print(f"  {book:<10} {name:<6} EV>{th:.0%}: {len(sel):>6} bets  hit {sel.hit.mean():.1%}  ROI {u.mean():+.1%} "
+                      f"(+/- {u.std() / len(u) ** 0.5:.1%})")
 
     print("\nPARLAYS REPLAYED ON REAL PRICES (same-game ROI uses the legs' prices multiplied)")
     rep["parlays"] = {}
     for book in BOOKS:
-        for prob in ("p_blend", "p_price", "p_sims"):
+        for prob in ("p_final", "p_price", "p_sims"):
             R = replay(L, S, prob, book)
             if R.empty:
                 continue
@@ -299,30 +360,31 @@ def main():
             rep["parlays"][f"{book}_{prob}"] = rows
             for r in rows:
                 print(f"  {book:<10} {prob:<8} {r['scope']:<5} {r['kind']:<4} n={r['n']:>3}  won {r['won']:>3} "
-                      f"({r['hit']:.0%}; expected {r['expected']:.0%}, book {r['book_says']:.0%})  avg odds {r['odds']:.2f}  ROI {r['roi']:+.1%}")
-            if prob == "p_blend":
+                      f"({r['hit']:.0%}; expected {r['expected']:.0%}, book {r['book_says']:.0%})  avg odds {r['odds']:.2f}  "
+                      f"ROI {r['roi']:+.1%} (+/- {r['roi_se']:.0%})", flush=True)
+            if prob == "p_final":
                 R.to_csv(OUT / f"parlays_{book}.csv", index=False)
 
     blend = {}
+    cols = VARIANTS["blend"][0]
     for book in BOOKS:
         x = L[L.book == book]
-        w = logit_fit(x[MODELS["blend"]].to_numpy(), x.hit.to_numpy())
-        blend[book] = {"a": round(float(w[0]), 4), "b_price": round(float(w[1]), 4), "b_sims": round(float(w[2]), 4),
-                       "n": int(len(x)), "season": args.season}
+        W = fit_blend(x, cols, True)
+        blend[book] = {"coef": {c: [round(float(v), 4) for v in w] for c, w in W.items()},
+                       "iso": iso_fit(apply_blend(W, x, cols), x.hit.to_numpy()), "n": int(len(x)), "season": args.season}
     blend["backtest"] = {}
     for code, book, label in (("FD", "fanduel", "FanDuel"), ("DK", "draftkings", "DraftKings")):
         bt = {"book": label, "season": args.season, "games": rep["games"]}
-        for r in rep["parlays"].get(f"{book}_p_blend", []):
+        for r in rep["parlays"].get(f"{book}_p_final", []):
             scope = "slate" if r["scope"] == "week" else "game"
             bt[f"{scope}_{r['kind']}"] = {k: r[k] for k in ("n", "won", "hit", "expected", "roi")}
         bt["note"] = (f"Same-game returns use the three prices multiplied; {label}'s own same-game price is usually "
                       "lower, so the real return is a little worse.")
         blend["backtest"][code] = bt
     PL.BLEND_PATH.write_text(json.dumps(blend, indent=1))
-    rep["blend"] = blend
-    print(f"\nblend.json: {blend}")
+    print("\nblend.json written")
     (OUT / "report.json").write_text(json.dumps(rep, indent=1, default=float))
-    L.drop(columns=["l_impl", "l_cal"]).to_parquet(OUT / "legs.parquet")
+    L.drop(columns=["l_impl", "l_sim"]).to_parquet(OUT / "legs.parquet")
     print(f"done in {time.time() - t0:.0f}s")
 
 

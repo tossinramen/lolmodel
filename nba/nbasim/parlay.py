@@ -70,14 +70,20 @@ def logit(p):
 _BLEND = None
 
 
-def blend(p_cal, d, book="fanduel"):
-    """A leg's chance from the sims' (recalibrated) chance and the book's decimal price."""
+def blend(p_sim, p_cal, d, book="fanduel", cat="_all"):
+    """A leg's chance from the sims' chance and the book's decimal price: the logistic fit
+    (per stat) and isotonic recalibration in blend.json (python -m nbasim.props_bt)."""
     global _BLEND
     if _BLEND is None:
         _BLEND = json.loads(BLEND_PATH.read_text()) if BLEND_PATH.exists() else {}
-    w = _BLEND.get(book) or _BLEND.get("fanduel") or DEFAULT_BLEND
-    z = w["a"] + w["b_price"] * logit(1 / d) + w["b_sims"] * logit(p_cal)
-    return 1 / (1 + math.exp(-z))
+    w = _BLEND.get(book) or _BLEND.get("fanduel")
+    if not w or "coef" not in w:
+        a, bp, bs = DEFAULT_BLEND["a"], DEFAULT_BLEND["b_price"], DEFAULT_BLEND["b_sims"]
+        return 1 / (1 + math.exp(-(a + bp * logit(1 / d) + bs * logit(p_cal))))
+    a, bp, bs = w["coef"].get(cat) or w["coef"]["_all"]
+    z = a + bp * logit(1 / d) + bs * logit(p_cal if w.get("sims") == "cal" else p_sim)
+    p = 1 / (1 + math.exp(-z))
+    return float(np.interp(p, w["iso"]["x"], w["iso"]["y"])) if w.get("iso") else p
 
 
 # ------------------------------------------------------------------ calibration
@@ -155,7 +161,7 @@ def game_legs(g, stats, props, names, gid, book="FD"):
         legs.append({"gid": gid, "book": book, "pid": pid, "n": names.get(str(pid), str(pid)), "t": team[pid], "cat": pr["cat"],
                      "line": float(pr["line"]), "main": bool(pr.get("main")), "o": int(fd["o"]), "d": d,
                      "p_sim": round(p_sim, 4), "p_cal": round(p_cal, 4), "p_fd": round(p_fd, 4),
-                     "p": round(blend(p_cal, d, BOOKS[book]), 4), "_hit": hit, "_on": on})
+                     "p": round(blend(p_sim, p_cal, d, BOOKS[book], pr["cat"]), 4), "_hit": hit, "_on": on})
     return legs
 
 
