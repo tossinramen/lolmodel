@@ -8,12 +8,15 @@ Run from anywhere in the repo:
     python nba/update.py --source bbref   # force the Basketball-Reference (pydoll) scraper
     python nba/update.py --no-props       # skip sportsbook lines
     python nba/update.py --refresh        # also re-download cached past seasons
+    python nba/update.py --no-sims        # board only: skip the game sims (nbasim.past + nbasim.run)
 
 Then commit lol-site/public/board.json and push: Vercel serves that file as a
 static asset and never runs this script.
 """
 import argparse
 import json
+import os
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -64,6 +67,7 @@ def main():
     ap.add_argument("--source", choices=["auto", "nba", "bbref"], default="auto")
     ap.add_argument("--no-props", action="store_true")
     ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--no-sims", action="store_true")
     args = ap.parse_args()
     t0 = time.time()
 
@@ -127,9 +131,16 @@ def main():
               f"(add fixes to NAME_ALIASES in nbaprops/config.py):")
         for n in board["meta"]["unmatched"][:15]:
             print("   ", n)
+    if not args.no_sims:
+        # last night's games into Past Sims, then today's slate (both read the board just written)
+        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        for mod in ("nbasim.past", "nbasim.run"):
+            print(f"
+python -m {mod}...")
+            subprocess.run([sys.executable, "-m", mod], cwd=config.ROOT, env=env, check=True)
     print(f"Done in {time.time() - t0:.0f}s. "
           f"View it with: cd lol-site && npm run dev  (NBA tab)")
-    print("Commit lol-site/public/board.json and push to update the live site.")
+    print("Commit lol-site/public (board.json, nba_sims.json, nba_past*) and push to update the live site.")
 
 
 if __name__ == "__main__":

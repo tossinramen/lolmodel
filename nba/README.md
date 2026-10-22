@@ -28,8 +28,8 @@ cd lol-site && npm install
 From the repo root:
 
 ```
-python nba/update.py                    # pull stats + lines (~1 minute)
-git add lol-site/public/board.json && git commit -m "nba board" && git push
+python nba/update.py                    # stats + lines, then past + today's sims (~3 minutes)
+git add lol-site/public && git commit -m "nba board" && git push
 ```
 
 That push is what refreshes the deployed site. To look at it locally first:
@@ -50,10 +50,11 @@ streaks and the 2026-27 column move forward automatically.
 | `--no-props` | skip the sportsbooks (stats only) |
 | `--source bbref` | use the Basketball-Reference backup instead of nba_api |
 | `--refresh` | re-download cached past seasons (normally pulled once) |
+| `--no-sims` | board only: skip `nbasim.past` and `nbasim.run` |
 
 ## Game sims and spread picks (`nba/nbasim/`)
 
-After the board update, from `nba/`:
+`update.py` runs both of these after the board; to run them alone, from `nba/`:
 
 ```
 python -m nbasim.run        # upcoming games: 5,000 sims each -> lol-site/public/nba_sims.json (~2 min)
