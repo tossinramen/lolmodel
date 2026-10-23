@@ -697,6 +697,9 @@ function ParlayCard({ par, kind, games }) {
         <span className="dim">the prices alone say {pct(par.p_fd)}</span>
         {r && <Mark r={r} />}
       </div>
+      <div className="dim parl-edge" title="Expected return per bet at these odds: our chance x payout - 1. A profit boost multiplies the winnings.">
+        model's edge {signedPct(par.p * par.d - 1)} · with a 25% boost {signedPct(par.p * (1 + (par.d - 1) * 1.25) - 1)} · 50% boost {signedPct(par.p * (1 + (par.d - 1) * 1.5) - 1)}
+      </div>
       <ol className="parl-legs">
         {par.legs.map(lg => (
           <li key={`${lg.pid}${lg.cat}${lg.line}`}>
