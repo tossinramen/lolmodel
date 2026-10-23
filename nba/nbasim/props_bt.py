@@ -31,6 +31,14 @@ from .past import settings
 BOOKS = ("fanduel", "draftkings")
 CATS = ("pts", "reb", "ast", "pra")
 OUT = data.CACHE / "props_bt"
+STARTERS = data.CACHE / "starters.parquet"      # official starting lineups, fetched by parlay_lab
+
+
+def add_starters(L):
+    if not STARTERS.exists():
+        return L
+    st = pd.read_parquet(STARTERS).drop_duplicates(["game_id", "pid"]).set_index(["game_id", "pid"]).starter
+    return L.assign(starter=[st.get((g, int(p))) for g, p in zip(L.game_id, L.pid)])
 
 
 # ------------------------------------------------------------------ prices + ids
@@ -246,6 +254,8 @@ def replay(L, S, prob, book):
     """Per game and per day: the picker's safe/big parlays on this book's overs, graded."""
     x = L[(L.book == book) & (L.side == "Over") & (L.play >= PL.MIN_PLAY) & L.d.between(*PL.LEG_ODDS)
           & (L[prob] >= 0.3)]
+    if PL.STARTERS_ONLY and "starter" in x:
+        x = x[x.starter == True]                                         # noqa: E712 (None = unknown)
     out = []
     by_day = {}
     for g, xg in x.groupby("game_id"):
@@ -289,7 +299,7 @@ def summarize_parlays(R):
 
 def evaluate(L, S, season):
     """The live blend (fit on another season) against this season's lines: scores, calibration, parlays."""
-    L = L.reset_index(drop=True)
+    L = add_starters(L).reset_index(drop=True)
     L["p_live"] = [PL.blend(r.p_sim, r.p_cal, r.d, r.book, r.cat) for r in L.itertuples()]
     rep = {"season": season, "games": int(L.game_id.nunique()), "lines": int(len(L)), "scores": {}, "parlays": {}}
     print(f"\nOUT OF SEASON: blend.json (fit on {json.loads(PL.BLEND_PATH.read_text())['fanduel']['season']}) on {season}")
@@ -359,7 +369,7 @@ def main():
     print(f"{len(D):,} prices on {D.game_id.nunique()} games; matched players on {D.pid.notna().mean():.1%} "
           f"(the rest sat out or have unmatched names: {sorted(unknown.items(), key=lambda t: -t[1])[:8]})", flush=True)
     S = sim_games(D, G, P, T, args.sims, args.workers)
-    L = leg_table(D, S, P)
+    L = add_starters(leg_table(D, S, P))
     L.to_parquet(legs_path)
     print(f"{len(L):,} graded lines ({(L.side == 'Over').mean():.0%} overs), {time.time() - t0:.0f}s", flush=True)
     if args.eval:

@@ -61,6 +61,8 @@ def export(L, S, rule="new: legs 1.10+"):
     for book in B.BOOKS:
         x = L[(L.book == book) & (L.side == "Over") & (L.play >= PL.MIN_PLAY) & L.d.between(*PL.LEG_ODDS)
               & (L.p_wf >= 0.3)]
+        if PL.STARTERS_ONLY and "starter" in x:
+            x = x[x.starter == True]                                     # noqa: E712
         for g, xg in x.groupby("game_id"):
             legs = []
             for r in xg.itertuples():
@@ -97,7 +99,7 @@ def main():
     t0 = time.time()
     L = pd.read_parquet(B.OUT / "legs_raw_2025-26.parquet")
     L_prev = pd.read_parquet(B.OUT / "legs_raw_2024-25.parquet")
-    L = walk_forward(L, L_prev)
+    L = B.add_starters(walk_forward(L, L_prev))
     S = load_sims(L.game_id.unique())
     print(f"{L.game_id.nunique()} games, {L.date.nunique()} game days of 2025-26; blends refit day by day "
           f"({time.time() - t0:.0f}s)\n")

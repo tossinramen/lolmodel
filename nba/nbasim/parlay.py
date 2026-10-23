@@ -43,6 +43,9 @@ LEG_CATS = ("pts", "reb", "ast", "pr", "pa", "ra", "pra")
 BOOKS = {"FD": "fanduel", "DK": "draftkings"}      # board code -> blend.json key
 MIN_PLAY = 0.9           # legs only from players this likely to play...
 MIN_MIN = 18.0           # ...and to play this many minutes
+# starters only: bench players' legs hit less often than their chances said in both priced seasons, and
+# three-starter parlays did best (python -m nbasim.parlay_lab / parlay_rules)
+STARTERS_ONLY = True
 LEG_ODDS = (1.10, 3.0)   # decimal odds a single leg may have (no leg shorter than -1000)
 WINDOWS = {"safe": (2.001, 2.499), "big": (3.5, 5.5)}   # safe: over +100, under +150 (a daily boost)
 CORR = (0.6, 1.6)        # bounds on the sims' together-vs-apart factor
@@ -136,12 +139,16 @@ def game_legs(g, stats, props, names, gid, book="FD"):
     legs = []
     act = {pid: stats[:, pi * E.NSTAT + E.ACT] == 1 for pid, pi in g.pidx.items()}
     team = {p["pid"]: s.team for s in g.sides for p in s.players}
+    first5 = set()
+    for s in g.sides:            # the expected starters (Rotowire), else the five biggest projected roles
+        st = [p["pid"] for p in s.players if p.get("starter")]
+        first5 |= set(st if len(st) >= 5 else [p["pid"] for p in sorted(s.players, key=lambda p: -p["min"])[:5]])
     for pr in props:
         if pr["cat"] not in LEG_CATS:
             continue
         pid = int(pr["pid"])
         fd = next((b for b in pr.get("books", []) if b.get("b") == book and b.get("o") is not None), None)
-        if fd is None or pid not in g.pidx:
+        if fd is None or pid not in g.pidx or (STARTERS_ONLY and pid not in first5):
             continue
         d = dec(fd["o"])
         if not LEG_ODDS[0] <= d <= LEG_ODDS[1]:
