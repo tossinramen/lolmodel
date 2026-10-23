@@ -47,7 +47,7 @@ def _old_index():
 def settings():
     """What the cached sims depend on (the spread model's picks are recomputed every run)."""
     return {"engine": [E.MIN_SD, E.PACE_SD, E.FORM_SD, E.BLOWOUT, E.BLOWOUT_STARTER, E.ROTATION,
-                       E.AST_2, E.AST_3, E.P_STEAL, E.P_BLOCK, E.P_TEAM_REB, E.P_EXIT, PR.MIN_PULL], "v": 3}
+                       E.AST_2, E.AST_3, E.P_STEAL, E.P_BLOCK, E.P_TEAM_REB, E.P_EXIT, list(PR.MIN_PULL)], "v": 3}   # lists: the cached key comes back from JSON
 
 
 def week_of(d):
