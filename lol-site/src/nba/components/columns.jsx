@@ -24,6 +24,13 @@ const simP = (r, x) => {
   const s = simOf(r, x);
   return s == null ? null : x.side === "over" ? s.over : 1 - s.over;
 };
+// Score: the sims' chance for this side carries 60%, the hit-rate/matchup score the rest
+// (the sims' picks have been the best guide). No sim for the line: the old score.
+const scoreOf = (r, x) => {
+  const p = simP(r, x);
+  if (p == null) return r.c.score;
+  return r.c.score == null ? Math.round(100 * p) : Math.round(60 * p + 0.4 * r.c.score);
+};
 
 export function getColumns(D) {
   const P = r => D.players[r.pid];
@@ -44,11 +51,11 @@ export function getColumns(D) {
       },
     },
     {
-      k: "score", l: "Score", sort: r => r.c.score, csv: r => r.c.score,
+      k: "score", l: "Score", sort: (r, x) => scoreOf(r, x), csv: (r, x) => scoreOf(r, x),
       td: (r, x) => (
         <td className="scorecell" title="How is this worked out?"
           onClick={e => { e.stopPropagation(); x.onScoreInfo(); }}>
-          <ScoreRing score={r.c.score} />
+          <ScoreRing score={scoreOf(r, x)} />
         </td>
       ),
     },

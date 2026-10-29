@@ -219,16 +219,24 @@ def main():
     games, metas, markets = [], [], []
     for gm in games_meta:
         d = gm["date"]
-        pp, mo = {}, {}
+        pp, mo, spot = {}, {}, set()
         for team in (gm["home"], gm["away"]):
             recent = season_games.get(team, [])[-5:]
             for pid in roster.get(team, []):
                 pp[pid] = min(inj.get(pid, 1.0), lineup_pct.get(pid, 1.0)) * rotation_chance(pid, team, recent)
                 if pid in starters:
-                    r_ = book.rates(pid, d)
-                    mo[pid] = max(r_["min"] if r_ else 0.0, 26.0)
+                    # a fill-in starter (usual role under 26 min) plays ~0.30 x his usual + 19.7 on
+                    # average (2,000+ official starts, 2024-26), but it swings a lot - widen his spread
+                    m = (book.rates(pid, d) or {}).get("min", 0.0)
+                    if m < 26.0:
+                        mo[pid] = 0.30 * m + 19.7
+                        spot.add(pid)
         g = sim.build_game(book, T, d, gm["home"], gm["away"],
                            {t: roster.get(t, []) for t in (gm["home"], gm["away"])}, pp, mo, starters=starters)
+        for side in g.sides:
+            for p in side.players:
+                if p["pid"] in spot:
+                    p["min_sd"] = max(p["min_sd"], 8.0)
         games.append(g)
         metas.append(dict(gm, out={t: [names.get(str(p), str(p)) for p in roster.get(t, []) if pp.get(p, 1) == 0]
                                    for t in (gm["home"], gm["away"])}))

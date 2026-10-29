@@ -150,7 +150,8 @@ export function calcRow(D, r, side, customLine) {
   }
 
   // Score 0-100: hit rates (small samples count less) + matchup + projection edge.
-  const parts = [[c.sLast, 0.1, 10], [c.sCur, 0.15, 10], [c.h2h, 0.1, 3], [c.l5, 0.2, 5], [c.l10, 0.2, 10], [c.l20, 0.15, 20]];
+  // this season's hit rate weighs the most (it reaches full weight after 10 games)
+  const parts = [[c.sLast, 0.05, 10], [c.sCur, 0.3, 10], [c.h2h, 0.05, 3], [c.l5, 0.2, 5], [c.l10, 0.15, 10], [c.l20, 0.1, 20]];
   let s = 0, w = 0;
   for (const [a, wt, full] of parts) {
     if (!a.n) continue;
