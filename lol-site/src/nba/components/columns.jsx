@@ -18,18 +18,21 @@ function heatColumn(k, l, pick) {
   return { k, l, sort: r => pick(r).p, csv: r => pctText(pick(r)), td: r => <HeatCell a={pick(r)} /> };
 }
 
+// A row's side: its own when the board shows both sides, else the board's.
+const sd = (r, x) => r.side || x.side;
 // Sim P(over) for this exact posted line, flipped for unders.
 const simOf = (r, x) => x.sim?.get(`${r.pid}|${r.cat}|${r.c.L}`) ?? null;
 const simP = (r, x) => {
   const s = simOf(r, x);
-  return s == null ? null : x.side === "over" ? s.over : 1 - s.over;
+  return s == null ? null : sd(r, x) === "over" ? s.over : 1 - s.over;
 };
-// Score: the sims' chance for this side carries 60%, the hit-rate/matchup score the rest
-// (the sims' picks have been the best guide). No sim for the line: the old score.
-const scoreOf = (r, x) => {
+// Score: the sims' chance for this side carries 70%, the hit-rate/matchup score (mostly recent
+// games, lib/board.js) the rest - the sims' picks have been the best guide. No sim: the old score.
+export const SIM_WEIGHT = 0.7;
+export const scoreOf = (r, x) => {
   const p = simP(r, x);
   if (p == null) return r.c.score;
-  return r.c.score == null ? Math.round(100 * p) : Math.round(60 * p + 0.4 * r.c.score);
+  return r.c.score == null ? Math.round(100 * p) : Math.round(100 * SIM_WEIGHT * p + (1 - SIM_WEIGHT) * r.c.score);
 };
 
 export function getColumns(D) {
@@ -38,12 +41,12 @@ export function getColumns(D) {
     {
       k: "leg", l: "", nosort: true,
       td: (r, x) => {
-        const on = x.legs.has(legKey(r, x.side));
+        const on = x.legs.has(legKey(r, sd(r, x)));
         return (
           <td>
             <button type="button" className={`addleg${on ? " on" : ""}`}
               title={on ? "Remove from parlay" : "Add to parlay"}
-              onClick={e => { e.stopPropagation(); x.onAddLeg(r, x.side); }}>
+              onClick={e => { e.stopPropagation(); x.onAddLeg(r, sd(r, x)); }}>
               {on ? "✓" : "+"}
             </button>
           </td>
@@ -77,10 +80,10 @@ export function getColumns(D) {
     },
     {
       k: "prop", l: "Prop", sort: r => D.cats[r.cat] + r.c.L,
-      csv: (r, x) => `${sideChar(x.side)}${r.c.L} ${D.cats[r.cat]}`,
+      csv: (r, x) => `${sideChar(sd(r, x))}${r.c.L} ${D.cats[r.cat]}`,
       td: (r, x) => (
         <td className="l">
-          {sideChar(x.side)}{r.c.L} {D.cats[r.cat]}
+          {sideChar(sd(r, x))}{r.c.L} {D.cats[r.cat]}
           {r.model ? <span className="tag model" title="No book line: line = recent average rounded to x.5">MODEL</span>
             : !r.main && <span className="tag alt">ALT</span>}
           {r.key in x.custom && <span className="tag alt">CUSTOM</span>}
@@ -89,11 +92,11 @@ export function getColumns(D) {
     },
     {
       k: "l10avg", l: "L10 Avg", sort: r => r.c.l10avg, csv: r => fmt1(r.c.l10avg),
-      td: (r, x) => <td className={lineClass(r.c.l10avg, r.c.L, x.side)}>{fmt1(r.c.l10avg)}</td>,
+      td: (r, x) => <td className={lineClass(r.c.l10avg, r.c.L, sd(r, x))}>{fmt1(r.c.l10avg)}</td>,
     },
     {
       k: "l5avg", l: "L5 Avg", sort: r => r.c.l5avg, csv: r => fmt1(r.c.l5avg),
-      td: (r, x) => <td className={lineClass(r.c.l5avg, r.c.L, x.side)}>{fmt1(r.c.l5avg)}</td>,
+      td: (r, x) => <td className={lineClass(r.c.l5avg, r.c.L, sd(r, x))}>{fmt1(r.c.l5avg)}</td>,
     },
     {
       k: "proj", l: "Projection", sort: r => (r.c.proj == null ? null : r.c.proj - r.c.L), csv: r => fmt1(r.c.proj),
@@ -101,7 +104,7 @@ export function getColumns(D) {
         const p = r.c.proj;
         if (p == null) return <td className="dim">—</td>;
         const d = p - r.c.L;
-        return <td className="proj">{fmt1(p)}<small className={lineClass(p, r.c.L, x.side)}>{d >= 0 ? "+" : ""}{fmt1(d)}</small></td>;
+        return <td className="proj">{fmt1(p)}<small className={lineClass(p, r.c.L, sd(r, x))}>{d >= 0 ? "+" : ""}{fmt1(d)}</small></td>;
       },
     },
     // NFL: the game sims' call on this line (python -m nflsim.run). Green when
@@ -139,10 +142,10 @@ export function getColumns(D) {
       td: r => <td className={`streak ${streakStep(r.c.streak)}`}>{r.c.streak}</td>,
     },
     { k: "matchup", l: "Matchup",
-      sort: (r, x) => (r.c.rank == null ? null : x.side === "over" ? r.c.rank : 31 - r.c.rank),
+      sort: (r, x) => (r.c.rank == null ? null : sd(r, x) === "over" ? r.c.rank : 31 - r.c.rank),
       csv: r => `${r.opp} ${r.c.rank ?? ""}`.trim(),
       td: (r, x) => (
-        <MatchupCell D={D} r={r} side={x.side}
+        <MatchupCell D={D} r={r} side={sd(r, x)}
           onOpen={e => { e.stopPropagation(); x.onMatchup(r); }} />
       ),
     },

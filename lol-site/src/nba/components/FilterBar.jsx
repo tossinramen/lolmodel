@@ -23,7 +23,8 @@ export function FilterBar({ D, f, set, count, cols, parlay, modelParlays, injuri
     <header className="bar">
       <div className="seg" role="group" aria-label="Side">
         {["over", "under"].map(s => (
-          <button key={s} type="button" className={f.side === s ? "on" : ""} onClick={() => set.side(s)}>
+          // shows both sides until one is picked; clicking the picked side again goes back to both
+          <button key={s} type="button" className={f.side === s ? "on" : ""} onClick={() => set.side(f.side === s ? "both" : s)}>
             {s.toUpperCase()}
           </button>
         ))}

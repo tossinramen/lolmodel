@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { calcRow, legKey, modelRows, normalize, prepareBoard } from "./lib/board";
 import { usePersistentState } from "./lib/usePersistentState";
-import { ASCENDING_FIRST, getColumns } from "./components/columns";
+import { ASCENDING_FIRST, getColumns, scoreOf } from "./components/columns";
 import { FilterBar } from "./components/FilterBar";
 import { MarketsPopover } from "./components/MarketsPopover";
 import { ParlayBuilder } from "./components/ParlayBuilder";
@@ -53,7 +53,7 @@ function Board({ D }) {
   const columns = useMemo(() => getColumns(D), [D]);
   const firstDate = useMemo(() => (D.games.find(g => g.date >= D.meta.today) || D.games[0])?.date, [D]);
 
-  const [side, setSide] = useState("over");
+  const [side, setSide] = useState("both");   // "both": each prop shows its better-scoring side
   const [query, setQuery] = useState("");
   const searchRef = useRef(null);
 
@@ -162,12 +162,18 @@ function Board({ D }) {
     if (all) out = out.concat(modelRows(D, gameSet, cats));
     const q = normalize(query.trim());
     if (q) out = out.filter(r => D.searchKey[r.pid].includes(q));
-    out = out
-      .map(r => calcRow(D, r, side, custom[r.key]))
-      // Over-only markets (alt ladders, FanDuel DD/TD) can't be bet as unders, and vice versa.
-      .filter(r => r.model || r.c.best);
-    const col = columns.find(c => c.k === sort.k) ?? columns[1];
     const ctx = { side, sim };
+    // Over-only markets (alt ladders, FanDuel DD/TD) can't be bet as unders, and vice versa.
+    const ok = r => r.model || r.c.best;
+    out = side === "both"
+      // each prop on its better-scoring side (over or under) until one side is picked
+      ? out.flatMap(r => {
+          const sides = ["over", "under"].map(s => ({ ...calcRow(D, r, s, custom[r.key]), side: s })).filter(ok);
+          if (!sides.length) return [];
+          return [sides.reduce((a, b) => ((scoreOf(b, ctx) ?? -1) > (scoreOf(a, ctx) ?? -1) ? b : a))];
+        })
+      : out.map(r => calcRow(D, r, side, custom[r.key])).filter(ok);
+    const col = columns.find(c => c.k === sort.k) ?? columns[1];
     return out
       .map(r => [col.sort(r, ctx), r])
       .sort(([x], [y]) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x < y ? -1 : x > y ? 1 : 0) * sort.dir))
@@ -259,13 +265,13 @@ function Board({ D }) {
         emptyText={`No props match these filters.${D.games.length && !games.length ? " Pick a game." : ""}`} />
 
 
-      {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={side} onClose={closeMarkets} />}
+      {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={markets.row.side || side} onClose={closeMarkets} />}
       {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
       {injOpen && <InjuryPanel D={D} onClose={() => setInjOpen(false)} />}
       {simMode && <SimsPanel key={simMode} mode={simMode} sport={D.sp.sport} onClose={() => setSimMode(null)} />}
       {h2h && <H2HPanel D={D} row={h2h} onClose={() => setH2H(null)} />}
       {openRow && (
-        <PlayerPanel D={D} row={openRow} side={side} hasCustom={openRow.key in custom}
+        <PlayerPanel D={D} row={openRow} side={openRow.side || side} hasCustom={openRow.key in custom}
           onLine={x => onLine(openRow.key, x)} onClose={() => setOpenKey(null)} />
       )}
       {mpOpen && (
