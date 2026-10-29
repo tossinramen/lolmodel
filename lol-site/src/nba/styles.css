@@ -101,15 +101,15 @@
 .nba-root .odds b { min-width: 36px; }
 .nba-root .odds .bk { font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
 .nba-root .odds::before { content: "Markets"; position: absolute; top: -8px; left: 6px; font-size: 12px; color: var(--muted); background: var(--panel); padding: 0 3px; }
-/* Hit-rate cells stay flat and dark; the tone lives in the value's ink, a thin
-   left rule and a barely-there wash, so a column of them reads quietly instead
-   of as a wall of colour. */
+/* Hit-rate cells stay flat and dark; the tone lives only in the value's ink and
+   a thin outline, so a column of them reads quietly instead of as a wall of
+   colour. */
 .nba-root td.heat, .nba-root td.mu {
   --tone: 90, 100, 114;          /* neutral by default */
   --a: 0;
   color: var(--text); min-width: 84px;
-  background: linear-gradient(rgba(var(--tone), calc(var(--a) * .18)), rgba(var(--tone), calc(var(--a) * .18))), var(--bg);
-  box-shadow: inset 2px 0 0 rgba(var(--tone), var(--a));
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px rgba(var(--tone), calc(var(--a) * .7));
 }
 .nba-root td.heat b, .nba-root td.mu b { display: block; font-size: 18px; font-weight: 600; line-height: 1.2; }
 .nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 15px; color: var(--muted); line-height: 1.3; }
