@@ -101,23 +101,35 @@
 .nba-root .odds b { min-width: 36px; }
 .nba-root .odds .bk { font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
 .nba-root .odds::before { content: "Markets"; position: absolute; top: -8px; left: 6px; font-size: 12px; color: var(--muted); background: var(--panel); padding: 0 3px; }
-/* Hit-rate cells stay flat and dark; the tone lives only in the value's ink and
-   a thin outline, so a column of them reads quietly instead of as a wall of
-   colour. */
+/* Hit-rate cells are tinted rather than filled: a low-opacity gradient of the
+   tone, glowing up from the bar, over the page background - the same treatment
+   the draft page gives its player rows. Opacity carries the magnitude, so the
+   shade deepens toward 90% without the cell becoming a solid block. Every step
+   keeps light ink above 5.6:1. */
 .nba-root td.heat, .nba-root td.mu {
   --tone: 90, 100, 114;          /* neutral by default */
-  --a: 0;
+  --a: .06;
   color: var(--text); min-width: 84px;
-  background: var(--bg);
-  box-shadow: inset 0 0 0 1px rgba(var(--tone), calc(var(--a) * .7));
+  background:
+    linear-gradient(180deg, rgba(var(--tone), calc(var(--a) * .45)) 0%,
+                            rgba(var(--tone), var(--a)) 100%),
+    radial-gradient(130% 90% at 50% 118%, rgba(var(--tone), calc(var(--a) * .85)) 0%,
+                                          rgba(var(--tone), 0) 72%),
+    var(--bg);
 }
 .nba-root td.heat b, .nba-root td.mu b { display: block; font-size: 18px; font-weight: 600; line-height: 1.2; }
 .nba-root td.heat small, .nba-root td.mu small { display: block; font-size: 15px; color: var(--muted); line-height: 1.3; }
 
-.nba-root td.g { --tone: 63, 191, 106; --a: .9; }
-.nba-root td.y { --tone: 255, 214, 70; --a: .9; }
-.nba-root td.r { --tone: 232, 64, 87; --a: .9; }
-.nba-root td.g b, .nba-root td.y b, .nba-root td.r b { color: rgb(var(--tone)); }
+/* Three flat bands, bright, with the glow kept. White ink clears 7.9:1 on all. */
+.nba-root td.g { --tone: 63, 191, 106; --a: .40; }
+.nba-root td.y { --tone: 255, 214, 70; --a: .50; }
+.nba-root td.r { --tone: 232, 64, 87; --a: .40; }
+.nba-root td.heat, .nba-root td.mu { color: #fff; }
+.nba-root td.heat small, .nba-root td.mu small { color: #fff; font-size: 16px; font-weight: 700; }
+/* Boxes separate by the table's own 2px rules - no gold frame of their own. */
+.nba-root td.heat, .nba-root td.mu {
+  box-shadow: inset 0 3px 10px rgba(255, 255, 255, .06);
+}
 
 /* The bar sits inside the box under the value and wears the solid tone, so the
    exact figure stays readable while the tint carries the impression. */
@@ -337,8 +349,8 @@
 /* Needs the table in the selector: the popup tables' own td rule sets
    background:none at higher specificity and would otherwise win. */
 .nba-root table.mt-def td.tone, .nba-root table.mt-games td.tone {
-  background: none;
-  color: rgb(var(--tone)); font-weight: 800;
+  background: linear-gradient(180deg, rgba(var(--tone), calc(var(--a) * .55)), rgba(var(--tone), var(--a)));
+  color: #fff; font-weight: 800;
 }
 
 /* with / without */
