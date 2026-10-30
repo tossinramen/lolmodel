@@ -567,3 +567,12 @@
 .nba-root .parl-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .nba-root .parl-tabs button { padding: 3px 10px; font-size: 12px; }
 .nba-root .parl-edge { font-size: 12px; margin: -2px 0 6px; }
+
+/* ---- top 20 sims */
+.nba-root .simbtn.top { background: linear-gradient(180deg, rgba(63,191,106,.35), rgba(30,95,55,.45)); border-color: #3fbf6a; box-shadow: 0 0 12px rgba(63,191,106,.2); }
+.nba-root .simbtn.top:hover, .nba-root .simbtn.top.on { box-shadow: 0 0 18px rgba(63,191,106,.5); }
+.nba-root .parlay.toppop { width: min(1000px, calc(100vw - 32px)); }
+.nba-root table.topdays tbody tr { cursor: pointer; }
+.nba-root table.topdays tbody tr td { cursor: pointer; }
+.nba-root table.topdays tbody tr:hover td { background: var(--row-hover); }
+.nba-root table.toplist td { white-space: nowrap; }

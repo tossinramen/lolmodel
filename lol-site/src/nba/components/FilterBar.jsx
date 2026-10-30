@@ -96,6 +96,13 @@ export function FilterBar({ D, f, set, count, cols, parlay, modelParlays, injuri
             title="Pick a finished week: its sims (from data before kickoff) next to what actually happened">
             ◷ PAST SIMS
           </button>
+          {D.sp.sport === "nba" && (
+            <button type="button" className={`simbtn top${sims.mode === "top" ? " on" : ""}`}
+              onClick={() => sims.setMode(m => (m === "top" ? null : "top"))}
+              title="The day's 20 strongest sim calls - one per player, points/rebounds/assists only - and how past days did">
+              ★ TOP 20
+            </button>
+          )}
         </>
       )}
 

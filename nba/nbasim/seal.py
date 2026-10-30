@@ -55,7 +55,7 @@ def seal_file(path, pw=None):
 
 
 def seal_all():
-    files = [PUBLIC / "nba_sims.json", PUBLIC / "nba_past.json", PUBLIC / "nba_parlays.json"] + sorted((PUBLIC / "nba_past").glob("*.json"))
+    files = [PUBLIC / "nba_sims.json", PUBLIC / "nba_past.json", PUBLIC / "nba_parlays.json", PUBLIC / "nba_top20.json"] + sorted((PUBLIC / "nba_past").glob("*.json"))
     n = sum(seal_file(f) for f in files if f.exists())
     return n
 

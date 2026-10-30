@@ -209,6 +209,8 @@ def main():
     from . import parlay as PL
     for k, r in PL.record(PL.grade(P)).items():              # logged prop parlays, now that games are final
         print(f"  parlays {k:<11} {r['w']}-{r['l']}  (expected {r['expected']:.0%})  units {r['units']:+.2f}")
+    from . import top20
+    top20.grade(P)                                           # the logged top 20s, likewise
     from .seal import seal_all
     seal_all()                               # readable only with the password (see seal.py)
     sp = picks["spread"]

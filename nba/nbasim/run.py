@@ -25,6 +25,7 @@ from . import data, engine as E, model as M
 from . import params as PR
 from . import parlay as PL
 from . import sim
+from . import top20
 
 OUT_JSON = config.ROOT.parent / "lol-site" / "public" / "nba_sims.json"
 P_STATUS = {"out": 0.0, "out for season": 0.0, "doubtful": 0.15, "questionable": 0.5, "gtd": 0.5,
@@ -273,6 +274,7 @@ def main():
     daily = PL.daily_parlays(game_par)
     tipoffs = {gm["id"]: datetime.fromisoformat(gm["tipoff"].replace("Z", "+00:00")) for gm in games_meta if gm.get("tipoff")}
     PL.log_picks(game_par, daily, tipoffs, all_legs)
+    top20.log_picks(out_games, board.get("props", []), tipoffs)    # the day's top 20 sims (TOP 20 button)
     for d, books in daily.items():
         for book, pars in books.items():
             for kind, par in pars.items():

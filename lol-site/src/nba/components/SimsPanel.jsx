@@ -105,16 +105,17 @@ const CAT = { pyd: "Pass Yds", ptd: "Pass TD", cmp: "Cmp", att: "Att", int: "INT
 /** GAME SIMS (this week) or PAST SIMS (a finished week you pick), as a draggable popup. */
 export function SimsPanel({ mode = "week", sport = "nfl", onClose }) {
   const drag = useDraggable();
-  const past = mode === "past";
+  const past = mode === "past", top = mode === "top";
+  const title = top ? "TOP 20 SIMS" : past ? "PAST SIMS" : "GAME SIMS";
   return (
     <SportCtx.Provider value={sport}>
-    <aside className={`parlay modal simpop${past ? " pastpop" : ""}`} ref={drag.ref} style={drag.style}
-      role="dialog" aria-label={past ? "Past sims" : "Game sims"}>
+    <aside className={`parlay modal simpop${past || top ? " pastpop" : ""}${top ? " toppop" : ""}`} ref={drag.ref} style={drag.style}
+      role="dialog" aria-label={title}>
       <header onMouseDown={drag.onMouseDown}>
-        <b>{past ? "PAST SIMS" : "GAME SIMS"}</b>
+        <b>{title}</b>
         <button type="button" className="x" onClick={onClose} aria-label="Close">✕</button>
       </header>
-      <Gate>{past ? <PastResults /> : <ThisWeek />}</Gate>
+      <Gate>{top ? <Top20 /> : past ? <PastResults /> : <ThisWeek />}</Gate>
     </aside>
     </SportCtx.Provider>
   );
@@ -899,3 +900,123 @@ function ParlayRecord({ plog }) {
 const wl = r => `${r.w}-${r.l}${r.p ? `-${r.p}` : ""}`;
 const rate = r => (r.w + r.l ? `${Math.round((r.w / (r.w + r.l)) * 100)}%` : "");
 const rate1 = r => (r.w + r.l ? `${((r.w / (r.w + r.l)) * 100).toFixed(1)}%` : "");
+
+// ---- top 20 sims (nba/nbasim/top20.py): one pick per player, pts/reb/ast and combos,
+// main lines, frozen at the day's first tip-off. A player who sits is void and the
+// next one up takes the spot, so a finished day still counts 20.
+const TOP_N = 20;
+const counted = rec => rec.picks.filter(x => x.result !== "V").slice(0, TOP_N);
+const tally = xs => {
+  const g = xs.filter(x => x.result === "W" || x.result === "L");
+  const w = g.filter(x => x.result === "W").length;
+  return { w, l: g.length - w, n: g.length, p: g.length ? g.reduce((s, x) => s + x.p, 0) / g.length : null };
+};
+const sideTally = (xs, side) => { const t = tally(xs.filter(x => x.side === side)); return t.n ? `${t.w}/${t.n}` : "—"; };
+
+function Top20() {
+  const [log, err] = useJson("/nba_top20.json");
+  const [tab, setTab] = useState("today");
+  const [day, setDay] = useState(null);
+  if (err) return <p className="dim sim-empty">No top 20 yet. Run <code>{RUN.nba}.run</code>.</p>;
+  if (!log) return <p className="dim sim-empty">Loading…</p>;
+  const days = Object.keys(log.days).sort();
+  const open = days.filter(d => !log.days[d].done);
+  const graded = days.filter(d => tally(counted(log.days[d])).n).reverse();
+  const upcoming = open.length ? open : days.slice(-1);
+  const pickDay = tab === "today" ? (upcoming.includes(day) ? day : upcoming[0]) : (graded.includes(day) ? day : graded[0]);
+  return (
+    <>
+      <div className="sim-weekpick">
+        <span className="seg">
+          <button type="button" className={tab === "today" ? "on" : ""} onClick={() => { setTab("today"); setDay(null); }}>TODAY</button>
+          <button type="button" className={tab === "history" ? "on" : ""} onClick={() => { setTab("history"); setDay(null); }}>HISTORY</button>
+        </span>
+        {tab === "today" && upcoming.length > 1 && (
+          <span className="seg weeks">
+            {upcoming.map(d => <button key={d} type="button" className={pickDay === d ? "on" : ""} onClick={() => setDay(d)}>{dateLabel(d)}</button>)}
+          </span>
+        )}
+        <span className="dim sim-weeknote">one pick per player · points, rebounds, assists and combos · main lines · locked at first tip-off</span>
+      </div>
+      <div className="sim-body">
+        <div className="sim-detail">
+          {tab === "today"
+            ? (pickDay ? <TopDay d={pickDay} rec={log.days[pickDay]} /> : <p className="dim">No picks yet.</p>)
+            : <TopHistory log={log} graded={graded} sel={pickDay} onPick={setDay} />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function TopDay({ d, rec }) {
+  const xs = rec.done ? counted(rec) : rec.picks.slice(0, TOP_N);
+  const t = tally(xs);
+  const any = xs.some(x => x.result);
+  return (
+    <section className="panelbox">
+      <div className="sec-title">
+        {dateLabel(d).toUpperCase()} · {any ? `${t.w}-${t.l}${t.n ? ` · ${pct(t.w / t.n)}` : ""}` : `sims ${pct(xs.reduce((s, x) => s + x.p, 0) / Math.max(xs.length, 1))} on average`}
+        <span className="dim"> · picked {rec.made}{rec.backfill ? " (rebuilt from that day's saved sims)" : ""}</span>
+      </div>
+      <table className="bets toplist">
+        <thead><tr><th>#</th><th className="l">Player</th><th className="l">Pick</th><th>Sims</th><th>Sim median</th><th>Best price</th><th className="l">Game</th>{any && <><th>Actual</th><th>Result</th></>}</tr></thead>
+        <tbody>
+          {xs.map((x, i) => (
+            <tr key={x.pid}>
+              <td className="dim">{i + 1}</td>
+              <td className="l"><b>{x.n}</b> <span className="dim">{x.t}</span></td>
+              <td className="l"><b>{x.side === "over" ? "Over" : "Under"} {x.line} {LEG_CAT[x.cat] || x.cat}</b></td>
+              <td><b>{pct(x.p)}</b></td>
+              <td className="dim">{x.med ?? "—"}</td>
+              <td>{odds(x.o)}</td>
+              <td className="l dim">{gameOf(x.gid)}</td>
+              {any && <><td>{x.actual ?? "—"}</td><td><Mark r={x.result} /></td></>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rec.done && <p className="dim sim-note">If a player sits, his pick is void and the next one on the list (up to {rec.picks.length}) takes his place when the day is graded.</p>}
+    </section>
+  );
+}
+
+function TopHistory({ log, graded, sel, onPick }) {
+  if (!graded.length) return <p className="dim">No finished days yet.</p>;
+  const all = graded.flatMap(d => counted(log.days[d]));
+  const t = tally(all);
+  return (
+    <>
+      <section className="panelbox">
+        <div className="sec-title">SEASON · {graded.length} DAYS · TOP {TOP_N} EACH</div>
+        <div className="sim-kpis">
+          <Kpi label="Record" v={`${t.w}-${t.l}`} t={t.w / t.n >= 0.55 ? "g" : t.w / t.n >= 0.5 ? "y" : "r"} />
+          <Kpi label="Hit rate" v={pct(t.w / t.n)} sub="−110 needs 52.4%" />
+          <Kpi label="Sims said" v={pct(t.p)} sub="average chance given" />
+          <Kpi label="Overs" v={sideTally(all, "over")} />
+          <Kpi label="Unders" v={sideTally(all, "under")} />
+        </div>
+        <table className="bets records topdays">
+          <thead><tr><th className="l">Day</th><th>Record</th><th>Hit rate</th><th>Sims said</th><th>Overs</th><th>Unders</th></tr></thead>
+          <tbody>
+            {graded.map(d => {
+              const xs = counted(log.days[d]), r = tally(xs);
+              return (
+                <tr key={d} className={d === sel ? "best" : ""} onClick={() => onPick(d)}>
+                  <td className="l">{dateLabel(d)}</td>
+                  <td>{r.w}-{r.l}</td>
+                  <td className={r.w / r.n >= 0.524 ? "pos" : "neg"}>{pct(r.w / r.n)}</td>
+                  <td className="dim">{pct(r.p)}</td>
+                  <td>{sideTally(xs, "over")}</td>
+                  <td>{sideTally(xs, "under")}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="dim sim-note">Click a day for its picks. Days before the log started were rebuilt from the sims saved before that day's games; Oct 21 ran on the engine before its Oct 22 recalibration.</p>
+      </section>
+      {sel && <TopDay d={sel} rec={log.days[sel]} />}
+    </>
+  );
+}
