@@ -78,7 +78,8 @@ export function useSimIndex(enabled, sport = "nfl") {
   return useMemo(() => {
     const idx = new Map();
     for (const g of sims?.games || []) {
-      for (const p of g.players) for (const o of p.props) idx.set(`${p.pid}|${o.cat}|${o.line}`, { over: o.over, med: o.med });
+      // keyed by game too, so a stale sims file never lends last week's numbers to this week's props
+      for (const p of g.players) for (const o of p.props) idx.set(`${g.id}|${p.pid}|${o.cat}|${o.line}`, { over: o.over, med: o.med });
     }
     return idx;
   }, [sims]);

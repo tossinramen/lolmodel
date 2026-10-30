@@ -21,7 +21,7 @@ function heatColumn(k, l, pick) {
 // A row's side: its own when the board shows both sides, else the board's.
 const sd = (r, x) => r.side || x.side;
 // Sim P(over) for this exact posted line, flipped for unders.
-const simOf = (r, x) => x.sim?.get(`${r.pid}|${r.cat}|${r.c.L}`) ?? null;
+const simOf = (r, x) => x.sim?.get(`${r.game}|${r.pid}|${r.cat}|${r.c.L}`) ?? null;
 const simP = (r, x) => {
   const s = simOf(r, x);
   return s == null ? null : sd(r, x) === "over" ? s.over : 1 - s.over;
