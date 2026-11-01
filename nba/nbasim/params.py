@@ -10,6 +10,7 @@ MIN_HL = 8.0              # games: half-life of the minutes projection
 MIN_PULL = (18.0, 0.92)   # recent minutes overstate the big roles: pulled toward 18 (backtest: real = 0.91 x sim + 1.6)
 SHRINK = {"fg2": (0.535, 80.0), "fg3": (0.360, 120.0), "ft": (0.780, 40.0)}   # (league, attempts of prior)
 COLS = ["MIN", "PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "AST", "STL", "BLK", "TOV"]
+PRIOR_MIN, PRIOR_FADE = 120.0, 15
 
 
 class PlayerBook:
@@ -17,6 +18,7 @@ class PlayerBook:
 
     def __init__(self, P):
         p = P[P.MIN > 0].sort_values("GAME_DATE")
+        self.league = p[COLS].sum().to_numpy(dtype=float) / p.MIN.sum()     # per-minute, MIN -> 1
         self.h = {}
         for pid, g in p.groupby("PLAYER_ID"):
             self.h[pid] = (g.GAME_DATE.to_numpy(), g[COLS].to_numpy(dtype=float), g.TEAM_ABBREVIATION.to_numpy())
@@ -34,6 +36,7 @@ class PlayerBook:
         age = np.arange(len(X))[::-1]
         w = 0.5 ** (age / GAME_HL)
         s = (X * w[:, None]).sum(axis=0)
+        s = s + self.league * PRIOR_MIN * max(0.0, 1 - len(X) / PRIOR_FADE)
         c = dict(zip(COLS, s))
         mins = max(c["MIN"], 1.0)
         fta_trip = max(c["FTA"] - P_AND1 * c["FGM"], 0.0) / 2
@@ -71,14 +74,14 @@ def team_inputs(T, d, team, opp, hl_days=60.0):
         return float(np.average(x[col], weights=x.w)) if len(x) else np.nan
     me, them = t[t.TEAM_ABBREVIATION == team], t[t.TEAM_ABBREVIATION == opp]
     league_pace = wavg(t, "POSS")
-    # opponent's defensive rebounds in my games, for OREB% = OREB / (OREB + opp DREB)
+
     g = t[["GAME_ID", "TEAM_ABBREVIATION", "OREB", "DREB", "w", "AST", "FGM"]]
     pair = g.merge(g, on="GAME_ID", suffixes=("", "_o"))
     pair = pair[pair.TEAM_ABBREVIATION != pair.TEAM_ABBREVIATION_o]
     pair["oreb_pct"] = pair.OREB / (pair.OREB + pair.DREB_o)
     league_oreb = float(np.average(pair.oreb_pct, weights=pair.w))
     off = pair[pair.TEAM_ABBREVIATION == team]
-    de = pair[pair.TEAM_ABBREVIATION_o == opp]           # opp's defence: offences' OREB% against them
+    de = pair[pair.TEAM_ABBREVIATION_o == opp]          
     o_rate = float(np.average(off.oreb_pct, weights=off.w)) if len(off) else league_oreb
     d_rate = float(np.average(de.oreb_pct, weights=de.w)) if len(de) else league_oreb
     league_ast = float((pair.AST * pair.w).sum() / (pair.FGM * pair.w).sum())
