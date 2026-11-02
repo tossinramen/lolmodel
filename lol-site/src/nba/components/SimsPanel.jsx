@@ -958,6 +958,7 @@ function TopDay({ d, rec }) {
     <section className="panelbox">
       <div className="sec-title">
         {dateLabel(d).toUpperCase()} · {any ? `${t.w}-${t.l}${t.n ? ` · ${pct(t.w / t.n)}` : ""}` : `sims ${pct(xs.reduce((s, x) => s + x.p, 0) / Math.max(xs.length, 1))} on average`}
+        {rec.invalid && <span className="neg"> · VOID ({rec.invalid}) - not counted</span>}
         <span className="dim"> · picked {rec.made}{rec.backfill ? " (rebuilt from that day's saved sims)" : ""}</span>
       </div>
       <table className="bets toplist">
@@ -984,12 +985,14 @@ function TopDay({ d, rec }) {
 
 function TopHistory({ log, graded, sel, onPick }) {
   if (!graded.length) return <p className="dim">No finished days yet.</p>;
-  const all = graded.flatMap(d => counted(log.days[d]));
+  // a day settled as invalid (e.g. picked before the injury report) is listed but not counted
+  const valid = graded.filter(d => !log.days[d].invalid);
+  const all = valid.flatMap(d => counted(log.days[d]));
   const t = tally(all);
   return (
     <>
       <section className="panelbox">
-        <div className="sec-title">SEASON · {graded.length} DAYS · TOP {TOP_N} EACH</div>
+        <div className="sec-title">SEASON · {valid.length} DAYS · TOP {TOP_N} EACH</div>
         <div className="sim-kpis">
           <Kpi label="Record" v={`${t.w}-${t.l}`} t={t.w / t.n >= 0.55 ? "g" : t.w / t.n >= 0.5 ? "y" : "r"} />
           <Kpi label="Hit rate" v={pct(t.w / t.n)} sub="−110 needs 52.4%" />
@@ -1002,6 +1005,13 @@ function TopHistory({ log, graded, sel, onPick }) {
           <tbody>
             {graded.map(d => {
               const xs = counted(log.days[d]), r = tally(xs);
+              if (log.days[d].invalid) return (
+                <tr key={d} className={`void${d === sel ? " best" : ""}`} onClick={() => onPick(d)}>
+                  <td className="l">{dateLabel(d)}</td>
+                  <td className="dim"><s>{r.w}-{r.l}</s></td>
+                  <td colSpan={4} className="l dim">VOID · {log.days[d].invalid} · not counted</td>
+                </tr>
+              );
               return (
                 <tr key={d} className={d === sel ? "best" : ""} onClick={() => onPick(d)}>
                   <td className="l">{dateLabel(d)}</td>

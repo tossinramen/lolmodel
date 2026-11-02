@@ -12,6 +12,7 @@ a graded day still counts 20 - the log keeps SPARE extra picks for that.
 
     python -m nbasim.top20 --grade       # grade finished days (past.py does this too)
     python -m nbasim.top20 --backfill    # rebuild earlier days from the committed sims + boards
+    python -m nbasim.top20 --invalidate 2026-11-01 --reason "no injury report"   # void a day (kept, not counted)
 """
 import argparse
 import json
@@ -189,7 +190,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--backfill", action="store_true")
     ap.add_argument("--grade", action="store_true")
+    ap.add_argument("--invalidate", metavar="DATE", help="settle a day as invalid: shown, but left out of the record")
+    ap.add_argument("--reason", default="invalid day")
     args = ap.parse_args()
+    if args.invalidate:
+        j = _read()
+        j["days"][args.invalidate]["invalid"] = args.reason
+        _write(j)
+        print(f"  {args.invalidate} settled as invalid: {args.reason}")
     if args.backfill:
         backfill()
     if args.grade or args.backfill:
@@ -198,6 +206,9 @@ def main():
         for d, rec in j["days"].items():
             xs = [x for x in counted(rec) if x.get("result") in ("W", "L")]
             if not xs:
+                continue
+            if rec.get("invalid"):
+                print(f"  {d}  invalid ({rec['invalid']}) - not counted")
                 continue
             w = sum(x["result"] == "W" for x in xs)
             tw, tn = tw + w, tn + len(xs)
