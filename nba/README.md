@@ -51,6 +51,7 @@ streaks and the 2026-27 column move forward automatically.
 | `--source bbref` | use the Basketball-Reference backup instead of nba_api |
 | `--refresh` | re-download cached past seasons (normally pulled once) |
 | `--no-sims` | board only: skip `nbasim.past` and `nbasim.run` |
+| `--no-dfs` | skip the DraftKings lineups (`nbadfs.grade` and `nbadfs.run`, see below) |
 
 ## Game sims and spread picks (`nba/nbasim/`)
 
@@ -171,6 +172,92 @@ Every raw player-game is also written to `data/gamelogs.csv`.
 - **Props/odds:** the public JSON feeds behind underdogfantasy.com and sportsbook.fanduel.com
   (no API key). FanDuel adds alternate lines and N+ milestone markets (shown with *Show Alt
   Lines*). These feeds are unofficial and can change; if one breaks the other keeps working.
+
+## DraftKings lineups (`nba/nbadfs/`)
+
+Save the day's DraftKings salary export (the draft page's **Export to CSV**) in the repo's
+`dfs/` folder - any name; a file counts for a day when its games are on that day. Then the
+usual command builds the lineups last:
+
+```
+python nba/update.py                    # board -> sims -> grade earlier slates -> today's lineups
+cd nba && python -m nbadfs.run          # the lineups alone, from the board already on disk
+```
+
+Run it as close to lock as you can: the prop lines and the injury report are where tonight's
+news is. A slate is sealed at its first tip-off - later runs keep the lineups that were built
+before it (`--force` rebuilds). Output, in `dfs/out/`:
+
+| File | What |
+|---|---|
+| `<file>_report.txt` | projections, value, leverage, the cash lineup, the tournament lineups |
+| `<file>_upload_gpp.csv`, `_upload_cash.csv` | the lineups in DraftKings' upload format |
+| `<file>_projections.csv` | every player: projection, minutes, range, boom/bust, ownership, optimal %, leverage |
+| `<file>_lineups.csv` | the lineups, one player per row |
+| `results.csv`, `results.txt` | the running record: what each lineup scored against its projection |
+
+How it works:
+
+- **Projections** (`project.py`): the game sims, 10,000 per game, give every player a full box
+  score per sim, so DraftKings points (double-double and triple-double bonuses included) come
+  out per sim and team-mates and opponents move together as they do in a real game. Each stat is
+  then scaled to agree with the sportsbooks' prop lines on the board.
+- **The game's line**: each game's sims are tuned until the two teams average the scores the
+  spread and total imply, and a game 18+ apart entering the fourth benches the starters. Two
+  seasons of results showed the sims carry only part of that - the lowest-total games ran 1.9%
+  high and the highest 2.4% low; big roles on a 12+ point underdog 5.8% high and the bench in
+  lopsided games ~10% low - so projections get a fitted scale for the total and the spread
+  (`project.game_scale`).
+- **The field** (`contest.py`): thousands of simulated opponents, each the best lineup for his
+  own noisy copy of the public projections - that gives ownership. It locks knowing who plays,
+  so the sims are split by whether the biggest in-doubt players suit up and each case gets its
+  own field.
+- **Lineups**: thousands of candidates are scored against that field in every sim. The **cash**
+  lineup is the one that beats half the field most often; the **tournament** lineups are picked
+  for return under a top-heavy payout, each new one favoured for winning in sims where the
+  earlier ones do not (at most 4 players from a team, 3+ different players between lineups on
+  slates of four or more games). Late tip-offs are seated in UTIL / G / F so a late scratch
+  can be swapped.
+- Left out of our lineups: players under 70% to play (`--min-play`), and players projected
+  well above their season average with no prop line to back it.
+
+`python -m nbadfs.run` options: `--lineups 10`, `--entrants 10000` and `--first 0.15` (your
+contest's size and the share of the prizes that goes to 1st), `--sims`, `--min-play`,
+`--allow-unconfirmed`, `--file`, `--out DIR` (trial run, leaves `dfs/out` alone), `--force`.
+
+`nbadfs.grade` (run by `update.py` before the new slate, once a slate's games are final)
+prints what each lineup scored, the best lineup that was possible, and where each score would
+have finished against the field simulated that day ("beat 90% of the simulated field") - a
+model of the contest, not the contest; the real answer needs a standings export (below).
+
+Checked walk-forward, every game simmed from what was known before it and graded in
+DraftKings points (players who dressed, ~28,000 player-games a season). `python -m
+nbadfs.backtest` fits `nbadfs/calib.json` (read by `project.py`) on 2025-26;
+`--season 2024-25 --check` scores those same settings on a season they were not fitted on:
+
+| Average miss, DraftKings points | 2025-26 (fitted) | 2024-25 (check) |
+|---|---|---|
+| his season average to date | 7.95 | 7.99 |
+| his last-10 average | 7.84 | 7.92 |
+| the sims | 7.39 (bias -0.02) | 7.47 (bias -0.02) |
+| real score inside the sims' 50% / 80% ranges | 50.2% / 80.0% | 49.5% / 79.4% |
+| games where a 30+ point team-mate sat: sims / season average | 7.78 / 8.47 | 7.88 / 8.64 |
+| projected 6-10 over his season average: share of that gap that showed up | 103% | 100% |
+| ... 10+ over | 92% | 85% |
+
+On the games with stored sportsbook prices, pulling the sims to the prop lines (marked down
+4%: the books shade toward the over) cut the miss from 7.86 to 7.64 (223 games, 2025-26) and
+from 7.85 to 7.75 (79 games, 2024-25, at full weight). Players the books leave unpriced run
+about 8% under a projection of 14+, so those are scaled down. One input came out of this
+work: the sims' minutes counted last season's games too heavily once a new season starts
+(`params.PREV_SEASON_W`, 0.07 here; the prop sims still use 1.0) - fixing it cut the minutes
+miss 17% in a player's first five games of a season and is most of why the sims beat 7.52.
+
+What it is not: a promise. "sim return" in the report is the model grading itself and is only
+good for ranking lineups; contests take ~15% off the top; and the field's ownership is modelled,
+not measured - save a finished contest's standings export in `dfs/` and `nbadfs.grade` lays the
+real field over ours (real ownership, the scores that cashed, where our lineups would have
+finished) so that can be tuned. No late swap, Showdown or FanDuel yet.
 
 ## Settings
 

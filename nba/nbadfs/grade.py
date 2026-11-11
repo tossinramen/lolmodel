@@ -15,10 +15,12 @@ that cashed and won, and where each of our lineups would have finished.
 import argparse
 import json
 import sys
+from datetime import datetime, timedelta
 
 import numpy as np
 import pandas as pd
 
+from nbaprops import config
 from nbaprops.build import norm_name
 from nbasim import data
 
@@ -30,12 +32,23 @@ RESULTS_TXT = SL.OUT_DIR / "results.txt"
 OWN_HIST = SL.OUT_DIR / "ownership_history.csv"
 
 
+FULL_GAME = 235          # a team's player-minutes once its game is over (240, give or take rounding; more with overtime)
+SETTLE_HOURS = 3.5       # after the last tip-off before a slate is graded: the game logs list games still being played
+
+
 def box_scores(day):
-    """{pid: DraftKings points} and the teams that played, for a finished day."""
+    """{pid: DraftKings points} and the teams whose games are over, for a day."""
     P = data.player_logs([data.CURRENT])
     x = P[P.GAME_DATE == day]
     pts = PJ.dk_points(x[["PTS", "REB", "AST", "STL", "BLK", "TOV", "FG3M"]].fillna(0).to_numpy(dtype=np.float32))
-    return dict(zip(x.PLAYER_ID.astype(int), pts.astype(float))), set(x.TEAM_ABBREVIATION)
+    mins = x.groupby("TEAM_ABBREVIATION").MIN.sum()
+    return dict(zip(x.PLAYER_ID.astype(int), pts.astype(float))), set(mins[mins >= FULL_GAME].index)
+
+
+def settled(log):
+    """True once the slate's last game has had time to finish."""
+    last = log.get("last_tip") or f"{log['date']}T22:30:00"            # logs from before last_tip was saved
+    return datetime.now(config.ET).replace(tzinfo=None) >= datetime.fromisoformat(last) + timedelta(hours=SETTLE_HOURS)
 
 
 def read_standings(path):
@@ -80,14 +93,26 @@ def contest_report(log, ent, pl, act, out):
         pd.concat([old, hist], ignore_index=True).to_csv(OWN_HIST, index=False)
 
 
+_PULLED = [False]
+
+
 def grade(path, standings, redo, out):
     log = json.loads(path.read_text(encoding="utf-8"))
     if log.get("graded") and not redo:
         return None
+    if not settled(log):
+        out(f"{log['date']} ({log['file']}): games may still be on - graded on a later run.")
+        return None
     act, teams = box_scores(log["date"])
     slate_teams = {p["team"] for p in log["players"]}
+    if not slate_teams <= teams and not _PULLED[0]:
+        _PULLED[0] = True                                  # the saved game logs may predate these games: pull once
+        data.REUSE = 0
+        act, teams = box_scores(log["date"])
+        data.REUSE = 10 ** 9
     if not slate_teams <= teams:
-        return None                                        # games not final (or not in the logs) yet
+        out(f"{log['date']} ({log['file']}): box scores not final yet ({len(slate_teams & teams)} of {len(slate_teams)} teams in) - graded on a later run.")
+        return None
     P = log["players"]
     proj = np.array([p["proj"] for p in P])
     real = np.array([act.get(p["pid"], 0.0) for p in P])
@@ -96,15 +121,29 @@ def grade(path, standings, redo, out):
     game = pd.Series([p["team"] for p in P]).astype("category").cat.codes.to_numpy()   # a team is enough for the 2-game rule
     best = O.Solver(ok & (real > 0)[:, None], [p["salary"] for p in P], game, max_game=8).solve(real)
     perfect = float(real[best].sum()) if best is not None else float("nan")
-    out(f"\n{log['date']}  ({log['file']})")
+    out(f"\n{log['date']}  ({log['file']}, built {log.get('generated', '?')})")
+    # the field simulated that day, scored on what really happened (the case that matches who played)
+    fs = None
+    fpath = path.with_name(path.stem + "_field.npz")
+    if fpath.exists():
+        z = np.load(fpath)
+        code = sum(int(int(pid) in act) << b for b, pid in enumerate(z["doubt"].tolist()))
+        fld = z[f"f{code}"] if f"f{code}" in z.files else z[f"f{int(z['codes'][0])}"]
+        fs = np.sort(real[fld.astype(int)].sum(axis=1))
     rows = []
     for lu in log["lineups"]:
         sc = sum(act.get(p["pid"], 0.0) for p in lu["players"])
         sat = [p["name"] for p in lu["players"] if p["pid"] not in act]
+        beat = None if fs is None else float(np.searchsorted(fs, sc, side="left") / len(fs))
         out(f"  {lu['kind']:<4} #{lu['rank']:<2}  projected {lu['proj']:6.1f}   scored {sc:6.1f}   ({sc - lu['proj']:+6.1f})"
+            + ("" if beat is None else f"   beat {beat:.0%} of the simulated field")
             + (f"   did not play: {', '.join(sat)}" if sat else ""))
         rows.append({"date": log["date"], "file": log["file"], "kind": lu["kind"], "rank": lu["rank"], "proj": lu["proj"],
-                     "actual": round(sc, 2), "salary": lu["salary"], "perfect": round(perfect, 2), "dnp": len(sat)})
+                     "actual": round(sc, 2), "salary": lu["salary"], "perfect": round(perfect, 2), "dnp": len(sat),
+                     "beat_sim_field": None if beat is None else round(beat, 4)})
+    if fs is not None:
+        out(f"  the simulated field ({len(fs):,} opponents, a model of the contest - not the real one) scored: middle {np.median(fs):.1f}, "
+            f"cash line (top 45%) {np.percentile(fs, 55):.1f}, top 10% {np.percentile(fs, 90):.1f}, top 1% {np.percentile(fs, 99):.1f}, best {fs[-1]:.1f}")
     g = [r["actual"] for r in rows if r["kind"] == "gpp"]
     m = played & (proj >= 10)
     summ = {"perfect": round(perfect, 1), "best_gpp": max(g) if g else None,
@@ -113,9 +152,9 @@ def grade(path, standings, redo, out):
     out(f"  best possible lineup {perfect:.1f}" + (f"; our best tournament lineup {max(g):.1f}" if g else "")
         + f".  Projections (players who played, 10+ projected): off by {summ['mae']:.1f} on average, bias {summ['bias']:+.1f}, "
         f"correlation {summ['corr']:.2f} ({summ['n']} players)")
-    miss = sorted(zip(real - proj, [p["name"] for p in P], proj, real), reverse=True)
-    out("  beat the projection most: " + ", ".join(f"{n} {r:.0f} (proj {p:.0f})" for _, n, p, r in miss[:4])
-        + "   |   fell short most: " + ", ".join(f"{n} {r:.0f} (proj {p:.0f})" for _, n, p, r in miss[-4:][::-1]))
+    miss = sorted(zip(real - proj, [p["name"] for p in P], proj, real, played), reverse=True)
+    out("  beat the projection most: " + ", ".join(f"{n} {r:.0f} (proj {p:.0f})" for _, n, p, r, _ in miss[:4])
+        + "   |   fell short most: " + ", ".join(f"{n} {'sat out' if not on else f'{r:.0f}'} (proj {p:.0f})" for _, n, p, r, on in miss[-4:][::-1]))
     scored = {norm_name(p["name"]): act.get(p["pid"], 0.0) for p in P}
     for sp, (ent, pl) in standings.items():
         k = pl.name.map(norm_name)
@@ -138,7 +177,7 @@ def main():
     todo = [f for f in logs if args.all or not json.loads(f.read_text(encoding="utf-8")).get("graded")]
     if not todo:
         return
-    data.REUSE = 6 * 3600
+    data.REUSE = 2 * 3600
     standings = {}
     for f in SL.DFS_DIR.rglob("*.csv"):
         if SL.OUT_DIR in f.parents:

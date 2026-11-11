@@ -31,6 +31,7 @@ from . import project as PJ
 
 CALIB = Path(__file__).with_name("calib.json")
 MIN_KNOTS = [3, 6, 9, 12, 15, 18, 21, 24, 28, 32, 36]
+NOLINE_KNOTS = [11, 17]            # unpriced players: full projection up to 11, the fitted scale from 17 up
 
 
 def simulate(season, n_sims, workers, log=print):
@@ -133,7 +134,40 @@ def fit_bench(M, proj, y):
     for k in MIN_KNOTS:
         w = np.clip(1 - np.abs(M.min_m.to_numpy() - k) / 4.0, 0, None)            # triangular window, 4 minutes wide
         f.append(float((w * y).sum() / max((w * proj).sum(), 1e-9)) if w.sum() > 50 else 1.0)
-    return [round(v, 4) for v in f]
+    return [round(min(max(v, 0.85), 1.15), 4) for v in f]
+
+
+def game_terms(M):
+    """Per row: the game's total minus the season's average total, and the points his team is favoured by
+    (0 where the game has no closing line). M.spread is the home line: negative = home favoured."""
+    tot, line = M.total.to_numpy(dtype=float), M.spread.to_numpy(dtype=float)
+    has = ~np.isnan(tot) & ~np.isnan(line)
+    ref = np.nanmean(M.drop_duplicates("game_id").total.to_numpy(dtype=float))
+    return np.where(has, tot - ref, 0.0), np.where(has, np.where(M.home.to_numpy(), -line, line), 0.0)
+
+
+def fit_game(p, y, dev, fav, minutes):
+    """PJ.game_scale's four numbers by least squares: the total's slope first, then - on what is left -
+    big roles on underdogs, big roles on favourites and small roles, each against how lopsided the spread is."""
+    k = float((p * dev * (y - p)).sum() / max(((p * dev) ** 2).sum(), 1e-9))
+    p1 = p * (1 + k * dev)
+    ramp = np.clip((np.abs(fav) - PJ.LOPSIDED[0]) / (PJ.LOPSIDED[1] - PJ.LOPSIDED[0]), 0.0, 1.5)
+    big, small = np.clip((minutes - 24.0) / 6.0, 0.0, 1.0), np.clip((18.0 - minutes) / 6.0, 0.0, 1.0)
+    coef = lambda g, m: float((g[m] * (y - p1)[m]).sum() / max((g[m] ** 2).sum(), 1e-9))
+    return [round(k, 5), round(-coef(p1 * ramp * big, fav < 0), 4), round(-coef(p1 * ramp * big, fav > 0), 4),
+            round(coef(p1 * ramp * small, np.ones(len(p), dtype=bool)), 4)]
+
+
+def game_report(M, proj, y, dev, fav, log, label):
+    q = np.quantile(dev[dev != 0], [0.2, 0.4, 0.6, 0.8])
+    b = np.digitize(dev, q)
+    log(f"  {label}: bias by the game's total, lowest fifth to highest: "
+        + "  ".join(f"{(proj[(b == i) & (dev != 0)].sum() / y[(b == i) & (dev != 0)].sum() - 1):+.1%}" for i in range(5)))
+    mins = M.min_m.to_numpy()
+    for name, m in [("big roles (30+ sim minutes)", mins >= 30), ("small roles (under 18)", mins < 18)]:
+        log(f"  {label}: {name}, by points his team is favoured by (-12 or worse, -12..-6, -6..6, 6..12, 12+): "
+            + "  ".join(f"{(proj[m & (fav > lo) & (fav <= hi)].sum() / max(y[m & (fav > lo) & (fav <= hi)].sum(), 1e-9) - 1):+.1%}"
+                        for lo, hi in [(-99, -12), (-12, -6), (-6, 6), (6, 12), (12, 99)]))
 
 
 def pit(x, y, u):
@@ -223,6 +257,16 @@ def main():
     fb = np.interp(M.min_m.to_numpy(), MIN_KNOTS, bench)
     proj = raw * fb
     score("sims + bench scale", proj, y, log)
+    # the game's line: how far the total and a lopsided spread move scoring beyond what the sims carry
+    dev, fav = game_terms(M)
+    gk = [old.get(k, 0.0) for k in ("total_k", "dog_k", "fav_k", "bench_k")] if args.check and old else fit_game(proj, y, dev, fav, M.min_m.to_numpy())
+    PJ.TOTAL_K, PJ.DOG_K, PJ.FAV_K, PJ.BENCH_K = gk
+    game_report(M, proj, y, dev, fav, log, "before")
+    fb = fb * PJ.game_scale(dev, fav, M.min_m.to_numpy())
+    proj = raw * fb
+    log(f"  -> per point of total {gk[0]:+.4f}; at a 16-point spread: big roles on the underdog {-gk[1]:+.1%}, on the favourite {-gk[2]:+.1%}, small roles {gk[3]:+.1%}")
+    game_report(M, proj, y, dev, fav, log, "after")
+    score("sims + bench scale + the game's line", proj, y, log)
     h = M.avg_season.notna().to_numpy()
     avg_all = M.avg_season.to_numpy()
     log("  on games where he has a season average:")
@@ -299,34 +343,55 @@ def main():
     for lo, hi in [(8, 15), (15, 25), (25, 35), (35, 80)]:
         k = (proj >= lo) & (proj < hi)
         spread_report(Xs[k], y[k], proj[k], log, f"  proj {lo}-{hi}")
+    # lineups are sums of players: do players in the same game move together as much as the sims say?
+    # (too narrow here = the sims understate how a team's or a game's players rise and fall together)
+    log("  added up (a lineup stacks players from one team or game):")
+    for label, keys in [("a team's players", ["game_id", "team"]), ("a game's players", ["game_id"]),
+                        ("a team's top 3", ["game_id", "team"])]:
+        tot, yy = [], []
+        for i in M.groupby(keys, sort=False).indices.values():
+            if label.endswith("top 3"):
+                i = i[np.argsort(-proj[i])[:3]]
+            tot.append(Xs[i].sum(axis=0))
+            yy.append(y[i].sum())
+        spread_report(np.stack(tot), np.array(yy), None, log, "  " + label)
     del z, Xs
 
     # ---------------------------------------------------------------- the market
     mk = market_table(args.season, M, S)
-    mkt_w, rest_w = old.get("mkt_w", 0.8), old.get("rest_w", PJ.REST_W)
+    fixed = args.check and bool(old)
+    mkt_w, rest_w, shade = old.get("mkt_w", 0.8), old.get("rest_w", 0.0), old.get("mkt_shade", 1.0)
+    nl_proj, nl_scale = old.get("noline_proj", NOLINE_KNOTS), old.get("noline_scale", [1.0] * len(NOLINE_KNOTS))
     if mk:
         idx = np.array(sorted(mk))
         own = {ri: {c: np.asarray(S[ri][:, k], dtype=np.int64) for k, c in enumerate(PJ.STATS)} for ri in idx}
+        rawf = {ri: PJ.market_raw(own[ri], mk[ri]) for ri in idx}
         log(f"\nMARKET: {len(idx):,} player-games with stored prop lines ({M.game_id[idx].nunique()} games)")
         score("sims + bench scale (no market)", proj[idx], y[idx], log)
 
-        def with_market(w, rw):
+        def with_market(w, rw, sh):
             PJ.MKT_W.update({"pts": w, "reb": w, "ast": w})
-            PJ.REST_W = rw
+            PJ.REST_W, PJ.MKT_SHADE = rw, sh
             out = np.empty(len(idx))
             for n_, ri in enumerate(idx):
-                f, _ = PJ.market_factors(own[ri], mk[ri], fb[ri])
+                f = PJ.blend_factors(own[ri], rawf[ri], fb[ri])
                 fv = np.array([f[c] for c in PJ.STATS], dtype=np.float32)
                 out[n_] = PJ.dk_points(np.asarray(S[ri], dtype=np.float32) * fv).mean()
             return out
-        res = {}
-        for w in ([mkt_w] if args.check and old else [0.4, 0.6, 0.8, 1.0]):
-            res[w] = score(f"pulled {w:.0%} of the way to the lines", with_market(w, rest_w), y[idx], log)
-        if not (args.check and old):
-            mkt_w = min(res, key=res.get)
-            res2 = {rw: score(f"  {mkt_w:.0%} to the lines, other stats follow {rw:.0%}", with_market(mkt_w, rw), y[idx], log) for rw in (0.0, 0.5, 1.0)}
+        if fixed:
+            score(f"{mkt_w:.0%} of the way to the lines, shaded x{shade}", with_market(mkt_w, rest_w, shade), y[idx], log)
+        else:
+            res = {}
+            for sh in (1.0, 0.98, 0.96, 0.94):
+                for w in (0.6, 0.8, 1.0):
+                    res[(w, sh)] = score(f"{w:.0%} of the way to the lines, shaded x{sh}", with_market(w, 0.0, sh), y[idx], log)
+            # of the settings within 0.01 of the best, the one that leans on the lines least: live lines can
+            # be stale (posted before the news), and the sims are the only other opinion
+            best_mae = min(res.values())
+            mkt_w, shade = min((k for k in res if res[k] <= best_mae + 0.01), key=lambda k: (k[0], res[k]))
+            res2 = {rw: score(f"  ... other stats follow {rw:.0%}", with_market(mkt_w, rw, shade), y[idx], log) for rw in (0.0, 0.5)}
             rest_w = min(res2, key=res2.get)
-        log(f"  -> market weight {mkt_w}, other stats follow {rest_w}")
+        log(f"  -> market weight {mkt_w}, shade {shade}, other stats follow {rest_w}")
         # players the books left unpriced, in the same games
         gset = set(M.game_id[idx])
         nl = np.array([i for i in np.nonzero(M.game_id.isin(gset).to_numpy())[0] if i not in mk])
@@ -336,9 +401,19 @@ def main():
             k = nl[(proj[nl] >= lo) & (proj[nl] < hi)]
             if len(k) > 30:
                 log(f"    proj {lo:>2}-{hi:<2}  n={len(k):>5,}   proj {proj[k].mean():5.1f}   real {y[k].mean():5.1f}   bias {(proj[k] - y[k]).mean():+.2f}")
+        if not fixed:
+            # one number: what unpriced players projected 14+ really score per projected point (the shape
+            # above that did not repeat from 2025-26 to 2024-25 on ~100 player-games a bucket; the level did)
+            k = nl[proj[nl] >= 14]
+            r = float(y[k].sum() / max(proj[k].sum(), 1e-9)) if len(k) >= 50 else 1.0
+            nl_proj, nl_scale = NOLINE_KNOTS, [1.0, round(min(max(r, 0.8), 1.0), 4)]
+        adj = proj[nl] * np.interp(proj[nl], nl_proj, nl_scale)
+        score("with the no-line scale " + " ".join(f"{a}:{b:.2f}" for a, b in zip(nl_proj, nl_scale)), adj, y[nl], log)
     if not args.check:
         CALIB.write_text(json.dumps({"season": args.season, "sims": int(S.shape[1]), "min_knots": MIN_KNOTS, "bench": bench,
-                                     "role_sd": best_sd, "mkt_w": mkt_w, "rest_w": rest_w, "avg_w": avg_w,
+                                     "total_k": gk[0], "dog_k": gk[1], "fav_k": gk[2], "bench_k": gk[3],
+                                     "role_sd": best_sd, "mkt_w": mkt_w, "mkt_shade": shade, "rest_w": rest_w,
+                                     "noline_proj": nl_proj, "noline_scale": nl_scale, "avg_w": avg_w,
                                      "min_prev_w": PJ.MIN_PREV_W}, indent=1))
         log(f"\ncalib.json written ({CALIB})")
     (data.CACHE / f"dfs_bt_{args.season}{'_check' if args.check else ''}.log").write_text("\n".join(lines) + "\n", encoding="utf-8")

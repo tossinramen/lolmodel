@@ -28,10 +28,39 @@ COMBOS = {"pra": ("pts", "reb", "ast"), "pr": ("pts", "reb"), "pa": ("pts", "ast
 _C = json.loads(Path(__file__).with_name("calib.json").read_text()) if Path(__file__).with_name("calib.json").exists() else {}
 MIN_PREV_W = 0.07        # minutes: weight of last season's games once this one has started (params.PREV_SEASON_W)
 BENCH = (_C.get("min_knots", [0, 48]), _C.get("bench", [1.0, 1.0]))    # scale on a projection, by sim minutes
-ROLE_SD = _C.get("role_sd", 0.08)        # game-to-game swing in a player's whole line that the sims don't carry
+ROLE_SD = _C.get("role_sd", 0.0)         # extra game-to-game swing in a player's whole line (the sims' ranges need none)
 _W = _C.get("mkt_w", 0.8)
 MKT_W = {"pts": _W, "reb": _W, "ast": _W, "fg3m": 0.9 * _W, "stl": 0.6 * _W, "blk": 0.6 * _W}   # share of the way to the market
-REST_W = _C.get("rest_w", 0.5)           # stats with no line of their own follow the player's other lines this far
+MKT_SHADE = _C.get("mkt_shade", 1.0)     # the books shade lines toward the over: the market's scale is marked down by this
+REST_W = _C.get("rest_w", 0.0)           # stats with no line of their own follow the player's other lines this far
+# a player the books leave unpriced in a game they have priced is not expected to do much: scale by his projection
+NOLINE = (_C.get("noline_proj", [0, 100]), _C.get("noline_scale", [1.0, 1.0]))
+PRICED_GAME = 8          # players with lines before a game counts as priced
+# The game's line. The sims are tuned to each team's implied score, but through shooting alone
+# (a high total is partly more possessions: more of everything), and their fourth-quarter
+# benching takes less from the starters of a lopsided game than really goes. Measured on two
+# seasons: lowest-total games +1.9% too high, highest -2.4%; big roles on a 12+ point underdog
+# +5.8% too high, on a 12+ favourite +1.9%, the bench in those games ~10% too low.
+TOTAL_K = _C.get("total_k", 0.0)         # per point of total above the league's average total
+DOG_K = _C.get("dog_k", 0.0)             # big roles on the underdog, at a spread of LOPSIDED[1]
+FAV_K = _C.get("fav_k", 0.0)             # ... on the favourite
+BENCH_K = _C.get("bench_k", 0.0)         # small roles, either side
+LOPSIDED = (6.0, 16.0)   # spread where a game starts to count as lopsided, and where the scales above apply in full
+
+
+def game_scale(dev, fav, minutes):
+    """Scale on a projection for his game's line. dev: the total minus the league's average
+    total; fav: points his team is favoured by (negative = underdog); minutes: his sim minutes."""
+    ramp = np.clip((np.abs(fav) - LOPSIDED[0]) / (LOPSIDED[1] - LOPSIDED[0]), 0.0, 1.5)
+    big = np.clip((np.asarray(minutes, dtype=float) - 24.0) / 6.0, 0.0, 1.0)        # 0 at 24 minutes, 1 from 30
+    bench = np.clip((18.0 - np.asarray(minutes, dtype=float)) / 6.0, 0.0, 1.0)      # 1 to 12 minutes, 0 from 18
+    return (1.0 + TOTAL_K * dev) * (1.0 - np.where(np.asarray(fav) < 0, DOG_K, FAV_K) * ramp * big + BENCH_K * ramp * bench)
+
+
+def average_total(L, day):
+    """The league's average closing total over the year before `day` (what 'a high total' is measured against)."""
+    x = L[(L.date < day) & (L.date >= (pd.Timestamp(day) - pd.Timedelta(days=365)).strftime("%Y-%m-%d")) & L.total.notna()]
+    return float(x.total.mean()) if len(x) >= 100 else 228.0
 F_RANGE = (0.5, 2.0)     # a stat is never scaled further than this
 P_LINE = (0.12, 0.88)    # lines priced outside this say little about the middle of the distribution
 ONE_SIDED = 0.14         # logit margin taken off a price quoted on the over only (-115 both ways = 0.14)
@@ -99,10 +128,9 @@ def fit_factor(x, lines):
     return float(fs[int(np.argmin(loss))])
 
 
-def market_factors(own, lines, base=1.0):
-    """Per-stat scales for one player. own: {stat: int array over the sims he plays};
-    lines: {cat: [(line, p, w)]}; base: the scale he gets with no market at all (the bench
-    scale). Returns ({stat: factor} for every stat, {stat: the market's own factor})."""
+def market_raw(own, lines):
+    """{stat: the scale that makes the sims agree with the books on that stat}. own: {stat: int
+    array over the sims he plays}; lines: {cat: [(line, p, w)]}."""
     raw = {}
     for c in STATS:
         if c in lines and c in MKT_W:
@@ -112,24 +140,41 @@ def market_factors(own, lines, base=1.0):
             f = fit_factor(sum(own[p] for p in parts), lines[combo])
             for p in parts:
                 raw[p] = f
-    out = {c: float(np.exp(MKT_W.get(c, 0.8) * np.log(f) + (1 - MKT_W.get(c, 0.8)) * np.log(base))) for c, f in raw.items()}
+    return raw
+
+
+def blend_factors(own, raw, base=1.0):
+    """The scale applied to each stat: MKT_W of the way from `base` (what he gets with no
+    market: the bench scale) to the market's scale, itself marked down by MKT_SHADE."""
+    out = {c: float(np.exp(MKT_W.get(c, 0.8) * np.log(f * MKT_SHADE) + (1 - MKT_W.get(c, 0.8)) * np.log(base)))
+           for c, f in raw.items()}
     g = base
-    if raw:
+    if raw and REST_W:
         # the rest of his line follows the others part of the way (more minutes lift everything)
         wt = {c: abs(PTS_W[STATS.index(c)]) * max(float(own[c].mean()), 0.01) for c in raw}
         g = base * float(np.exp(REST_W * sum(wt[c] * np.log(out[c] / base) for c in raw) / sum(wt.values())))
     for c in STATS:
         out.setdefault(c, g)
-    return out, raw
+    return out
+
+
+def market_factors(own, lines, base=1.0):
+    """({stat: scale} for every stat, {stat: the market's own scale})."""
+    raw = market_raw(own, lines)
+    return blend_factors(own, raw, base), raw
 
 
 # ------------------------------------------------------------------ the slate
-def run(board, sl, sims=10000, workers=8, seed=None, reuse=6 * 3600, log=print):
+def run(board, sl, sims=10000, workers=8, seed=None, reuse=2 * 3600, log=print):
     """sl: slate.match()'d salary rows. Returns (table, X): table = sl plus projection columns
     (row order kept); X[sims, players] float32 DraftKings points (0 for unmatched players)."""
     data.REUSE = reuse
     PR.PREV_SEASON_W = MIN_PREV_W
     P, T = data.player_logs(), data.team_logs()
+    # nothing from the slate's own day: the game logs list games in progress, and a run during or
+    # after them must project from what was known before the first tip
+    day = min(sl.date)
+    P, T = P[P.GAME_DATE < day], T[T.GAME_DATE < day]
     L = data.all_lines(data.SEASONS)
     book = PR.PlayerBook(P)
     game_ids = set(sl.game)
@@ -156,6 +201,12 @@ def run(board, sl, sims=10000, workers=8, seed=None, reuse=6 * 3600, log=print):
     for gi, g in enumerate(games):
         for pid, pi in g.pidx.items():
             where[int(pid)] = (gi, pi)
+    priced = {}                                                         # game index -> players the books have lines on
+    for pid in lines:
+        if pid in where:
+            priced[where[pid][0]] = priced.get(where[pid][0], 0) + 1
+    ref_total = average_total(L, day)
+    home_of = {gi: m["home"] for gi, m in enumerate(S["metas"])}
     n = len(sl)
     X = np.zeros((sims, n), dtype=np.float32)
     ACT = np.zeros((sims, n), dtype=bool)
@@ -164,6 +215,7 @@ def run(board, sl, sims=10000, workers=8, seed=None, reuse=6 * 3600, log=print):
     cols["p_tag"] = np.ones(n)
     cols["lines"] = np.zeros(n, dtype=int)
     cols["starter"] = np.zeros(n, dtype=bool)
+    cols["priced"] = np.zeros(n, dtype=bool)          # the books have lines up for his game
     for j, r in enumerate(sl.itertuples()):
         if r.pid < 0 or r.pid not in where:
             continue
@@ -177,10 +229,17 @@ def run(board, sl, sims=10000, workers=8, seed=None, reuse=6 * 3600, log=print):
         cols["p_play"][j] = act.mean()
         cols["min"][j] = mins[act].mean() if act.any() else 0.0
         cols["starter"][j] = r.pid in S["starters"]
-        base = float(np.interp(cols["min"][j], BENCH[0], BENCH[1]))      # small roles play less than their history says
+        base = float(np.interp(cols["min"][j], BENCH[0], BENCH[1]))      # by size of role (close to 1: see backtest.py)
+        gm = markets[gi]
+        if gm and gm.get("total") is not None and gm.get("spread") is not None:
+            fav = gm["spread"] if r.team == home_of[gi] else -gm["spread"]
+            base *= float(game_scale(gm["total"] - ref_total, fav, cols["min"][j]))
+        pl = lines.get(int(r.pid))
+        cols["priced"][j] = priced.get(gi, 0) >= PRICED_GAME
+        if not pl and cols["priced"][j] and act.any():
+            base *= float(np.interp(dk_points(raw[act]).mean() * base, NOLINE[0], NOLINE[1]))
         cols["sim_proj"][j] = dk_points(raw).mean() * base
         f = {}
-        pl = lines.get(int(r.pid))
         if pl and act.sum() >= 100:
             own = {c: raw[act, k].astype(np.int64) for k, c in enumerate(STATS)}
             f, mk = market_factors(own, pl, base)
@@ -203,8 +262,8 @@ def run(board, sl, sims=10000, workers=8, seed=None, reuse=6 * 3600, log=print):
         cols["mkt"][j] = x.mean() / max(cols["sim_proj"][j], 1e-6) if cols["lines"][j] else 1.0
     table = sl.assign(**cols)
     table["value"] = table.proj / table.salary * 1000
-    info = {"games": [{"id": m["id"], "home": m["home"], "away": m["away"], "market": mk,
+    info = {"games": [{"id": m["id"], "home": m["home"], "away": m["away"], "market": mk, "priced": priced.get(gi, 0) >= PRICED_GAME,
                        "sim_home": float(sc[:, 0].mean()), "sim_away": float(sc[:, 1].mean())}
-                      for m, mk, (sc, _) in zip(S["metas"], markets, res)],
+                      for gi, (m, mk, (sc, _)) in enumerate(zip(S["metas"], markets, res))],
             "out": {m["id"]: m.get("out", {}) for m in S["metas"]}, "act": ACT}
     return table, X, info

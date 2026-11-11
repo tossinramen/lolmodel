@@ -17,8 +17,6 @@
 """
 import numpy as np
 
-from . import optimize as O
-
 # the field: (share of entries, projection error per player (lognormal sd), weight on DraftKings' season average)
 # - a sharp third on projections like ours, the rest noisier and leaning on the average shown on the draft page
 FIELD_MIX = [(0.35, 0.07, 0.10), (0.65, 0.17, 0.35)]
