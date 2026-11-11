@@ -1,0 +1,17 @@
+
+2026-11-10  (NBA11102026.csv, built 2026-11-10 07:28 PM ET)
+  cash #1   projected  275.8   scored  252.0   ( -23.8)
+  gpp  #1   projected  263.0   scored  236.2   ( -26.8)   did not play: Mike Conley
+  gpp  #2   projected  264.9   scored  233.0   ( -31.9)
+  gpp  #3   projected  256.9   scored  238.5   ( -18.4)   did not play: Mike Conley
+  gpp  #4   projected  259.2   scored  194.0   ( -65.2)
+  gpp  #5   projected  266.5   scored  248.2   ( -18.2)
+  gpp  #6   projected  262.5   scored  216.5   ( -46.0)
+  gpp  #7   projected  250.4   scored  223.5   ( -26.9)   did not play: Mike Conley
+  gpp  #8   projected  259.2   scored  224.2   ( -35.0)
+  gpp  #9   projected  255.4   scored  287.8   ( +32.4)
+  gpp  #10  projected  254.4   scored  202.0   ( -52.4)
+  best possible lineup 328.2; our best tournament lineup 287.8.  Projections (players who played, 10+ projected): off by 7.5 on average, bias +2.0, correlation 0.67 (81 players)
+  beat the projection most: Jordan Goodwin 28 (proj 3), Hugo Gonzalez 25 (proj 5), Keegan Murray 23 (proj 4), Dylan Cardwell 22 (proj 8)   |   fell short most: Domantas Sabonis 10 (proj 41), Derrick White 11 (proj 29), Miles Bridges 16 (proj 34), Malik Monk 0 (proj 18)
+
+RECORD over 1 slates:  cash lineup averages 252.0 (projected 275.8);  tournament lineups average 230.4 (projected 259.3), best of the set 287.8;  best possible 328.2
