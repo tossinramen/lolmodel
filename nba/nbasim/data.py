@@ -42,9 +42,17 @@ def _call(fn, tries=4):
             time.sleep(5 * (k + 1))
 
 
+REUSE = 0      # seconds: reuse the current season's files if they were pulled this recently
+               # (nbadfs sets it - update.py's earlier steps have just refreshed them)
+
+
+def _cached(path, season):
+    return path.exists() and (season != CURRENT or time.time() - path.stat().st_mtime < REUSE)
+
+
 def _logs(season, kind):
     path = CACHE / f"{kind}_logs_{season}.parquet"
-    if path.exists() and season != CURRENT:
+    if _cached(path, season):
         return pd.read_parquet(path)
     frames = []
     for st in TYPES:
@@ -133,7 +141,7 @@ def _season_dates(season):
 def lines(season, workers=8):
     """Every game of `season` with ESPN's closing line (home_line < 0 = home favoured)."""
     path = CACHE / f"lines_{season}.parquet"
-    if path.exists() and season != CURRENT:
+    if _cached(path, season):
         return pd.read_parquet(path)
     old = pd.read_parquet(path) if path.exists() else None
     with ThreadPoolExecutor(workers) as ex:

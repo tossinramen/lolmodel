@@ -1,0 +1,173 @@
+==============================================================================================================
+DRAFTKINGS NBA CLASSIC  2026-11-10  (NBA11102026.csv: 173 players, 5 games)
+==============================================================================================================
+
+GAMES (2,000 sims each, anchored to the market)
+  MIL @ NYK  sim 102.5 - 118.3   market NYK -16.5, total 221.5
+  BOS @ PHI  sim 110.0 - 107.6   market PHI +2.5, total 217.5
+  LAC @ PHX  sim 110.9 - 114.0   market PHX -3.5, total 224.5
+  MIA @ UTA  sim 119.1 - 109.2   market UTA +9.5, total 227.5
+  ORL @ SAC  sim 113.5 - 109.6   market SAC +5.5, total 222.5
+
+PROJECTIONS (top 30 of 151; all in NBA11102026_projections.csv)
+  player                     tm pos    salary  proj pts/$k  min  boom  bust  own  opt  lev  note
+  Jayson Tatum              BOS SF/PF  10,100  48.7   4.82   32   20%   57%  12%  16%   +4  market +7% vs sims
+  Karl-Anthony Towns        NYK PF/C    8,900  47.8   5.37   33   30%   42%  40%  26%  -15  
+  Franz Wagner              ORL SF/PF   9,000  47.6   5.29   37   29%   44%  32%  25%   -6  
+  Giannis Antetokounmpo     MIA PF     11,400  42.9   3.76   32   20%   63%  13%  14%   +1  75% to play; market +7% vs sims
+  Jalen Brunson             NYK PG      8,500  42.5   5.00   35   20%   52%  15%  16%   +1  
+  Darius Acuff Jr.          SAC PG/SG   8,600  42.2   4.91   36   20%   56%  15%  16%   +1  
+  Domantas Sabonis          SAC C       9,400  41.3   4.39   34   12%   70%   4%   8%   +4  
+  Bam Adebayo               MIA C       8,200  40.5   4.94   33   21%   55%  18%  16%   -2  market -8% vs sims
+  Devin Booker              PHX PG/SG   8,100  40.2   4.96   33   19%   53%  16%  15%   -1  
+  Tyrese Maxey              PHI PG      8,800  39.8   4.53   35   14%   65%   7%  11%   +4  market +15% vs sims
+  Darryn Peterson           UTA PG/SG   6,800  38.8   5.71   34   32%   38%  41%  27%  -14  market +8% vs sims
+  Jaylen Brown              PHI SG/SF   8,000  38.5   4.81   34   16%   57%  15%  15%   -0  
+  Joel Embiid               PHI C       8,400  38.4   4.57   30   13%   62%   6%   9%   +3  
+  Darius Garland            LAC PG      8,300  37.6   4.54   32   13%   63%   3%  10%   +7  
+  LeBron James              PHI PF      7,900  35.9   4.54   32   11%   64%   8%   8%   +1  
+  Anthony Black             ORL PG/SG   6,900  35.4   5.13   32   22%   49%  25%  18%   -7  
+  Desmond Bane              ORL SG/SF   7,200  35.3   4.90   35   17%   55%  11%  16%   +5  
+  OG Anunoby                NYK PF      6,500  34.4   5.29   34   23%   46%  27%  18%   -8  
+  Miles Bridges             PHX PF      7,100  34.3   4.82   31   17%   58%  15%  12%   -3  
+  Paul George               BOS SF/PF   7,400  33.5   4.53   29   14%   64%  11%  12%   +1  market +11% vs sims
+  Wendell Carter Jr.        ORL C       6,600  32.1   4.87   35   16%   55%  13%  11%   -1  
+  Davion Mitchell           MIA PG      6,800  32.1   4.72   35   15%   60%  15%  11%   -4  
+  Ace Bailey                UTA SF/PF   6,700  32.1   4.79   34   16%   58%   7%  14%   +7  
+  Ryan Rollins              MIL PG/SG   5,500  30.1   5.47   28   27%   44%  30%  22%   -8  
+  Zach LaVine               SAC SG/SF   6,600  29.7   4.50   32   12%   65%   6%  12%   +5  market +7% vs sims
+  Derrick White             BOS PG/SG   6,600  29.0   4.40   29   12%   66%   4%   9%   +5  market +11% vs sims
+  Jalen Green               PHX SG      6,000  28.8   4.81   29   15%   56%   5%  11%   +6  
+  Brayden Burries           MIL PG/SG   4,800  28.8   6.01   28   30%   38%  54%  26%  -28  
+  Jaime Jaquez Jr.          MIL SF      5,800  28.4   4.90   28   16%   55%  15%  12%   -2  market +6% vs sims
+  VJ Edgecombe              PHI PG/SG   6,300  27.6   4.37   33    9%   67%   5%   6%   +1  
+
+BEST VALUE (points per $1,000): Isaiah Collier $4,400 27.0 (6.15), Brice Sensabaugh $3,500 21.4 (6.10), Brayden Burries $4,800 28.8 (6.01), Darryn Peterson $6,800 38.8 (5.71), Ryan Rollins $5,500 30.1 (5.47), Kyle Kuzma $4,600 25.1 (5.46), Mike Conley $3,100 16.8 (5.43), Karl-Anthony Towns $8,900 47.8 (5.37), OG Anunoby $6,500 34.4 (5.29), Franz Wagner $9,000 47.6 (5.29)
+LEVERAGE (in the best lineup more often than the field has him): Mikal Bridges $5,000 (opt 10% vs own 3%), Darius Garland $8,300 (opt 10% vs own 3%), Ace Bailey $6,700 (opt 14% vs own 7%), Jamal Cain $4,300 (opt 7% vs own 1%), Jase Richardson $4,700 (opt 8% vs own 2%), Josh Green $4,000 (opt 6% vs own 0%), Jalen Green $6,000 (opt 11% vs own 5%), Desmond Bane $7,200 (opt 16% vs own 11%)
+OVER-OWNED (the field has him more than he earns): Brice Sensabaugh $3,500 (opt 23% vs own 57%), Brayden Burries $4,800 (opt 26% vs own 54%), Kyle Kuzma $4,600 (opt 15% vs own 43%), Isaiah Collier $4,400 (opt 25% vs own 48%), Karl-Anthony Towns $8,900 (opt 26% vs own 40%), Darryn Peterson $6,800 (opt 27% vs own 41%)
+OUT: Paolo Banchero (ORL), Keyonte George (UTA), Lauri Markkanen (UTA), Tyler Herro (MIL), Jaren Jackson Jr. (UTA), Josh Hart (NYK), Jalen Suggs (ORL)
+IN DOUBT on the injury report (chance to play): Giannis Antetokounmpo (MIA) 75%, Tristan da Silva (ORL) 50%
+The field is simulated separately for each case of: Giannis Antetokounmpo, Tristan da Silva (38%, 37%, 13%, 12% of sims) - it locks knowing who plays.
+
+--------------------------------------------------------------------------------------------------------------
+CASH LINEUP  (50/50s, double-ups, head-to-heads: the one most likely to beat half the field)
+--------------------------------------------------------------------------------------------------------------
+CASH  proj 275.8 (range 231-321)  salary $50,000  owned 317% in total  |  cash 71%  top-10% 18%  top-1% 1.3%  sim return -98%  (~59 others on it)
+    PG   Brayden Burries           MIL @  NYK $ 4,800   28.8  own  54%
+    SG   Ryan Rollins              MIL @  NYK $ 5,500   30.1  own  30%
+    SF   Brice Sensabaugh          UTA vs MIA $ 3,500   21.4  own  57%
+    PF   Miles Bridges             PHX vs LAC $ 7,100   34.3  own  15%
+    C    Karl-Anthony Towns        NYK vs MIL $ 8,900   47.8  own  40%
+    G    Darryn Peterson           UTA vs MIA $ 6,800   38.8  own  41%
+    F    Franz Wagner              ORL @  SAC $ 9,000   47.6  own  32%
+    UTIL Isaiah Collier            UTA vs MIA $ 4,400   27.0  own  48%
+
+--------------------------------------------------------------------------------------------------------------
+TOURNAMENT LINEUPS  (#1 is the single best entry; each one after adds the most to the set)
+--------------------------------------------------------------------------------------------------------------
+#1   proj 263.0 (range 221-306)  salary $50,000  owned 225% in total  |  cash 50%  top-10% 11%  top-1% 2.0%  sim return +176%
+    PG   Jalen Brunson             NYK vs MIL $ 8,500   42.5  own  15%
+    SG   Brayden Burries           MIL @  NYK $ 4,800   28.8  own  54%
+    SF   Brice Sensabaugh          UTA vs MIA $ 3,500   21.4  own  57%
+    PF   Karl-Anthony Towns        NYK vs MIL $ 8,900   47.8  own  40%
+    C    Mo Bamba                  UTA vs MIA $ 3,600   15.9  own   6%  <- 81% to play, check before lock
+    G    Mike Conley               BOS @  PHI $ 3,100   16.8  own   7%
+    F    Franz Wagner              ORL @  SAC $ 9,000   47.6  own  32%
+    UTIL Darius Acuff Jr.          SAC vs ORL $ 8,600   42.2  own  15%
+
+#2   proj 264.8 (range 220-309)  salary $50,000  owned 242% in total  |  cash 52%  top-10% 12%  top-1% 1.7%  sim return +152%
+    PG   Isaiah Collier            UTA vs MIA $ 4,400   27.0  own  48%
+    SG   Ryan Rollins              MIL @  NYK $ 5,500   30.1  own  30%
+    SF   Jayson Tatum              BOS @  PHI $10,100   48.7  own  12%
+    PF   Kyle Kuzma                MIL @  NYK $ 4,600   25.1  own  43%
+    C    Brook Lopez               LAC @  PHX $ 5,000   25.9  own  25%
+    G    Darryn Peterson           UTA vs MIA $ 6,800   38.8  own  41%
+    F    Karl-Anthony Towns        NYK vs MIL $ 8,900   47.8  own  40%
+    UTIL Jase Richardson           ORL @  SAC $ 4,700   21.4  own   2%
+
+#3   proj 256.9 (range 215-300)  salary $50,000  owned 165% in total  |  cash 41%  top-10% 11%  top-1% 1.7%  sim return +142%
+    PG   Jalen Brunson             NYK vs MIL $ 8,500   42.5  own  15%
+    SG   Ryan Rollins              MIL @  NYK $ 5,500   30.1  own  30%
+    SF   Paul George               BOS @  PHI $ 7,400   33.5  own  11%
+    PF   Franz Wagner              ORL @  SAC $ 9,000   47.6  own  32%
+    C    Neemias Queta             BOS @  PHI $ 4,900   24.0  own  11%
+    G    Mike Conley               BOS @  PHI $ 3,100   16.8  own   7%
+    F    Desmond Bane              ORL @  SAC $ 7,200   35.3  own  11%
+    UTIL Isaiah Collier            UTA vs MIA $ 4,400   27.0  own  48%
+
+#4   proj 259.2 (range 215-306)  salary $50,000  owned 227% in total  |  cash 44%  top-10% 10%  top-1% 1.7%  sim return +139%
+    PG   Derrick White             BOS @  PHI $ 6,600   29.0  own   4%
+    SG   Brayden Burries           MIL @  NYK $ 4,800   28.8  own  54%
+    SF   Jayson Tatum              BOS @  PHI $10,100   48.7  own  12%
+    PF   OG Anunoby                NYK vs MIL $ 6,500   34.4  own  27%
+    C    Brook Lopez               LAC @  PHX $ 5,000   25.9  own  25%
+    G    Brice Sensabaugh          UTA vs MIA $ 3,500   21.4  own  57%
+    F    Ace Bailey                UTA vs MIA $ 6,700   32.1  own   7%
+    UTIL Darryn Peterson           UTA vs MIA $ 6,800   38.8  own  41%
+
+#5   proj 266.5 (range 226-308)  salary $50,000  owned 231% in total  |  cash 55%  top-10% 13%  top-1% 2.0%  sim return +131%
+    PG   Darryn Peterson           UTA vs MIA $ 6,800   38.8  own  41%
+    SG   Brayden Burries           MIL @  NYK $ 4,800   28.8  own  54%
+    SF   Mikal Bridges             NYK vs MIL $ 5,000   23.5  own   3%
+    PF   OG Anunoby                NYK vs MIL $ 6,500   34.4  own  27%
+    C    Neemias Queta             BOS @  PHI $ 4,900   24.0  own  11%
+    G    Isaiah Collier            UTA vs MIA $ 4,400   27.0  own  48%
+    F    Franz Wagner              ORL @  SAC $ 9,000   47.6  own  32%
+    UTIL Darius Acuff Jr.          SAC vs ORL $ 8,600   42.2  own  15%
+
+#6   proj 262.5 (range 220-306)  salary $50,000  owned 237% in total  |  cash 48%  top-10% 12%  top-1% 2.0%  sim return +123%
+    PG   Brayden Burries           MIL @  NYK $ 4,800   28.8  own  54%
+    SG   Ryan Rollins              MIL @  NYK $ 5,500   30.1  own  30%
+    SF   Mikal Bridges             NYK vs MIL $ 5,000   23.5  own   3%
+    PF   Jayson Tatum              BOS @  PHI $10,100   48.7  own  12%
+    C    Bam Adebayo               MIA @  UTA $ 8,200   40.5  own  18%
+    G    Jalen Brunson             NYK vs MIL $ 8,500   42.5  own  15%
+    F    Brice Sensabaugh          UTA vs MIA $ 3,500   21.4  own  57%
+    UTIL Isaiah Collier            UTA vs MIA $ 4,400   27.0  own  48%
+
+#7   proj 250.4 (range 196-302)  salary $50,000  owned 218% in total  |  cash 40%  top-10% 11%  top-1% 1.4%  sim return +113%
+    PG   Mike Conley               BOS @  PHI $ 3,100   16.8  own   7%
+    SG   Desmond Bane              ORL @  SAC $ 7,200   35.3  own  11%
+    SF   Brice Sensabaugh          UTA vs MIA $ 3,500   21.4  own  57%
+    PF   OG Anunoby                NYK vs MIL $ 6,500   34.4  own  27%
+    C    Myles Turner              MIL @  NYK $ 5,000   24.8  own  16%
+    G    Isaiah Collier            UTA vs MIA $ 4,400   27.0  own  48%
+    F    Karl-Anthony Towns        NYK vs MIL $ 8,900   47.8  own  40%
+    UTIL Giannis Antetokounmpo     MIA @  UTA $11,400   42.9  own  13%  <- 75% to play, check before lock
+
+#8   proj 259.2 (range 218-301)  salary $49,900  owned 225% in total  |  cash 44%  top-10% 10%  top-1% 1.1%  sim return +106%
+    PG   Ryan Rollins              MIL @  NYK $ 5,500   30.1  own  30%
+    SG   Darryn Peterson           UTA vs MIA $ 6,800   38.8  own  41%
+    SF   Brice Sensabaugh          UTA vs MIA $ 3,500   21.4  own  57%
+    PF   Kyle Kuzma                MIL @  NYK $ 4,600   25.1  own  43%
+    C    Wendell Carter Jr.        ORL @  SAC $ 6,600   32.1  own  13%
+    G    Darius Acuff Jr.          SAC vs ORL $ 8,600   42.2  own  15%
+    F    Miles Bridges             PHX vs LAC $ 7,100   34.3  own  15%
+    UTIL Desmond Bane              ORL @  SAC $ 7,200   35.3  own  11%
+
+#9   proj 255.4 (range 214-299)  salary $49,800  owned 182% in total  |  cash 39%  top-10% 8%  top-1% 1.3%  sim return +107%
+    PG   Isaiah Collier            UTA vs MIA $ 4,400   27.0  own  48%
+    SG   Darryn Peterson           UTA vs MIA $ 6,800   38.8  own  41%
+    SF   Mikal Bridges             NYK vs MIL $ 5,000   23.5  own   3%
+    PF   Franz Wagner              ORL @  SAC $ 9,000   47.6  own  32%
+    C    Andre Drummond            NYK vs MIL $ 4,200   17.1  own   2%
+    G    Anthony Black             ORL @  SAC $ 6,900   35.4  own  25%
+    F    Klay Thompson             MIA @  UTA $ 4,900   23.6  own  16%
+    UTIL Darius Acuff Jr.          SAC vs ORL $ 8,600   42.2  own  15%
+
+#10  proj 254.4 (range 214-296)  salary $50,000  owned 151% in total  |  cash 38%  top-10% 8%  top-1% 1.3%  sim return +102%
+    PG   Ryan Rollins              MIL @  NYK $ 5,500   30.1  own  30%
+    SG   Jalen Green               PHX vs LAC $ 6,000   28.8  own   5%
+    SF   Mikal Bridges             NYK vs MIL $ 5,000   23.5  own   3%
+    PF   OG Anunoby                NYK vs MIL $ 6,500   34.4  own  27%
+    C    Neemias Queta             BOS @  PHI $ 4,900   24.0  own  11%
+    G    Darryn Peterson           UTA vs MIA $ 6,800   38.8  own  41%
+    F    Miles Bridges             PHX vs LAC $ 7,100   34.3  own  15%
+    UTIL Bam Adebayo               MIA @  UTA $ 8,200   40.5  own  18%
+
+EXPOSURE over the 10 tournament lineups: Isaiah Collier 6, Darryn Peterson 6, Ryan Rollins 5, Brice Sensabaugh 5, OG Anunoby 4, Mikal Bridges 4, Franz Wagner 4, Darius Acuff Jr. 4, Brayden Burries 4, Neemias Queta 3, Mike Conley 3, Karl-Anthony Towns 3, Jayson Tatum 3, Jalen Brunson 3, Desmond Bane 3, Miles Bridges 2, Kyle Kuzma 2, Brook Lopez 2, Bam Adebayo 2, Wendell Carter Jr. 1, Paul George 1, Myles Turner 1, Mo Bamba 1, Klay Thompson 1, Jase Richardson 1, Jalen Green 1, Giannis Antetokounmpo 1, Derrick White 1, Anthony Black 1, Andre Drummond 1, Ace Bailey 1
+
+Contest: 10,000 entries, top 22% paid, 1st takes 15% of the prizes (--entrants / --first to match yours). Field: 1,500 simulated opponents per case; 2,624 candidate lineups.
+'sim return' is the model grading itself (its own projections taken as the truth) - it ranks lineups, it is not a promise.
+
+Saved to dfs/out/: NBA11102026_report.txt, _projections.csv, _lineups.csv, _upload_gpp.csv, _upload_cash.csv   (45s)

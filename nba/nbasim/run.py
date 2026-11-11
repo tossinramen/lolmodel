@@ -162,18 +162,12 @@ def attach_pick(s, proj_margin, raw, actual=None):
     return s
 
 
-def main():
-    sys.stdout.reconfigure(errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sims", type=int, default=5000)
-    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
-    args = ap.parse_args()
-    t0 = time.time()
-    board = json.loads(config.BOARD_JSON.read_text(encoding="utf-8"))
-    games_meta = board.get("games", [])
-    if not games_meta:
-        print("No games on the board.")
-        return
+def build_slate(board, P, T, L, book, only=None, p_force=None):
+    """The board's games as engine inputs: who dresses (injury report x Rotowire lineups x his
+    place in the rotation), the starters, fill-in starters' minutes, each game's market.
+    only: game ids to keep (default: every game on the board); p_force: {pid: chance he plays}
+    laid over the injury report (nbadfs passes DraftKings' own OUT / Q tags)."""
+    games_meta = [gm for gm in board.get("games", []) if only is None or gm["id"] in only]
     names = {pid: p["n"] for pid, p in board["players"].items()}
     pos = {pid: p.get("p", "") for pid, p in board["players"].items()}
     roster = {}
@@ -185,9 +179,10 @@ def main():
             for r in rows:
                 if r.get("pid"):
                     inj[int(r["pid"])] = p_play_of(r.get("status"))
-    P, T = data.player_logs(), data.team_logs()       # all seasons: the spread model reuses its cached rows
-    L = data.all_lines(data.SEASONS)
-    book = PR.PlayerBook(P)
+    inj.update(p_force or {})
+    if not games_meta:
+        return {"games": [], "metas": [], "markets": [], "games_meta": [], "names": names, "pos": pos,
+                "roster": roster, "inj": inj, "starters": set(), "p_play": {}, "tag": {}}
     cur = P[(P.SEASON == data.CURRENT) & (P.MIN > 0)]
     played_in = cur.groupby("GAME_ID").PLAYER_ID.apply(set).to_dict()
     season_games = {t: x.sort_values("GAME_DATE").GAME_ID.unique().tolist() for t, x in cur.groupby("TEAM_ABBREVIATION")}
@@ -217,14 +212,15 @@ def main():
             return 0.5                             # rookie / no NBA games yet
         m = r_["min"]
         return 0.95 if m >= 24 else 0.85 if m >= 16 else 0.65 if m >= 10 else 0.4 if m >= 5 else 0.2
-    games, metas, markets = [], [], []
+    games, metas, markets, p_play, tag = [], [], [], {}, {}
     for gm in games_meta:
         d = gm["date"]
         pp, mo, spot = {}, {}, set()
         for team in (gm["home"], gm["away"]):
             recent = season_games.get(team, [])[-5:]
             for pid in roster.get(team, []):
-                pp[pid] = min(inj.get(pid, 1.0), lineup_pct.get(pid, 1.0)) * rotation_chance(pid, team, recent)
+                tag[pid] = min(inj.get(pid, 1.0), lineup_pct.get(pid, 1.0))      # the report's chance alone
+                pp[pid] = tag[pid] * rotation_chance(pid, team, recent)
                 if pid in starters:
                     # a fill-in starter (usual role under 26 min) plays ~0.30 x his usual + 19.7 on
                     # average (2,000+ official starts, 2024-26), but it swings a lot - widen his spread
@@ -239,9 +235,31 @@ def main():
                 if p["pid"] in spot:
                     p["min_sd"] = max(p["min_sd"], 8.0)
         games.append(g)
+        p_play.update(pp)
         metas.append(dict(gm, out={t: [names.get(str(p), str(p)) for p in roster.get(t, []) if pp.get(p, 1) == 0]
                                    for t in (gm["home"], gm["away"])}))
         markets.append(market_of(L, d, gm["home"], gm["away"]))
+    return {"games": games, "metas": metas, "markets": markets, "games_meta": games_meta, "names": names, "pos": pos,
+            "roster": roster, "inj": inj, "starters": starters, "p_play": p_play, "tag": tag}
+
+
+def main():
+    sys.stdout.reconfigure(errors="replace")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--sims", type=int, default=5000)
+    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    args = ap.parse_args()
+    t0 = time.time()
+    board = json.loads(config.BOARD_JSON.read_text(encoding="utf-8"))
+    if not board.get("games"):
+        print("No games on the board.")
+        return
+    P, T = data.player_logs(), data.team_logs()       # all seasons: the spread model reuses its cached rows
+    L = data.all_lines(data.SEASONS)
+    book = PR.PlayerBook(P)
+    sl = build_slate(board, P, T, L, book)
+    games, metas, markets, games_meta = sl["games"], sl["metas"], sl["markets"], sl["games_meta"]
+    names, pos, roster, inj = sl["names"], sl["pos"], sl["roster"], sl["inj"]
     print(f"{len(games)} games x {args.sims:,} sims on {args.workers} workers...")
     base = int(datetime.now().strftime("%Y%m%d"))
     sim.anchor(games, markets, args.workers, base)

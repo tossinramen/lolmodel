@@ -11,6 +11,13 @@ MIN_PULL = (18.0, 0.92)   # recent minutes overstate the big roles: pulled towar
 SHRINK = {"fg2": (0.535, 80.0), "fg3": (0.360, 120.0), "ft": (0.780, 40.0)}   # (league, attempts of prior)
 COLS = ["MIN", "PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "AST", "STL", "BLK", "TOV"]
 PRIOR_MIN, PRIOR_FADE = 120.0, 15
+# Minutes only: weight of games from before his last long layoff (an off-season, a long injury)
+# once he has played since. Roles reset over a summer; at 1.0 (the sims' setting so far) last
+# season's role still outweighs this one's ten games in. Scored on 2024-25 and 2025-26, 0.07
+# cuts the minutes miss 17% in a player's first five games back and 6% in games 6-15, and
+# changes nothing later (nbadfs sets 0.07; the prop sims keep 1.0 until re-fit with it).
+PREV_SEASON_W = 1.0
+LAYOFF_DAYS = 75
 
 
 class PlayerBook:
@@ -18,10 +25,12 @@ class PlayerBook:
 
     def __init__(self, P):
         p = P[P.MIN > 0].sort_values("GAME_DATE")
+        p = p.assign(_day=pd.to_datetime(p.GAME_DATE).to_numpy().astype("datetime64[D]").astype(np.int64))
         self.league = p[COLS].sum().to_numpy(dtype=float) / p.MIN.sum()     # per-minute, MIN -> 1
-        self.h = {}
+        self.h, self.stretch = {}, {}
         for pid, g in p.groupby("PLAYER_ID"):
             self.h[pid] = (g.GAME_DATE.to_numpy(), g[COLS].to_numpy(dtype=float), g.TEAM_ABBREVIATION.to_numpy())
+            self.stretch[pid] = np.r_[0, np.cumsum(np.diff(g._day.to_numpy()) > LAYOFF_DAYS)]   # games between layoffs
         self.name = dict(zip(p.PLAYER_ID, p.PLAYER_NAME))
 
     def rates(self, pid, d):
@@ -44,6 +53,9 @@ class PlayerBook:
         fg2a, fg2m = c["FGA"] - c["FG3A"], c["FGM"] - c["FG3M"]
         sh = lambda made, att, key: (made + SHRINK[key][0] * SHRINK[key][1]) / (att + SHRINK[key][1])
         wm = 0.5 ** (age / MIN_HL)
+        if PREV_SEASON_W != 1.0:
+            st = self.stretch[pid][k - len(X):k]
+            wm = wm * np.where(st == st[-1], 1.0, PREV_SEASON_W)
         m_recent = X[:, 0]
         min_proj = float(np.average(m_recent, weights=wm))
         min_proj = MIN_PULL[0] + MIN_PULL[1] * (min_proj - MIN_PULL[0]) if min_proj > MIN_PULL[0] else min_proj

@@ -9,9 +9,13 @@ Run from anywhere in the repo:
     python nba/update.py --no-props       # skip sportsbook lines
     python nba/update.py --refresh        # also re-download cached past seasons
     python nba/update.py --no-sims        # board only: skip the game sims (nbasim.past + nbasim.run)
+    python nba/update.py --no-dfs         # skip the DraftKings lineups
 
 Then commit lol-site/public/board.json and push: Vercel serves that file as a
 static asset and never runs this script.
+
+DraftKings lineups: save the day's salary export in dfs/ and this run ends by grading
+earlier slates and building today's cash + tournament lineups into dfs/out/ (see nbadfs/run.py).
 """
 import argparse
 import json
@@ -68,6 +72,7 @@ def main():
     ap.add_argument("--no-props", action="store_true")
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--no-sims", action="store_true")
+    ap.add_argument("--no-dfs", action="store_true")
     args = ap.parse_args()
     t0 = time.time()
 
@@ -131,12 +136,20 @@ def main():
               f"(add fixes to NAME_ALIASES in nbaprops/config.py):")
         for n in board["meta"]["unmatched"][:15]:
             print("   ", n)
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
     if not args.no_sims:
         # last night's games into Past Sims, then today's slate (both read the board just written)
-        env = dict(os.environ, PYTHONIOENCODING="utf-8")
         for mod in ("nbasim.past", "nbasim.run"):
             print(f"\npython -m {mod}...", flush=True)
             subprocess.run([sys.executable, "-m", mod], cwd=config.ROOT, env=env, check=True)
+    if not args.no_dfs:
+        # DraftKings: grade earlier slates, then today's lineups from the salary file in dfs/.
+        # A failure here must not cost the board and sims above.
+        for mod in ("nbadfs.grade", "nbadfs.run"):
+            print(f"\npython -m {mod}...", flush=True)
+            r = subprocess.run([sys.executable, "-m", mod], cwd=config.ROOT, env=env)
+            if r.returncode:
+                print(f"  {mod} failed (exit {r.returncode}); the board and sims are unaffected.")
     print(f"Done in {time.time() - t0:.0f}s. "
           f"View it with: cd lol-site && npm run dev  (NBA tab)")
     print("Commit lol-site/public (board.json, nba_sims.json, nba_past*) and push to update the live site.")
