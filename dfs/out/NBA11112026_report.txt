@@ -1,0 +1,177 @@
+==============================================================================================================
+DRAFTKINGS NBA CLASSIC  2026-11-11  (NBA11112026.csv: 244 players, 7 games)   built 05:59 PM ET
+==============================================================================================================
+
+GAMES (10,000 sims each, anchored to the market)
+  BOS @ TOR  sim 110.1 - 106.0   market TOR +5.5, total 216.5
+  CLE @ NYK  sim 109.0 - 113.7   market NYK -4.5, total 222.5
+  WAS @ IND  sim 111.4 - 115.4   market IND -3.5, total 227.5
+  BKN @ NOP  sim 113.1 - 115.4   market NOP -3.5, total 228.5
+  DEN @ MEM  sim 118.2 - 113.6   market MEM +4.5, total 230.5
+  LAL @ MIL  sim 121.7 - 107.1   market MIL +14.5, total 229.5
+  SAS @ CHI  sim 126.9 - 110.5   market CHI +15.5, total 237.5
+
+PROJECTIONS (top 30 of 214; all in NBA11112026_projections.csv)
+  player                     tm pos    salary  proj pts/$k  min  boom  bust  own  opt  lev  note
+  Luka Doncic               LAL PG     12,300  58.5   4.76   35   18%   58%  13%  12%   -2  
+  Nikola Jokic              DEN C      11,500  58.2   5.06   35   26%   47%  17%  14%   -3  
+  Victor Wembanyama         SAS C      11,800  55.6   4.71   30   20%   59%   8%  10%   +2  
+  Jayson Tatum              BOS SF/PF  10,300  48.5   4.70   33   17%   60%   9%  12%   +3  
+  Anthony Davis             WAS PF      8,900  42.8   4.81   32   17%   56%  14%  13%   -1  market +7% vs sims
+  Karl-Anthony Towns        NYK PF/C    9,000  42.4   4.71   30   16%   59%  12%  12%   +1  
+  Jamal Murray              DEN PG      8,300  41.6   5.01   35   21%   50%  25%  16%   -9  
+  Jalen Brunson             NYK PG      8,700  40.1   4.60   32   13%   62%   6%   9%   +3  
+  Michael Porter Jr.        BKN SF      7,500  39.4   5.25   33   26%   46%  33%  20%  -13  
+  Julius Randle             BKN PF      7,700  38.1   4.95   33   21%   53%  16%  14%   -2  market +11% vs sims
+  Pascal Siakam             IND PF      7,900  37.9   4.80   31   15%   57%  13%  12%   -0  
+  Donovan Mitchell          CLE SG      8,200  37.8   4.61   32   14%   61%   8%  10%   +2  market +11% vs sims
+  Cameron Boozer            MEM PF      8,100  36.8   4.55   32   13%   64%   6%   8%   +2  
+  Trae Young                WAS PG      7,800  36.3   4.65   33   13%   61%   8%   9%   +1  
+  Zion Williamson           NOP PF      7,500  35.9   4.78   36   14%   57%  11%   9%   -2  
+  RJ Barrett                TOR SG/SF   8,000  35.8   4.47   34   10%   66%   5%   7%   +2  market -8% vs sims
+  Ty Jerome                 MEM PG/SG   8,200  35.7   4.35   30   10%   69%   5%   8%   +3  
+  Austin Reaves             LAL PG/SG   8,000  35.5   4.44   35    9%   67%   5%   6%   +1  
+  Walker Kessler            LAL C       7,500  35.0   4.66   30   12%   60%   7%   6%   -1  
+  Josh Giddey               CHI PG      7,800  34.8   4.46   31   12%   67%   3%   8%   +5  
+  Dejounte Murray           NOP PG      7,400  34.0   4.59   34   14%   60%   4%  10%   +5  market -8% vs sims
+  Evan Mobley               CLE PF/C    7,700  33.5   4.35   31    9%   69%   4%   6%   +2  market +8% vs sims
+  Jeremiah Fears            NOP PG/SG   6,600  33.2   5.04   33   19%   51%  18%  14%   -5  
+  Immanuel Quickley         TOR PG      6,800  33.0   4.85   33   15%   56%  13%  10%   -3  
+  Andrew Nembhard           IND PG/SG   6,900  32.7   4.74   32   12%   58%  11%   9%   -2  
+  Stephon Castle            SAS SG      6,600  32.6   4.94   30   16%   54%  16%  12%   -5  market -7% vs sims
+  Dylan Harper              SAS PG/SF   6,700  32.6   4.86   31   15%   55%  16%  11%   -5  
+  James Harden              CLE PG      7,100  31.8   4.48   32   11%   65%   4%   6%   +2  market +7% vs sims
+  Day'Ron Sharpe            BKN C       5,300  31.5   5.94   28   33%   36%  47%  21%  -26  
+  OG Anunoby                NYK PF      6,600  30.9   4.68   31   13%   59%   7%   8%   +1  
+
+BEST VALUE (points per $1,000): Kel'el Ware $4,800 28.7 (5.98), Day'Ron Sharpe $5,300 31.5 (5.94), Danny Wolf $4,500 25.5 (5.66), Michael Porter Jr. $7,500 39.4 (5.25), Brayden Burries $5,300 27.1 (5.11), Jakob Poeltl $5,200 26.6 (5.11), Nikola Jokic $11,500 58.2 (5.06), Cameron Johnson $4,500 22.7 (5.04), Jeremiah Fears $6,600 33.2 (5.04), Zach Edey $5,000 25.1 (5.02)
+LEVERAGE (in the best lineup more often than the field has him): Ivica Zubac $6,100 (opt 10% vs own 3%), Dejounte Murray $7,400 (opt 10% vs own 4%), Josh Giddey $7,800 (opt 8% vs own 3%), Collin Murray-Boyles $5,700 (opt 10% vs own 5%), Derrick White $6,900 (opt 6% vs own 1%), Egor Demin $5,000 (opt 6% vs own 1%), Keon Ellis $3,800 (opt 5% vs own 0%), Payton Pritchard $6,400 (opt 6% vs own 2%)
+OVER-OWNED (the field has him more than he earns): Braden Smith $3,200 (opt 16% vs own 45%), Kel'el Ware $4,800 (opt 22% vs own 51%), Day'Ron Sharpe $5,300 (opt 21% vs own 47%), Michael Porter Jr. $7,500 (opt 20% vs own 33%), Danny Wolf $4,500 (opt 14% vs own 25%), Christian Braun $4,800 (opt 8% vs own 19%)
+OUT: Scottie Barnes (TOR), Tyrese Haliburton (IND), Kawhi Leonard (TOR), Paul George (BOS), Yves Missi (NOP), Nolan Traore (BKN), Quentin Grimes (LAL), Myles Turner (MIL), Mikel Brown Jr. (BKN), Sam Merrill (CLE), Jaylon Tyson (CLE), Trendon Watford (NOP), Justin Champagnie (WAS)
+IN DOUBT on the injury report (chance to play): Caleb Wilson (CHI) 50%, Tyler Herro (MIL) 50%, Norman Powell (CHI) 50%, Devin Vassell (SAS) 50%
+UNCONFIRMED, left out of our lineups (projected well above his season average, no prop line to back it): Jericho Sims (MIL) 8 vs 2 avg, Braden Smith (IND) 20 vs 11 avg
+The field is simulated separately for each case of: Tyler Herro, Caleb Wilson (26%, 25%, 25%, 25% of sims) - it locks knowing who plays.
+
+--------------------------------------------------------------------------------------------------------------
+CASH LINEUP  (50/50s, double-ups, head-to-heads: the one most likely to beat half the field)
+--------------------------------------------------------------------------------------------------------------
+CASH  proj 265.1 (range 224-306)  salary $50,000  owned 233% in total  |  beats half the field in 69% of sims
+    PG   Jamal Murray              DEN @  MEM $ 8,300   41.6  own  25%
+    SG   Brayden Burries           MIL vs LAL $ 5,300   27.1  own  17%
+    SF   Michael Porter Jr.        BKN @  NOP $ 7,500   39.4  own  33%
+    PF   Julius Randle             BKN @  NOP $ 7,700   38.1  own  16%
+    C    Danny Wolf                BKN @  NOP $ 4,500   25.5  own  25%
+    G    Jeremiah Fears            NOP vs BKN $ 6,600   33.2  own  18%
+    F    Kel'el Ware               MIL vs LAL $ 4,800   28.7  own  51%
+    UTIL Day'Ron Sharpe            BKN @  NOP $ 5,300   31.5  own  47%
+    (this is also the highest-projected lineup)
+
+--------------------------------------------------------------------------------------------------------------
+TOURNAMENT LINEUPS  (#1 is the single best entry; each one after adds the most to the set)
+--------------------------------------------------------------------------------------------------------------
+#1   proj 256.6 (range 214-300)  salary $50,000  owned 169% in total  |  cash 55%  top-10% 16%  top-1% 2.1%  sim return +133%
+    PG   Brayden Burries           MIL vs LAL $ 5,300   27.1  own  17%
+    SG   Aaron Nesmith             IND vs WAS $ 4,700   23.2  own  15%
+    SF   Matas Buzelis             CHI vs SAS $ 5,500   27.5  own  17%
+    PF   Collin Murray-Boyles      TOR vs BOS $ 5,700   27.0  own   5%
+    C    Day'Ron Sharpe            BKN @  NOP $ 5,300   31.5  own  47%
+    G    Cameron Johnson           DEN @  MEM $ 4,500   22.7  own  18%
+    F    Michael Porter Jr.        BKN @  NOP $ 7,500   39.4  own  33%
+    UTIL Nikola Jokic              DEN @  MEM $11,500   58.2  own  17%
+
+#2   proj 254.7 (range 215-295)  salary $49,700  owned 177% in total  |  cash 53%  top-10% 12%  top-1% 1.4%  sim return +101%
+    PG   De'Aaron Fox              SAS @  CHI $ 6,200   30.2  own  14%
+    SG   Cedric Coward             MEM vs DEN $ 6,000   28.4  own  13%
+    SF   Michael Porter Jr.        BKN @  NOP $ 7,500   39.4  own  33%
+    PF   Anthony Davis             WAS @  IND $ 8,900   42.8  own  14%
+    C    Jakob Poeltl              TOR vs BOS $ 5,200   26.6  own   8%
+    G    Jeremiah Fears            NOP vs BKN $ 6,600   33.2  own  18%
+    F    Kel'el Ware               MIL vs LAL $ 4,800   28.7  own  51%
+    UTIL Danny Wolf                BKN @  NOP $ 4,500   25.5  own  25%
+
+#3   proj 246.8 (range 206-289)  salary $50,000  owned 105% in total  |  cash 42%  top-10% 11%  top-1% 1.8%  sim return +108%
+    PG   Trae Young                WAS @  IND $ 7,800   36.3  own   8%
+    SG   Aaron Nesmith             IND vs WAS $ 4,700   23.2  own  15%
+    SF   Michael Porter Jr.        BKN @  NOP $ 7,500   39.4  own  33%
+    PF   Collin Murray-Boyles      TOR vs BOS $ 5,700   27.0  own   5%
+    C    Ivica Zubac               IND vs WAS $ 6,100   29.2  own   3%
+    G    Brayden Burries           MIL vs LAL $ 5,300   27.1  own  17%
+    F    Julius Randle             BKN @  NOP $ 7,700   38.1  own  16%
+    UTIL Jakob Poeltl              TOR vs BOS $ 5,200   26.6  own   8%
+
+#4   proj 257.8 (range 217-299)  salary $50,000  owned 194% in total  |  cash 58%  top-10% 14%  top-1% 1.9%  sim return +97%
+    PG   Brayden Burries           MIL vs LAL $ 5,300   27.1  own  17%
+    SG   Donovan Mitchell          CLE @  NYK $ 8,200   37.8  own   8%
+    SF   Michael Porter Jr.        BKN @  NOP $ 7,500   39.4  own  33%
+    PF   Julius Randle             BKN @  NOP $ 7,700   38.1  own  16%
+    C    Zach Edey                 MEM vs DEN $ 5,000   25.1  own   7%
+    G    De'Aaron Fox              SAS @  CHI $ 6,200   30.2  own  14%
+    F    Kel'el Ware               MIL vs LAL $ 4,800   28.7  own  51%
+    UTIL Day'Ron Sharpe            BKN @  NOP $ 5,300   31.5  own  47%
+
+#5   proj 244.6 (range 205-285)  salary $49,900  owned 111% in total  |  cash 40%  top-10% 9%  top-1% 1.4%  sim return +84%
+    PG   Payton Pritchard          BOS @  TOR $ 6,400   27.5  own   2%
+    SG   Stephon Castle            SAS @  CHI $ 6,600   32.6  own  16%
+    SF   Cameron Johnson           DEN @  MEM $ 4,500   22.7  own  18%
+    PF   Zion Williamson           NOP vs BKN $ 7,500   35.9  own  11%
+    C    Ivica Zubac               IND vs WAS $ 6,100   29.2  own   3%
+    G    Jeremiah Fears            NOP vs BKN $ 6,600   33.2  own  18%
+    F    Julius Randle             BKN @  NOP $ 7,700   38.1  own  16%
+    UTIL Danny Wolf                BKN @  NOP $ 4,500   25.5  own  25%
+
+#6   proj 254.3 (range 214-296)  salary $49,900  owned 186% in total  |  cash 52%  top-10% 12%  top-1% 1.4%  sim return +91%
+    PG   De'Aaron Fox              SAS @  CHI $ 6,200   30.2  own  14%
+    SG   RJ Barrett                TOR vs BOS $ 8,000   35.8  own   5%
+    SF   Dylan Harper              SAS @  CHI $ 6,700   32.6  own  16%
+    PF   Kel'el Ware               MIL vs LAL $ 4,800   28.7  own  51%
+    C    Ivica Zubac               IND vs WAS $ 6,100   29.2  own   3%
+    G    Brayden Burries           MIL vs LAL $ 5,300   27.1  own  17%
+    F    Michael Porter Jr.        BKN @  NOP $ 7,500   39.4  own  33%
+    UTIL Day'Ron Sharpe            BKN @  NOP $ 5,300   31.5  own  47%
+
+#7   proj 253.3 (range 211-297)  salary $50,000  owned 170% in total  |  cash 50%  top-10% 14%  top-1% 1.8%  sim return +90%
+    PG   Collin Sexton             LAL @  MIL $ 4,500   20.1  own   3%
+    SG   Aaron Nesmith             IND vs WAS $ 4,700   23.2  own  15%
+    SF   Michael Porter Jr.        BKN @  NOP $ 7,500   39.4  own  33%
+    PF   Julius Randle             BKN @  NOP $ 7,700   38.1  own  16%
+    C    Danny Wolf                BKN @  NOP $ 4,500   25.5  own  25%
+    G    Cameron Johnson           DEN @  MEM $ 4,500   22.7  own  18%
+    F    Kel'el Ware               MIL vs LAL $ 4,800   28.7  own  51%
+    UTIL Victor Wembanyama         SAS @  CHI $11,800   55.6  own   8%
+
+#8   proj 249.6 (range 208-291)  salary $49,900  owned 135% in total  |  cash 46%  top-10% 12%  top-1% 1.5%  sim return +88%
+    PG   Jeremiah Fears            NOP vs BKN $ 6,600   33.2  own  18%
+    SG   Payton Pritchard          BOS @  TOR $ 6,400   27.5  own   2%
+    SF   Matas Buzelis             CHI vs SAS $ 5,500   27.5  own  17%
+    PF   Anthony Davis             WAS @  IND $ 8,900   42.8  own  14%
+    C    Jakob Poeltl              TOR vs BOS $ 5,200   26.6  own   8%
+    G    Brayden Burries           MIL vs LAL $ 5,300   27.1  own  17%
+    F    Michael Porter Jr.        BKN @  NOP $ 7,500   39.4  own  33%
+    UTIL Danny Wolf                BKN @  NOP $ 4,500   25.5  own  25%
+
+#9   proj 248.8 (range 207-290)  salary $50,000  owned 134% in total  |  cash 45%  top-10% 12%  top-1% 1.9%  sim return +82%
+    PG   Andrew Nembhard           IND vs WAS $ 6,900   32.7  own  11%
+    SG   Brayden Burries           MIL vs LAL $ 5,300   27.1  own  17%
+    SF   Aaron Nesmith             IND vs WAS $ 4,700   23.2  own  15%
+    PF   Jayson Tatum              BOS @  TOR $10,300   48.5  own   9%
+    C    Ivica Zubac               IND vs WAS $ 6,100   29.2  own   3%
+    G    Dejounte Murray           NOP vs BKN $ 7,400   34.0  own   4%
+    F    Kel'el Ware               MIL vs LAL $ 4,800   28.7  own  51%
+    UTIL Danny Wolf                BKN @  NOP $ 4,500   25.5  own  25%
+
+#10  proj 251.8 (range 211-293)  salary $49,900  owned 171% in total  |  cash 48%  top-10% 11%  top-1% 1.1%  sim return +77%
+    PG   Immanuel Quickley         TOR vs BOS $ 6,800   33.0  own  13%
+    SG   Collin Sexton             LAL @  MIL $ 4,500   20.1  own   3%
+    SF   Matas Buzelis             CHI vs SAS $ 5,500   27.5  own  17%
+    PF   Anthony Davis             WAS @  IND $ 8,900   42.8  own  14%
+    C    Day'Ron Sharpe            BKN @  NOP $ 5,300   31.5  own  47%
+    G    Jeremiah Fears            NOP vs BKN $ 6,600   33.2  own  18%
+    F    Kel'el Ware               MIL vs LAL $ 4,800   28.7  own  51%
+    UTIL Walker Kessler            LAL @  MIL $ 7,500   35.0  own   7%
+
+EXPOSURE over the 10 tournament lineups: Michael Porter Jr. 7, Kel'el Ware 6, Brayden Burries 6, Danny Wolf 5, Julius Randle 4, Jeremiah Fears 4, Ivica Zubac 4, Day'Ron Sharpe 4, Aaron Nesmith 4, Matas Buzelis 3, Jakob Poeltl 3, De'Aaron Fox 3, Cameron Johnson 3, Anthony Davis 3, Payton Pritchard 2, Collin Sexton 2, Collin Murray-Boyles 2, Zion Williamson 1, Zach Edey 1, Walker Kessler 1, Victor Wembanyama 1, Trae Young 1, Stephon Castle 1, RJ Barrett 1, Nikola Jokic 1, Jayson Tatum 1, Immanuel Quickley 1, Dylan Harper 1, Donovan Mitchell 1, Dejounte Murray 1, Cedric Coward 1, Andrew Nembhard 1
+
+Contest: 10,000 entries, top 22% paid, 1st takes 15% of the prizes (--entrants / --first to match yours). Field: 5,000 simulated opponents per case; 5,328 candidate lineups.
+'sim return' is the model grading itself (its own projections taken as the truth) - it ranks lineups, it is not a promise.
+
+Saved to dfs/out: NBA11112026_report.txt, _projections.csv, _lineups.csv, _upload_gpp.csv, _upload_cash.csv   (85s)

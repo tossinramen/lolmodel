@@ -1,0 +1,89 @@
+kind,lineup,slot,name,team,opp,salary,proj,own
+cash,1,PG,Jamal Murray,DEN,MEM,8300,41.6,0.251
+cash,1,SG,Brayden Burries,MIL,LAL,5300,27.1,0.167
+cash,1,SF,Michael Porter Jr.,BKN,NOP,7500,39.4,0.33
+cash,1,PF,Julius Randle,BKN,NOP,7700,38.1,0.165
+cash,1,C,Danny Wolf,BKN,NOP,4500,25.5,0.255
+cash,1,G,Jeremiah Fears,NOP,BKN,6600,33.2,0.183
+cash,1,F,Kel'el Ware,MIL,LAL,4800,28.7,0.509
+cash,1,UTIL,Day'Ron Sharpe,BKN,NOP,5300,31.5,0.471
+gpp,1,PG,Brayden Burries,MIL,LAL,5300,27.1,0.167
+gpp,1,SG,Aaron Nesmith,IND,WAS,4700,23.2,0.149
+gpp,1,SF,Matas Buzelis,CHI,SAS,5500,27.5,0.171
+gpp,1,PF,Collin Murray-Boyles,TOR,BOS,5700,27.0,0.048
+gpp,1,C,Day'Ron Sharpe,BKN,NOP,5300,31.5,0.471
+gpp,1,G,Cameron Johnson,DEN,MEM,4500,22.7,0.183
+gpp,1,F,Michael Porter Jr.,BKN,NOP,7500,39.4,0.33
+gpp,1,UTIL,Nikola Jokic,DEN,MEM,11500,58.2,0.173
+gpp,2,PG,De'Aaron Fox,SAS,CHI,6200,30.2,0.14
+gpp,2,SG,Cedric Coward,MEM,DEN,6000,28.4,0.13
+gpp,2,SF,Michael Porter Jr.,BKN,NOP,7500,39.4,0.33
+gpp,2,PF,Anthony Davis,WAS,IND,8900,42.8,0.143
+gpp,2,C,Jakob Poeltl,TOR,BOS,5200,26.6,0.08
+gpp,2,G,Jeremiah Fears,NOP,BKN,6600,33.2,0.183
+gpp,2,F,Kel'el Ware,MIL,LAL,4800,28.7,0.509
+gpp,2,UTIL,Danny Wolf,BKN,NOP,4500,25.5,0.255
+gpp,3,PG,Trae Young,WAS,IND,7800,36.3,0.081
+gpp,3,SG,Aaron Nesmith,IND,WAS,4700,23.2,0.149
+gpp,3,SF,Michael Porter Jr.,BKN,NOP,7500,39.4,0.33
+gpp,3,PF,Collin Murray-Boyles,TOR,BOS,5700,27.0,0.048
+gpp,3,C,Ivica Zubac,IND,WAS,6100,29.2,0.027
+gpp,3,G,Brayden Burries,MIL,LAL,5300,27.1,0.167
+gpp,3,F,Julius Randle,BKN,NOP,7700,38.1,0.165
+gpp,3,UTIL,Jakob Poeltl,TOR,BOS,5200,26.6,0.08
+gpp,4,PG,Brayden Burries,MIL,LAL,5300,27.1,0.167
+gpp,4,SG,Donovan Mitchell,CLE,NYK,8200,37.8,0.082
+gpp,4,SF,Michael Porter Jr.,BKN,NOP,7500,39.4,0.33
+gpp,4,PF,Julius Randle,BKN,NOP,7700,38.1,0.165
+gpp,4,C,Zach Edey,MEM,DEN,5000,25.1,0.074
+gpp,4,G,De'Aaron Fox,SAS,CHI,6200,30.2,0.14
+gpp,4,F,Kel'el Ware,MIL,LAL,4800,28.7,0.509
+gpp,4,UTIL,Day'Ron Sharpe,BKN,NOP,5300,31.5,0.471
+gpp,5,PG,Payton Pritchard,BOS,TOR,6400,27.5,0.019
+gpp,5,SG,Stephon Castle,SAS,CHI,6600,32.6,0.163
+gpp,5,SF,Cameron Johnson,DEN,MEM,4500,22.7,0.183
+gpp,5,PF,Zion Williamson,NOP,BKN,7500,35.9,0.111
+gpp,5,C,Ivica Zubac,IND,WAS,6100,29.2,0.027
+gpp,5,G,Jeremiah Fears,NOP,BKN,6600,33.2,0.183
+gpp,5,F,Julius Randle,BKN,NOP,7700,38.1,0.165
+gpp,5,UTIL,Danny Wolf,BKN,NOP,4500,25.5,0.255
+gpp,6,PG,De'Aaron Fox,SAS,CHI,6200,30.2,0.14
+gpp,6,SG,RJ Barrett,TOR,BOS,8000,35.8,0.05
+gpp,6,SF,Dylan Harper,SAS,CHI,6700,32.6,0.165
+gpp,6,PF,Kel'el Ware,MIL,LAL,4800,28.7,0.509
+gpp,6,C,Ivica Zubac,IND,WAS,6100,29.2,0.027
+gpp,6,G,Brayden Burries,MIL,LAL,5300,27.1,0.167
+gpp,6,F,Michael Porter Jr.,BKN,NOP,7500,39.4,0.33
+gpp,6,UTIL,Day'Ron Sharpe,BKN,NOP,5300,31.5,0.471
+gpp,7,PG,Collin Sexton,LAL,MIL,4500,20.1,0.031
+gpp,7,SG,Aaron Nesmith,IND,WAS,4700,23.2,0.149
+gpp,7,SF,Michael Porter Jr.,BKN,NOP,7500,39.4,0.33
+gpp,7,PF,Julius Randle,BKN,NOP,7700,38.1,0.165
+gpp,7,C,Danny Wolf,BKN,NOP,4500,25.5,0.255
+gpp,7,G,Cameron Johnson,DEN,MEM,4500,22.7,0.183
+gpp,7,F,Kel'el Ware,MIL,LAL,4800,28.7,0.509
+gpp,7,UTIL,Victor Wembanyama,SAS,CHI,11800,55.6,0.082
+gpp,8,PG,Jeremiah Fears,NOP,BKN,6600,33.2,0.183
+gpp,8,SG,Payton Pritchard,BOS,TOR,6400,27.5,0.019
+gpp,8,SF,Matas Buzelis,CHI,SAS,5500,27.5,0.171
+gpp,8,PF,Anthony Davis,WAS,IND,8900,42.8,0.143
+gpp,8,C,Jakob Poeltl,TOR,BOS,5200,26.6,0.08
+gpp,8,G,Brayden Burries,MIL,LAL,5300,27.1,0.167
+gpp,8,F,Michael Porter Jr.,BKN,NOP,7500,39.4,0.33
+gpp,8,UTIL,Danny Wolf,BKN,NOP,4500,25.5,0.255
+gpp,9,PG,Andrew Nembhard,IND,WAS,6900,32.7,0.107
+gpp,9,SG,Brayden Burries,MIL,LAL,5300,27.1,0.167
+gpp,9,SF,Aaron Nesmith,IND,WAS,4700,23.2,0.149
+gpp,9,PF,Jayson Tatum,BOS,TOR,10300,48.5,0.086
+gpp,9,C,Ivica Zubac,IND,WAS,6100,29.2,0.027
+gpp,9,G,Dejounte Murray,NOP,BKN,7400,34.0,0.042
+gpp,9,F,Kel'el Ware,MIL,LAL,4800,28.7,0.509
+gpp,9,UTIL,Danny Wolf,BKN,NOP,4500,25.5,0.255
+gpp,10,PG,Immanuel Quickley,TOR,BOS,6800,33.0,0.132
+gpp,10,SG,Collin Sexton,LAL,MIL,4500,20.1,0.031
+gpp,10,SF,Matas Buzelis,CHI,SAS,5500,27.5,0.171
+gpp,10,PF,Anthony Davis,WAS,IND,8900,42.8,0.143
+gpp,10,C,Day'Ron Sharpe,BKN,NOP,5300,31.5,0.471
+gpp,10,G,Jeremiah Fears,NOP,BKN,6600,33.2,0.183
+gpp,10,F,Kel'el Ware,MIL,LAL,4800,28.7,0.509
+gpp,10,UTIL,Walker Kessler,LAL,MIL,7500,35.0,0.07

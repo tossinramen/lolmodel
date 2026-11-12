@@ -1,0 +1,173 @@
+==============================================================================================================
+DRAFTKINGS NBA CLASSIC  2026-11-12  (NBA11122026.csv: 139 players, 4 games)   built 06:30 PM ET
+==============================================================================================================
+
+GAMES (10,000 sims each, anchored to the market)
+  DET @ WAS  sim 117.7 - 106.7   market WAS +10.5, total 222.5
+  TOR @ PHI  sim 107.6 - 116.1   market PHI -7.5, total 223.5
+  DAL @ MIN  sim 110.8 - 114.5   market MIN -5.5, total 225.5
+  CHA @ PHX  sim 103.3 - 110.0   market PHX -6.5, total 214.5
+
+PROJECTIONS (top 30 of 116; all in NBA11122026_projections.csv)
+  player                     tm pos    salary  proj pts/$k  min  boom  bust  own  opt  lev  note
+  Cade Cunningham           DET PG      9,600  45.6   4.75   33   18%   58%  17%  25%   +8  
+  Cooper Flagg              DAL SF     10,100  44.0   4.35   33   11%   69%  10%  16%   +5  
+  Tyrese Maxey              PHI PG      8,600  43.6   5.07   39   22%   48%  39%  27%  -12  
+  Jaylen Brown              PHI SG/SF   8,100  42.5   5.25   38   25%   45%  45%  36%   -9  market -12% vs sims
+  Anthony Davis             WAS PF      9,000  40.3   4.47   32   10%   67%  15%  16%   +1  market +7% vs sims
+  LaMelo Ball               MIN PG      8,200  37.9   4.62   30   15%   61%  11%  17%   +7  
+  RJ Barrett                TOR SG/SF   8,300  37.3   4.49   34   10%   66%  10%  15%   +5  
+  Devin Booker              PHX PG/SG   8,200  36.9   4.50   33   10%   66%  10%  15%   +5  
+  Naz Reid                  CHA PF/C    7,500  36.2   4.83   31   20%   56%  27%  28%   +1  market +7% vs sims
+  Kyrie Irving              DAL PG/SG   7,600  34.8   4.58   30   14%   61%  16%  16%   +0  market +7% vs sims
+  Trae Young                WAS PG      7,700  33.3   4.32   33    7%   70%   9%  11%   +3  
+  Ayo Dosunmu               MIN PG/SG   6,900  32.8   4.75   33   14%   58%  21%  17%   -3  
+  VJ Edgecombe              PHI PG/SG   6,100  32.1   5.26   37   21%   45%  42%  23%  -19  market -12% vs sims
+  Jaden McDaniels           MIN SF/PF   6,800  32.1   4.72   35   13%   59%  25%  16%   -9  
+  Immanuel Quickley         TOR PG      6,800  32.0   4.71   32   14%   60%  17%  15%   -2  
+  Grayson Allen             CHA SG/SF   5,900  30.7   5.20   30   24%   48%  37%  26%  -11  
+  Miles Bridges             PHX PF      7,100  30.3   4.26   29    9%   70%  10%  12%   +3  
+  Ausar Thompson            DET SF      6,500  29.6   4.56   28   10%   64%  11%  14%   +3  
+  Kyshawn George            WAS SG      6,600  29.0   4.40   33    9%   67%  14%  12%   -3  
+  Daniss Jenkins            DET PG/SG   5,000  28.9   5.78   29   30%   38%  67%  30%  -36  
+  Rudy Gobert               MIN C       5,800  28.8   4.96   31   15%   53%  28%  17%  -12  
+  AJ Dybantsa               WAS SF      6,600  28.1   4.27   32    7%   70%   6%  10%   +4  market +12% vs sims
+  Jonathan Kuminga          MIN PF      6,200  27.9   4.50   31   10%   64%  12%  14%   +1  
+  Jakob Poeltl              TOR C       5,500  27.3   4.96   28   18%   53%  18%  20%   +1  
+  PJ Washington             DAL PF      6,500  27.1   4.17   32    7%   72%   7%  10%   +2  
+  Moussa Diabate            CHA C       5,600  26.8   4.78   31   12%   58%  23%  13%   -9  market -8% vs sims
+  John Collins              DET PF/C    5,200  26.1   5.02   28   18%   52%  35%  22%  -13  
+  Collin Murray-Boyles      TOR PF/C    5,700  26.1   4.57   28   12%   61%  10%  17%   +7  market -12% vs sims
+  Jalen Green               PHX SG      5,700  25.6   4.49   28    9%   64%   6%   9%   +4  market -7% vs sims
+  Coby White                CHA PG/SG   5,800  25.5   4.39   28   11%   64%   1%  12%  +11  market -16% vs sims
+
+BEST VALUE (points per $1,000): Daniss Jenkins $5,000 28.9 (5.78), Kevin Huerter $3,900 21.9 (5.61), VJ Edgecombe $6,100 32.1 (5.26), Jaylen Brown $8,100 42.5 (5.25), Grayson Allen $5,900 30.7 (5.20), Tyrese Maxey $8,600 43.6 (5.07), John Collins $5,200 26.1 (5.02), Rudy Gobert $5,800 28.8 (4.96), Jakob Poeltl $5,500 27.3 (4.96), Naz Reid $7,500 36.2 (4.83)
+LEVERAGE (in the best lineup more often than the field has him): Coby White $5,800 (opt 12% vs own 1%), Cade Cunningham $9,600 (opt 25% vs own 17%), Christian Anderson $3,900 (opt 7% vs own 0%), Collin Murray-Boyles $5,700 (opt 17% vs own 10%), LaMelo Ball $8,200 (opt 17% vs own 11%), Royce O'Neale $4,200 (opt 7% vs own 1%), Sion James $4,900 (opt 8% vs own 1%), Jabari Walker $3,300 (opt 6% vs own 0%)
+OVER-OWNED (the field has him more than he earns): Daniss Jenkins $5,000 (opt 30% vs own 67%), Kevin Huerter $3,900 (opt 24% vs own 60%), VJ Edgecombe $6,100 (opt 23% vs own 42%), John Collins $5,200 (opt 22% vs own 35%), Tyrese Maxey $8,600 (opt 27% vs own 39%), Duncan Robinson $5,400 (opt 15% vs own 27%)
+OUT: Anthony Edwards (MIN), Scottie Barnes (TOR), Brandon Miller (CHA), LeBron James (PHI), Kawhi Leonard (TOR), Jalen Duren (DET), Dennis Schroder (CHA), Justin Champagnie (WAS)
+IN DOUBT on the injury report (chance to play): Joel Embiid (PHI) 50%
+The field is simulated separately for each case of: Joel Embiid, Ugonna Onyenso (52%, 48% of sims) - it locks knowing who plays.
+
+--------------------------------------------------------------------------------------------------------------
+CASH LINEUP  (50/50s, double-ups, head-to-heads: the one most likely to beat half the field)
+--------------------------------------------------------------------------------------------------------------
+CASH  proj 259.0 (range 217-302)  salary $49,900  owned 334% in total  |  beats half the field in 66% of sims
+    PG   Daniss Jenkins            DET @  WAS $ 5,000   28.9  own  67%
+    SG   VJ Edgecombe              PHI vs TOR $ 6,100   32.1  own  42%
+    SF   Jaylen Brown              PHI vs TOR $ 8,100   42.5  own  45%
+    PF   Jaden McDaniels           MIN vs DAL $ 6,800   32.1  own  25%
+    C    Jakob Poeltl              TOR @  PHI $ 5,500   27.3  own  18%
+    G    Tyrese Maxey              PHI vs TOR $ 8,600   43.6  own  39%
+    F    Kevin Huerter             DET @  WAS $ 3,900   21.9  own  60%
+    UTIL Grayson Allen             CHA @  PHX $ 5,900   30.7  own  37%
+    (this is also the highest-projected lineup)
+
+--------------------------------------------------------------------------------------------------------------
+TOURNAMENT LINEUPS  (#1 is the single best entry; each one after adds the most to the set)
+--------------------------------------------------------------------------------------------------------------
+#1   proj 250.7 (range 210-292)  salary $50,000  owned 267% in total  |  cash 50%  top-10% 12%  top-1% 1.6%  sim return +120%
+    PG   VJ Edgecombe              PHI vs TOR $ 6,100   32.1  own  42%
+    SG   Jaylen Brown              PHI vs TOR $ 8,100   42.5  own  45%
+    SF   Kevin Huerter             DET @  WAS $ 3,900   21.9  own  60%
+    PF   Jonathan Kuminga          MIN vs DAL $ 6,200   27.9  own  12%
+    C    Jakob Poeltl              TOR @  PHI $ 5,500   27.3  own  18%
+    G    Grayson Allen             CHA @  PHX $ 5,900   30.7  own  37%
+    F    Jaden McDaniels           MIN vs DAL $ 6,800   32.1  own  25%
+    UTIL Naz Reid                  CHA @  PHX $ 7,500   36.2  own  27%
+
+#2   proj 233.6 (range 195-272)  salary $50,000  owned 148% in total  |  cash 29%  top-10% 7%  top-1% 1.1%  sim return +102%
+    PG   LaMelo Ball               MIN vs DAL $ 8,200   37.9  own  11%
+    SG   Jaylen Brown              PHI vs TOR $ 8,100   42.5  own  45%
+    SF   Jabari Walker             PHI vs TOR $ 3,300   10.7  own   0%  <- sat out some recent games: 76% to get in
+    PF   John Collins              DET @  WAS $ 5,200   26.1  own  35%
+    C    Jakob Poeltl              TOR @  PHI $ 5,500   27.3  own  18%
+    G    Ayo Dosunmu               MIN vs DAL $ 6,900   32.8  own  21%
+    F    Collin Murray-Boyles      TOR @  PHI $ 5,700   26.1  own  10%
+    UTIL Miles Bridges             PHX vs CHA $ 7,100   30.3  own  10%
+
+#3   proj 247.9 (range 208-288)  salary $50,000  owned 235% in total  |  cash 46%  top-10% 12%  top-1% 1.6%  sim return +99%
+    PG   Tyrese Maxey              PHI vs TOR $ 8,600   43.6  own  39%
+    SG   Daniss Jenkins            DET @  WAS $ 5,000   28.9  own  67%
+    SF   Ausar Thompson            DET @  WAS $ 6,500   29.6  own  11%
+    PF   John Collins              DET @  WAS $ 5,200   26.1  own  35%
+    C    Jakob Poeltl              TOR @  PHI $ 5,500   27.3  own  18%
+    G    Grayson Allen             CHA @  PHX $ 5,900   30.7  own  37%
+    F    Naz Reid                  CHA @  PHX $ 7,500   36.2  own  27%
+    UTIL Coby White                CHA @  PHX $ 5,800   25.5  own   1%
+
+#4   proj 242.5 (range 204-282)  salary $49,800  owned 184% in total  |  cash 39%  top-10% 10%  top-1% 1.5%  sim return +98%
+    PG   Cade Cunningham           DET @  WAS $ 9,600   45.6  own  17%
+    SG   Jaylen Brown              PHI vs TOR $ 8,100   42.5  own  45%
+    SF   Ausar Thompson            DET @  WAS $ 6,500   29.6  own  11%
+    PF   John Collins              DET @  WAS $ 5,200   26.1  own  35%
+    C    Jakob Poeltl              TOR @  PHI $ 5,500   27.3  own  18%
+    G    Bones Hyland              MIN vs DAL $ 3,300   14.7  own  11%
+    F    Collin Murray-Boyles      TOR @  PHI $ 5,700   26.1  own  10%
+    UTIL Grayson Allen             CHA @  PHX $ 5,900   30.7  own  37%
+
+#5   proj 245.3 (range 205-286)  salary $49,700  owned 218% in total  |  cash 43%  top-10% 11%  top-1% 1.5%  sim return +93%
+    PG   Cade Cunningham           DET @  WAS $ 9,600   45.6  own  17%
+    SG   Daniss Jenkins            DET @  WAS $ 5,000   28.9  own  67%
+    SF   Jaylen Brown              PHI vs TOR $ 8,100   42.5  own  45%
+    PF   Morez Johnson             DAL @  MIN $ 3,000   12.0  own   7%  <- sat out some recent games: 78% to get in
+    C    Jakob Poeltl              TOR @  PHI $ 5,500   27.3  own  18%
+    G    Ayo Dosunmu               MIN vs DAL $ 6,900   32.8  own  21%
+    F    Grayson Allen             CHA @  PHX $ 5,900   30.7  own  37%
+    UTIL Jalen Green               PHX vs CHA $ 5,700   25.6  own   6%
+
+#6   proj 246.4 (range 205-289)  salary $50,000  owned 240% in total  |  cash 44%  top-10% 11%  top-1% 1.6%  sim return +87%
+    PG   Tyrese Maxey              PHI vs TOR $ 8,600   43.6  own  39%
+    SG   VJ Edgecombe              PHI vs TOR $ 6,100   32.1  own  42%
+    SF   Kevin Huerter             DET @  WAS $ 3,900   21.9  own  60%
+    PF   Morez Johnson             DAL @  MIN $ 3,000   12.0  own   7%  <- sat out some recent games: 78% to get in
+    C    Naz Reid                  CHA @  PHX $ 7,500   36.2  own  27%
+    G    Immanuel Quickley         TOR @  PHI $ 6,800   32.0  own  17%
+    F    Grayson Allen             CHA @  PHX $ 5,900   30.7  own  37%
+    UTIL LaMelo Ball               MIN vs DAL $ 8,200   37.9  own  11%
+
+#7   proj 250.1 (range 209-292)  salary $49,900  owned 254% in total  |  cash 50%  top-10% 13%  top-1% 1.9%  sim return +98%
+    PG   Anfernee Simons           PHI vs TOR $ 4,000   18.5  own  10%
+    SG   VJ Edgecombe              PHI vs TOR $ 6,100   32.1  own  42%
+    SF   Jaylen Brown              PHI vs TOR $ 8,100   42.5  own  45%
+    PF   John Collins              DET @  WAS $ 5,200   26.1  own  35%
+    C    Jakob Poeltl              TOR @  PHI $ 5,500   27.3  own  18%
+    G    Cade Cunningham           DET @  WAS $ 9,600   45.6  own  17%
+    F    Kevin Huerter             DET @  WAS $ 3,900   21.9  own  60%
+    UTIL Naz Reid                  CHA @  PHX $ 7,500   36.2  own  27%
+
+#8   proj 242.3 (range 203-282)  salary $50,000  owned 203% in total  |  cash 38%  top-10% 9%  top-1% 1.1%  sim return +78%
+    PG   Anfernee Simons           PHI vs TOR $ 4,000   18.5  own  10%
+    SG   Daniss Jenkins            DET @  WAS $ 5,000   28.9  own  67%
+    SF   RJ Barrett                TOR @  PHI $ 8,300   37.3  own  10%
+    PF   Royce O'Neale             CHA @  PHX $ 4,200   16.6  own   1%
+    C    Rudy Gobert               MIN vs DAL $ 5,800   28.8  own  28%
+    G    Tyrese Maxey              PHI vs TOR $ 8,600   43.6  own  39%
+    F    Grayson Allen             CHA @  PHX $ 5,900   30.7  own  37%
+    UTIL LaMelo Ball               MIN vs DAL $ 8,200   37.9  own  11%
+
+#9   proj 242.1 (range 202-283)  salary $49,900  owned 245% in total  |  cash 39%  top-10% 9%  top-1% 1.3%  sim return +78%
+    PG   Daniss Jenkins            DET @  WAS $ 5,000   28.9  own  67%
+    SG   Kevin Huerter             DET @  WAS $ 3,900   21.9  own  60%
+    SF   Ausar Thompson            DET @  WAS $ 6,500   29.6  own  11%
+    PF   John Collins              DET @  WAS $ 5,200   26.1  own  35%
+    C    Collin Murray-Boyles      TOR @  PHI $ 5,700   26.1  own  10%
+    G    Kyrie Irving              DAL @  MIN $ 7,600   34.8  own  16%
+    F    Cooper Flagg              DAL @  MIN $10,100   44.0  own  10%
+    UTIL Grayson Allen             CHA @  PHX $ 5,900   30.7  own  37%
+
+#10  proj 247.4 (range 207-289)  salary $50,000  owned 256% in total  |  cash 46%  top-10% 10%  top-1% 1.4%  sim return +82%
+    PG   Daniss Jenkins            DET @  WAS $ 5,000   28.9  own  67%
+    SG   Jaylen Brown              PHI vs TOR $ 8,100   42.5  own  45%
+    SF   Jabari Walker             PHI vs TOR $ 3,300   10.7  own   0%  <- sat out some recent games: 76% to get in
+    PF   John Collins              DET @  WAS $ 5,200   26.1  own  35%
+    C    Jakob Poeltl              TOR @  PHI $ 5,500   27.3  own  18%
+    G    Tyrese Maxey              PHI vs TOR $ 8,600   43.6  own  39%
+    F    Jaden McDaniels           MIN vs DAL $ 6,800   32.1  own  25%
+    UTIL Naz Reid                  CHA @  PHX $ 7,500   36.2  own  27%
+
+EXPOSURE over the 10 tournament lineups: Jakob Poeltl 7, Grayson Allen 7, John Collins 6, Jaylen Brown 6, Naz Reid 5, Daniss Jenkins 5, Tyrese Maxey 4, Kevin Huerter 4, VJ Edgecombe 3, LaMelo Ball 3, Collin Murray-Boyles 3, Cade Cunningham 3, Ausar Thompson 3, Morez Johnson 2, Jaden McDaniels 2, Jabari Walker 2, Ayo Dosunmu 2, Anfernee Simons 2, Rudy Gobert 1, Royce O'Neale 1, RJ Barrett 1, Miles Bridges 1, Kyrie Irving 1, Jonathan Kuminga 1, Jalen Green 1, Immanuel Quickley 1, Cooper Flagg 1, Coby White 1, Bones Hyland 1
+
+Contest: 10,000 entries, top 22% paid, 1st takes 15% of the prizes (--entrants / --first to match yours). Field: 5,000 simulated opponents per case; 5,212 candidate lineups.
+'sim return' is the model grading itself (its own projections taken as the truth) - it ranks lineups, it is not a promise.
+
+Saved to dfs/out: NBA11122026_report.txt, _projections.csv, _lineups.csv, _upload_gpp.csv, _upload_cash.csv   (56s)

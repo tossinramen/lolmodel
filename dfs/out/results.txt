@@ -15,3 +15,21 @@
   beat the projection most: Jordan Goodwin 28 (proj 3), Hugo Gonzalez 25 (proj 5), Keegan Murray 23 (proj 4), Dylan Cardwell 22 (proj 8)   |   fell short most: Domantas Sabonis 10 (proj 41), Derrick White 11 (proj 29), Miles Bridges 16 (proj 34), Malik Monk 0 (proj 18)
 
 RECORD over 1 slates:  cash lineup averages 252.0 (projected 275.8);  tournament lineups average 230.4 (projected 259.3), best of the set 287.8;  best possible 328.2
+
+2026-11-11  (NBA11112026.csv, built 2026-11-11 06:00 PM ET)
+  cash #1   projected  265.1   scored  260.8   (  -4.3)   beat 77% of the simulated field
+  gpp  #1   projected  256.6   scored  228.0   ( -28.6)   beat 30% of the simulated field
+  gpp  #2   projected  254.7   scored  264.8   ( +10.0)   beat 81% of the simulated field
+  gpp  #3   projected  246.8   scored  194.5   ( -52.3)   beat 3% of the simulated field
+  gpp  #4   projected  257.8   scored  243.5   ( -14.3)   beat 53% of the simulated field
+  gpp  #5   projected  244.6   scored  242.2   (  -2.4)   beat 51% of the simulated field
+  gpp  #6   projected  254.3   scored  291.0   ( +36.7)   beat 97% of the simulated field
+  gpp  #7   projected  253.3   scored  243.8   (  -9.6)   beat 53% of the simulated field
+  gpp  #8   projected  249.6   scored  216.0   ( -33.6)   beat 16% of the simulated field
+  gpp  #9   projected  248.8   scored  225.8   ( -23.0)   beat 27% of the simulated field
+  gpp  #10  projected  251.8   scored  222.8   ( -29.1)   beat 24% of the simulated field
+  the simulated field (5,000 opponents, a model of the contest - not the real one) scored: middle 241.2, cash line (top 45%) 244.8, top 10% 275.0, top 1% 302.8, best 339.5
+  best possible lineup 349.8; our best tournament lineup 291.0.  Projections (players who played, 10+ projected): off by 7.6 on average, bias -0.3, correlation 0.74 (119 players)
+  beat the projection most: Tyler Herro 42 (proj 16), Nic Claxton 28 (proj 4), Kelly Oubre Jr. 33 (proj 10), Dylan Harper 53 (proj 33)   |   fell short most: Braden Smith sat out (proj 20), Dejounte Murray 15 (proj 34), Aaron Nesmith 5 (proj 23), Josh Giddey 19 (proj 35)
+
+RECORD over 2 slates:  cash lineup averages 256.4 (projected 270.4);  tournament lineups average 233.8 (projected 255.5), best of the set 289.4;  best possible 339.0
