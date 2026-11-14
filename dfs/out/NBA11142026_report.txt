@@ -1,0 +1,183 @@
+==============================================================================================================
+DRAFTKINGS NBA CLASSIC  2026-11-14  (NBA11142026.csv: 174 players, 5 games)   built 09:50 AM ET
+==============================================================================================================
+
+GAMES (10,000 sims each, anchored to the market)
+  DEN @ NOP  sim 124.1 - 111.9   market NOP +12.5, total 235.5
+  DAL @ CLE  sim 116.1 - 114.9   market CLE +1.5, total 231.5
+  BKN @ MEM  sim 112.5 - 115.7   market MEM -3.5, total 228.5
+  CHI @ MIN  sim 108.6 - 124.7   market MIN -15.5, total 235.5
+  DET @ MIA  sim 118.2 - 112.3   market MIA +4.5, total 228.5
+
+PROJECTIONS (top 30 of 148; all in NBA11142026_projections.csv)
+  player                     tm pos    salary  proj pts/$k  min  boom  bust  own  opt  lev  note
+  Nikola Jokic              DEN C      11,700  61.2   5.23   35   32%   43%  21%  27%   +6  
+  Cade Cunningham           DET PG      9,800  46.4   4.73   34   19%   57%  11%  18%   +7  
+  Cooper Flagg              DAL SF     10,200  44.5   4.36   32   12%   68%   4%  10%   +5  
+  Jamal Murray              DEN PG      8,500  42.5   5.00   34   21%   50%  26%  19%   -7  
+  Giannis Antetokounmpo     MIA PF     11,500  41.9   3.64   38   15%   67%   8%  13%   +5  76% to play
+  Donovan Mitchell          CLE SG      8,100  41.0   5.06   35   22%   49%  26%  22%   -4  
+  Bam Adebayo               MIA C       8,300  40.4   4.86   40   17%   55%  18%  14%   -4  market -21% vs sims
+  LaMelo Ball               MIN PG      8,400  40.0   4.76   29   17%   57%   8%  15%   +7  
+  Cameron Boozer            MEM PF      8,000  38.6   4.83   33   17%   56%  15%  17%   +2  
+  Michael Porter Jr.        BKN SF      7,600  37.6   4.95   31   21%   52%  20%  18%   -2  
+  Ty Jerome                 MEM PG/SG   8,200  36.2   4.41   32    9%   68%   6%   8%   +2  market -6% vs sims
+  Josh Giddey               CHI PG      7,700  36.2   4.70   31   16%   60%   8%  14%   +6  market +7% vs sims
+  Julius Randle             BKN PF      7,900  36.1   4.56   31   14%   62%   7%  12%   +4  market +11% vs sims
+  Jeremiah Fears            NOP PG      7,000  35.7   5.11   34   21%   49%  22%  18%   -4  
+  Kyrie Irving              DAL PG/SG   7,800  35.7   4.58   30   14%   62%   8%  13%   +5  market +7% vs sims
+  James Harden              CLE PG      6,900  35.1   5.09   35   20%   50%  27%  17%   -9  
+  Jaden McDaniels           MIN SF/PF   7,000  33.4   4.77   33   15%   58%  14%  15%   +1  
+  Davion Mitchell           MIA PG      7,000  33.3   4.76   42   12%   59%  21%  10%  -11  market -11% vs sims
+  Ayo Dosunmu               MIN PG/SG   7,200  32.8   4.56   32   12%   63%   8%  10%   +2  
+  Jarrett Allen             CLE C       5,600  31.9   5.70   30   31%   39%  51%  22%  -29  
+  Norman Powell             CHI SG/SF   6,000  30.8   5.13   31   20%   50%  32%  19%  -13  market +8% vs sims
+  Cedric Coward             MEM SG      6,000  30.5   5.09   30   17%   50%  31%  15%  -17  
+  Paul Reed                 DET C       6,200  29.9   4.82   25   18%   56%   9%  13%   +4  
+  Ausar Thompson            DET SF/PF   6,600  29.8   4.51   29   12%   64%  10%  10%   +0  
+  Rudy Gobert               MIN C       6,100  29.7   4.87   30   14%   55%  10%   9%   -1  
+  Jonathan Kuminga          MIN PF      6,100  29.3   4.80   30   14%   56%  14%  11%   -3  market -6% vs sims
+  Saddiq Bey                NOP SF/PF   6,100  29.2   4.80   33   15%   58%  13%  12%   -2  
+  Matas Buzelis             CHI SF/PF   5,900  29.0   4.91   29   17%   55%  15%  14%   -1  market +8% vs sims
+  Daniss Jenkins            DET PG/SG   5,700  28.3   4.97   29   19%   52%  20%  17%   -3  
+  Zion Williamson           NOP PF      7,400  28.2   3.81   36   11%   66%   1%  10%   +9  80% to play
+
+BEST VALUE (points per $1,000): Jarrett Allen $5,600 31.9 (5.70), Nikola Jokic $11,700 61.2 (5.23), Andrew Wiggins $4,800 25.0 (5.21), Kevin Huerter $4,200 21.8 (5.19), Norman Powell $6,000 30.8 (5.13), Jeremiah Fears $7,000 35.7 (5.11), James Harden $6,900 35.1 (5.09), Cedric Coward $6,000 30.5 (5.09), Donovan Mitchell $8,100 41.0 (5.06), Cameron Johnson $4,600 23.2 (5.05)
+LEVERAGE (in the best lineup more often than the field has him): Zion Williamson $7,400 (opt 10% vs own 1%), LaMelo Ball $8,400 (opt 15% vs own 8%), Cade Cunningham $9,800 (opt 18% vs own 11%), Josh Giddey $7,700 (opt 14% vs own 8%), Nolan Traore $5,200 (opt 6% vs own 0%), Nikola Jokic $11,700 (opt 27% vs own 21%), Tim Hardaway Jr. $3,300 (opt 6% vs own 0%), Cooper Flagg $10,200 (opt 10% vs own 4%)
+OVER-OWNED (the field has him more than he earns): Jarrett Allen $5,600 (opt 22% vs own 51%), Christian Braun $4,900 (opt 8% vs own 27%), Kevin Huerter $4,200 (opt 15% vs own 32%), Cedric Coward $6,000 (opt 15% vs own 31%), Cameron Johnson $4,600 (opt 13% vs own 28%), Norman Powell $6,000 (opt 19% vs own 32%)
+OUT: Anthony Edwards (MIN), Evan Mobley (CLE), Caleb Wilson (CHI), Dejounte Murray (NOP), Trey Murphy III (NOP), Jalen Duren (DET), Yves Missi (NOP), Klay Thompson (MIA), Pelle Larsson (MIA), Zach Edey (MEM), Sam Merrill (CLE), Trendon Watford (NOP)
+IN DOUBT on the injury report (chance to play): Giannis Antetokounmpo (MIA) 75%, Jalen Smith (CHI) 50%, Nolan Traore (BKN) 75%, Morez Johnson (DAL) 75%
+The field is simulated separately for each case of: Jalen Smith, Giannis Antetokounmpo (38%, 38%, 12%, 12% of sims) - it locks knowing who plays.
+
+--------------------------------------------------------------------------------------------------------------
+CASH LINEUP  (50/50s, double-ups, head-to-heads: the one most likely to beat half the field)
+--------------------------------------------------------------------------------------------------------------
+CASH  proj 258.7 (range 218-300)  salary $50,000  owned 221% in total  |  beats half the field in 59% of sims
+    PG   Jeremiah Fears            NOP vs DEN $ 7,000   35.7  own  22%
+    SG   Cameron Johnson           DEN @  NOP $ 4,600   23.2  own  28%
+    SF   Kevin Huerter             DET @  MIA $ 4,200   21.8  own  32%
+    PF   Jonathan Kuminga          MIN vs CHI $ 6,100   29.3  own  14%
+    C    Nikola Jokic              DEN @  NOP $11,700   61.2  own  21%
+    G    Cedric Coward             MEM vs BKN $ 6,000   30.5  own  31%
+    F    Andrew Wiggins            MIA vs DET $ 4,800   25.0  own  20%
+    UTIL Jarrett Allen             CLE vs DAL $ 5,600   31.9  own  51%
+
+HIGHEST PROJECTION  proj 258.9 (range 218-300)  salary $50,000  owned 221% in total  |  beats half the field in 59% of sims
+    PG   Jeremiah Fears            NOP vs DEN $ 7,000   35.7  own  22%
+    SG   Norman Powell             CHI @  MIN $ 6,000   30.8  own  32%
+    SF   Cameron Johnson           DEN @  NOP $ 4,600   23.2  own  28%
+    PF   Jonathan Kuminga          MIN vs CHI $ 6,100   29.3  own  14%
+    C    Nikola Jokic              DEN @  NOP $11,700   61.2  own  21%
+    G    Kevin Huerter             DET @  MIA $ 4,200   21.8  own  32%
+    F    Andrew Wiggins            MIA vs DET $ 4,800   25.0  own  20%
+    UTIL Jarrett Allen             CLE vs DAL $ 5,600   31.9  own  51%
+
+--------------------------------------------------------------------------------------------------------------
+TOURNAMENT LINEUPS  (#1 is the single best entry; each one after adds the most to the set)
+--------------------------------------------------------------------------------------------------------------
+#1   proj 246.2 (range 205-289)  salary $50,000  owned 132% in total  |  cash 41%  top-10% 10%  top-1% 1.6%  sim return +124%
+    PG   Jamal Murray              DEN @  NOP $ 8,500   42.5  own  26%
+    SG   Bones Hyland              MIN vs CHI $ 4,300   19.5  own   7%
+    SF   Andrew Wiggins            MIA vs DET $ 4,800   25.0  own  20%
+    PF   Gregory Jackson           MEM vs BKN $ 3,500   13.8  own   1%  <- sat out some recent games: 79% to get in
+    C    Nikola Jokic              DEN @  NOP $11,700   61.2  own  21%
+    G    Cedric Coward             MEM vs BKN $ 6,000   30.5  own  31%
+    F    Bobby Portis              MIA vs DET $ 5,000   23.7  own  15%
+    UTIL Paul Reed                 DET @  MIA $ 6,200   29.9  own   9%
+
+#2   proj 250.9 (range 209-295)  salary $50,000  owned 148% in total  |  cash 47%  top-10% 12%  top-1% 1.9%  sim return +113%
+    PG   LaMelo Ball               MIN vs CHI $ 8,400   40.0  own   8%
+    SG   Ryan Conwell              MIA vs DET $ 3,500   16.5  own  10%  <- sat out some recent games: 97% to get in
+    SF   Herbert Jones             NOP vs DEN $ 4,400   18.9  own   2%
+    PF   Matas Buzelis             CHI @  MIN $ 5,900   29.0  own  15%
+    C    Nikola Jokic              DEN @  NOP $11,700   61.2  own  21%
+    G    Daniss Jenkins            DET @  MIA $ 5,700   28.3  own  20%
+    F    Andrew Wiggins            MIA vs DET $ 4,800   25.0  own  20%
+    UTIL Jarrett Allen             CLE vs DAL $ 5,600   31.9  own  51%
+
+#3   proj 247.9 (range 208-290)  salary $49,900  owned 141% in total  |  cash 43%  top-10% 11%  top-1% 1.5%  sim return +108%
+    PG   James Harden              CLE vs DAL $ 6,900   35.1  own  27%
+    SG   Donovan Mitchell          CLE vs DAL $ 8,100   41.0  own  26%
+    SF   Andrew Wiggins            MIA vs DET $ 4,800   25.0  own  20%
+    PF   Saddiq Bey                NOP vs DEN $ 6,100   29.2  own  13%
+    C    Karlo Matkovic            NOP vs DEN $ 4,500   21.7  own   6%
+    G    Daniss Jenkins            DET @  MIA $ 5,700   28.3  own  20%
+    F    Michael Porter Jr.        BKN @  MEM $ 7,600   37.6  own  20%
+    UTIL Paul Reed                 DET @  MIA $ 6,200   29.9  own   9%
+
+#4   proj 255.3 (range 212-298)  salary $50,000  owned 200% in total  |  cash 53%  top-10% 14%  top-1% 1.9%  sim return +107%
+    PG   Daniss Jenkins            DET @  MIA $ 5,700   28.3  own  20%
+    SG   Donovan Mitchell          CLE vs DAL $ 8,100   41.0  own  26%
+    SF   Cameron Johnson           DEN @  NOP $ 4,600   23.2  own  28%
+    PF   Gregory Jackson           MEM vs BKN $ 3,500   13.8  own   1%  <- sat out some recent games: 79% to get in
+    C    Nikola Jokic              DEN @  NOP $11,700   61.2  own  21%
+    G    Norman Powell             CHI @  MIN $ 6,000   30.8  own  32%
+    F    Andrew Wiggins            MIA vs DET $ 4,800   25.0  own  20%
+    UTIL Jarrett Allen             CLE vs DAL $ 5,600   31.9  own  51%
+
+#5   proj 250.2 (range 210-292)  salary $50,000  owned 139% in total  |  cash 46%  top-10% 12%  top-1% 1.8%  sim return +103%
+    PG   Jeremiah Fears            NOP vs DEN $ 7,000   35.7  own  22%
+    SG   Cameron Johnson           DEN @  NOP $ 4,600   23.2  own  28%
+    SF   Saddiq Bey                NOP vs DEN $ 6,100   29.2  own  13%
+    PF   Herbert Jones             NOP vs DEN $ 4,400   18.9  own   2%
+    C    Nikola Jokic              DEN @  NOP $11,700   61.2  own  21%
+    G    James Harden              CLE vs DAL $ 6,900   35.1  own  27%
+    F    Andrew Wiggins            MIA vs DET $ 4,800   25.0  own  20%
+    UTIL Karlo Matkovic            NOP vs DEN $ 4,500   21.7  own   6%
+
+#6   proj 252.0 (range 211-294)  salary $50,000  owned 174% in total  |  cash 49%  top-10% 13%  top-1% 1.7%  sim return +100%
+    PG   Jeremiah Fears            NOP vs DEN $ 7,000   35.7  own  22%
+    SG   Norman Powell             CHI @  MIN $ 6,000   30.8  own  32%
+    SF   Michael Porter Jr.        BKN @  MEM $ 7,600   37.6  own  20%
+    PF   Jonathan Kuminga          MIN vs CHI $ 6,100   29.3  own  14%
+    C    Karlo Matkovic            NOP vs DEN $ 4,500   21.7  own   6%
+    G    LaMelo Ball               MIN vs CHI $ 8,400   40.0  own   8%
+    F    Andrew Wiggins            MIA vs DET $ 4,800   25.0  own  20%
+    UTIL Jarrett Allen             CLE vs DAL $ 5,600   31.9  own  51%
+
+#7   proj 244.5 (range 201-290)  salary $49,700  owned 151% in total  |  cash 39%  top-10% 9%  top-1% 1.4%  sim return +98%
+    PG   Jeremiah Fears            NOP vs DEN $ 7,000   35.7  own  22%
+    SG   Nolan Traore              BKN @  MEM $ 5,200   18.1  own   0%  <- on the injury report, 76% to play: check before lock
+    SF   Saddiq Bey                NOP vs DEN $ 6,100   29.2  own  13%
+    PF   Bobby Portis              MIA vs DET $ 5,000   23.7  own  15%
+    C    Nikola Jokic              DEN @  NOP $11,700   61.2  own  21%
+    G    Bones Hyland              MIN vs CHI $ 4,300   19.5  own   7%
+    F    Andrew Wiggins            MIA vs DET $ 4,800   25.0  own  20%
+    UTIL Jarrett Allen             CLE vs DAL $ 5,600   31.9  own  51%
+
+#8   proj 250.9 (range 210-294)  salary $49,700  owned 204% in total  |  cash 47%  top-10% 12%  top-1% 1.5%  sim return +88%
+    PG   Josh Giddey               CHI @  MIN $ 7,700   36.2  own   8%
+    SG   Donovan Mitchell          CLE vs DAL $ 8,100   41.0  own  26%
+    SF   Kevin Huerter             DET @  MIA $ 4,200   21.8  own  32%
+    PF   Matas Buzelis             CHI @  MIN $ 5,900   29.0  own  15%
+    C    Jarrett Allen             CLE vs DAL $ 5,600   31.9  own  51%
+    G    Cedric Coward             MEM vs BKN $ 6,000   30.5  own  31%
+    F    Norman Powell             CHI @  MIN $ 6,000   30.8  own  32%
+    UTIL Paul Reed                 DET @  MIA $ 6,200   29.9  own   9%
+
+#9   proj 238.6 (range 198-281)  salary $49,900  owned 99% in total  |  cash 33%  top-10% 8%  top-1% 1.4%  sim return +85%
+    PG   Jeremiah Fears            NOP vs DEN $ 7,000   35.7  own  22%
+    SG   Kyrie Irving              DAL @  CLE $ 7,800   35.7  own   8%
+    SF   Jaden McDaniels           MIN vs CHI $ 7,000   33.4  own  14%
+    PF   Saddiq Bey                NOP vs DEN $ 6,100   29.2  own  13%
+    C    Paul Reed                 DET @  MIA $ 6,200   29.9  own   9%
+    G    Ryan Conwell              MIA vs DET $ 3,500   16.5  own  10%  <- sat out some recent games: 97% to get in
+    F    Cameron Boozer            MEM vs BKN $ 8,000   38.6  own  15%
+    UTIL Bones Hyland              MIN vs CHI $ 4,300   19.5  own   7%
+
+#10  proj 248.4 (range 207-291)  salary $49,900  owned 156% in total  |  cash 44%  top-10% 11%  top-1% 1.6%  sim return +88%
+    PG   Jeremiah Fears            NOP vs DEN $ 7,000   35.7  own  22%
+    SG   Ryan Conwell              MIA vs DET $ 3,500   16.5  own  10%  <- sat out some recent games: 97% to get in
+    SF   Michael Porter Jr.        BKN @  MEM $ 7,600   37.6  own  20%
+    PF   Saddiq Bey                NOP vs DEN $ 6,100   29.2  own  13%
+    C    Jarrett Allen             CLE vs DAL $ 5,600   31.9  own  51%
+    G    LaMelo Ball               MIN vs CHI $ 8,400   40.0  own   8%
+    F    Jonathan Kuminga          MIN vs CHI $ 6,100   29.3  own  14%
+    UTIL Day'Ron Sharpe            BKN @  MEM $ 5,600   28.1  own  16%
+
+EXPOSURE over the 10 tournament lineups: Andrew Wiggins 7, Jarrett Allen 6, Saddiq Bey 5, Nikola Jokic 5, Jeremiah Fears 5, Paul Reed 4, Ryan Conwell 3, Norman Powell 3, Michael Porter Jr. 3, LaMelo Ball 3, Karlo Matkovic 3, Donovan Mitchell 3, Daniss Jenkins 3, Bones Hyland 3, Matas Buzelis 2, Jonathan Kuminga 2, James Harden 2, Herbert Jones 2, Gregory Jackson 2, Cedric Coward 2, Cameron Johnson 2, Bobby Portis 2, Nolan Traore 1, Kyrie Irving 1, Kevin Huerter 1, Josh Giddey 1, Jamal Murray 1, Jaden McDaniels 1, Day'Ron Sharpe 1, Cameron Boozer 1
+
+Contest: 10,000 entries, top 22% paid, 1st takes 15% of the prizes (--entrants / --first to match yours). Field: 5,000 simulated opponents per case; 5,497 candidate lineups.
+'sim return' is the model grading itself (its own projections taken as the truth) - it ranks lineups, it is not a promise.
+
+Saved to dfs/out: NBA11142026_report.txt, _projections.csv, _lineups.csv, _upload_gpp.csv, _upload_cash.csv   (69s)

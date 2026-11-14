@@ -33,3 +33,21 @@ RECORD over 1 slates:  cash lineup averages 252.0 (projected 275.8);  tournament
   beat the projection most: Tyler Herro 42 (proj 16), Nic Claxton 28 (proj 4), Kelly Oubre Jr. 33 (proj 10), Dylan Harper 53 (proj 33)   |   fell short most: Braden Smith sat out (proj 20), Dejounte Murray 15 (proj 34), Aaron Nesmith 5 (proj 23), Josh Giddey 19 (proj 35)
 
 RECORD over 2 slates:  cash lineup averages 256.4 (projected 270.4);  tournament lineups average 233.8 (projected 255.5), best of the set 289.4;  best possible 339.0
+
+2026-11-12  (NBA11122026.csv, built 2026-11-12 06:31 PM ET)
+  cash #1   projected  259.0   scored  256.8   (  -2.3)   beat 61% of the simulated field
+  gpp  #1   projected  250.7   scored  245.2   (  -5.4)   beat 45% of the simulated field
+  gpp  #2   projected  233.6   scored  218.5   ( -15.1)   beat 14% of the simulated field
+  gpp  #3   projected  247.9   scored  274.8   ( +26.9)   beat 80% of the simulated field
+  gpp  #4   projected  242.5   scored  321.5   ( +79.0)   beat 99% of the simulated field
+  gpp  #5   projected  245.3   scored  246.0   (  +0.7)   beat 46% of the simulated field
+  gpp  #6   projected  246.4   scored  263.0   ( +16.6)   beat 68% of the simulated field
+  gpp  #7   projected  250.1   scored  273.0   ( +22.9)   beat 78% of the simulated field
+  gpp  #8   projected  242.3   scored  275.0   ( +32.7)   beat 80% of the simulated field
+  gpp  #9   projected  242.1   scored  239.5   (  -2.6)   beat 37% of the simulated field
+  gpp  #10  projected  247.4   scored  239.5   (  -7.9)   beat 37% of the simulated field
+  the simulated field (5,000 opponents, a model of the contest - not the real one) scored: middle 248.5, cash line (top 45%) 252.5, top 10% 289.0, top 1% 321.5, best 356.8
+  best possible lineup 424.5; our best tournament lineup 321.5.  Projections (players who played, 10+ projected): off by 8.9 on average, bias -2.6, correlation 0.68 (71 players)
+  beat the projection most: Cade Cunningham 82 (proj 46), Ausar Thompson 62 (proj 30), Bones Hyland 46 (proj 15), Zaccharie Risacher 42 (proj 12)   |   fell short most: Cooper Flagg 29 (proj 44), PJ Washington 13 (proj 27), Trey Lyles 2 (proj 15), Kyrie Irving 22 (proj 35)
+
+RECORD over 3 slates:  cash lineup averages 256.5 (projected 266.6);  tournament lineups average 242.4 (projected 252.0), best of the set 300.1;  best possible 367.5
