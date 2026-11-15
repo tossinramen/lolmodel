@@ -36,6 +36,10 @@ def picks_for(games, props, date):
         if g["date"] != date:
             continue
         for p in g["players"]:
+            # a player the sims don't expect to play (out / doubtful / outside the rotation) has
+            # meaningless lines - his sims are mostly zeros, so every under reads ~100% (11/14 Klay)
+            if p.get("plays", 1.0) < 0.9:
+                continue
             who[str(p["pid"])] = (p["n"], p["t"])
             for o in p["props"]:
                 sim[(str(p["pid"]), o["cat"], o["line"])] = o
