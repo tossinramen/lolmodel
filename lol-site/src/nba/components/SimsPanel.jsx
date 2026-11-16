@@ -88,7 +88,8 @@ export function useSimIndex(enabled, sport = "nfl") {
 const pct = p => `${Math.round(p * 100)}%`;
 const pct1 = p => `${(p * 100).toFixed(1)}%`;
 const signed = x => (x > 0 ? `+${x}` : `${x}`);
-const odds = o => (o == null ? "—" : o > 0 ? `+${o}` : `${o}`);
+// decimal odds (payout per 1 staked, incl. stake): -110 -> 1.91, +150 -> 2.50
+const odds = o => (o == null || o === 0 ? "—" : (1 + (o > 0 ? o / 100 : 100 / -o)).toFixed(2));
 const decimal = o => (o == null ? null : 1 + (o > 0 ? o / 100 : 100 / -o));
 // Colour means value, not likelihood: green when the sim's chance beats the
 // price by 3%+ of the stake, red when it trails it by 3%+, plain in between.
@@ -679,7 +680,7 @@ const LEG_CAT = { pts: "PTS", reb: "REB", ast: "AST", pr: "PTS+REB", pa: "PTS+AS
 const legLine = lg => (lg.cat === "td" && lg.line === 0.5 ? "anytime TD"
   : `${Number.isInteger(lg.line) ? `o${lg.line}` : `${lg.line + 0.5}+`} ${LEG_CAT[lg.cat] || lg.cat}`);
 const gameOf = gid => { const [, a, h] = gid.split("_"); return `${a} @ ${h}`; };
-const KIND = { safe: "SAFE · +100 to +150", big: "BIGGER · +250 to +450" };
+const KIND = { safe: "SAFE · 2.00 to 2.50", big: "BIGGER · 3.50 to 5.50" };
 // past games: the parlays logged for this game before it started
 const loggedParlays = (plog, g) => {
   const gid = `${g.date}_${g.away}_${g.home}`;
@@ -819,7 +820,7 @@ function SlateParlays({ slates, games, bt }) {
       <div className="parl-daily-head">
         <button type="button" className="linkbtn" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</button>
         <b>PARLAYS</b>
-        <span className="dim">same-game, three legs · safe +100 to +150 · bigger +250 to +450</span>
+        <span className="dim">same-game, three legs · safe 2.00 to 2.50 · bigger 3.50 to 5.50</span>
         {keys.length > 1 && (
           <span className="seg">{keys.map(x => <button key={x} type="button" className={x === k ? "on" : ""} onClick={() => pickDay(x)}>{/^\d{4}-/.test(x) ? dateLabel(x) : x}</button>)}</span>
         )}
@@ -865,7 +866,7 @@ function ParlayRecord({ plog }) {
   }
   const order = [];
   for (const scope of ["slate", "game"]) for (const book of Object.keys(PBOOKS)) for (const kind of ["safe", "big"]) order.push(`${scope}|${book}|${kind}`);
-  const label = k => { const [scope, book, kind] = k.split("|"); return `${scope === "slate" ? "Top of the day/week" : "Per game"} · ${PBOOKS[book]} · ${kind === "safe" ? "+100 to +150" : "+250 to +450"}`; };
+  const label = k => { const [scope, book, kind] = k.split("|"); return `${scope === "slate" ? "Top of the day/week" : "Per game"} · ${PBOOKS[book]} · ${kind === "safe" ? "2.00 to 2.50" : "3.50 to 5.50"}`; };
   return (
     <section className="panelbox">
       <div className="sec-title">PROP PARLAYS · logged before the games, graded on the box score</div>
