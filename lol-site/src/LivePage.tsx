@@ -3,6 +3,7 @@ import {
   API, C, ROLE_LABELS,
 } from './shared';
 import type { Champion } from './shared';
+import UnitsStrip from './UnitsStrip';
 
 const LOLESPORTS = 'https://esports-api.lolesports.com/persisted/gw';
 const FEED = 'https://feed.lolesports.com/livestats/v1';
@@ -169,6 +170,7 @@ export default function LivePage({ active }: { active: boolean }) {
   const [selected, setSelected] = useState<LolEvent | null>(null);
   const [draft, setDraft] = useState<LiveDraft | null>(null);
   const [draftLoading, setDraftLoading] = useState(false);
+  const [series, setSeries] = useState<{ gameNum: number; bw: number; rw: number } | null>(null);
   const [prob, setProb] = useState<{
     draftOnly: number;
     withTeam: number;
@@ -343,6 +345,19 @@ export default function LivePage({ active }: { active: boolean }) {
         setDraft(ld);
         setGameId(game.id);
 
+        // series state before this game, for the model's series features
+        const winsOf = (id: string) => {
+          const t: any = evTeams.find((x: any) => String(x.id) === String(id));
+          const w = Number(t?.result?.gameWins);
+          return Number.isFinite(w) ? w : 0;
+        };
+        const bw = winsOf(meta.blueTeamMetadata.esportsTeamId);
+        const rw = winsOf(meta.redTeamMetadata.esportsTeamId);
+        const gameNum = Number(game.number) || bw + rw + 1;
+        // the previous game's winner is only certain when one team has every win so far
+        const prevWinner = bw + rw === 0 ? undefined : rw === 0 ? 'blue' : bw === 0 ? 'red' : undefined;
+        setSeries({ gameNum, bw, rw });
+
         return fetch(`${API}/predict`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -351,6 +366,9 @@ export default function LivePage({ active }: { active: boolean }) {
             red: ld.red.map((p) => champNames[p.championId] || p.championId),
             blueTeam: ld.blueTeam,
             redTeam: ld.redTeam,
+            gameNum,
+            seriesScore: bw - rw,
+            prevWinner,
           }),
         })
           .then((r) => r.json())
@@ -656,6 +674,14 @@ export default function LivePage({ active }: { active: boolean }) {
         {pd !== null && draft && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxWidth: '1200px', width: '100%', margin: '0 auto' }}>
             <WinBar prob={pd} leftLabel="BLUE SIDE" rightLabel="RED SIDE" centerLabel="DRAFT ONLY" />
+            <UnitsStrip
+              pBlue={pd / 100}
+              blueTeam={draft.blueTeam}
+              redTeam={draft.redTeam}
+              complete={draft.blue.length === 5 && draft.red.length === 5}
+              picks={draft.blue.length + draft.red.length}
+              gameLabel={series ? `game ${series.gameNum}${series.bw + series.rw ? `, series ${series.bw}-${series.rw}` : ''}` : undefined}
+            />
             <WinBar
               prob={pt ?? pd}
               leftLabel={draft.blueTeam.toUpperCase()}

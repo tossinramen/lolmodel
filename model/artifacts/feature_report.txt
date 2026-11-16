@@ -9,8 +9,8 @@ ELO VARIANT COMPARISON on the 2026 holdout
 (region-aware: new teams seed at their region's mean rating
  and regress toward it between seasons; plain: 1500 for all)
 ----------------------------------------------------------------------
-  plain         Ensemble  AUC=0.720  acc=0.663  logloss=0.614
-  region-aware  Ensemble  AUC=0.720  acc=0.663  logloss=0.613
+  plain         Ensemble  AUC=0.726  acc=0.665  logloss=0.608
+  region-aware  Ensemble  AUC=0.727  acc=0.664  logloss=0.607
   -> using 'region-aware' Elo below and in exported artifacts
 
 LEAKAGE AUDIT
@@ -29,39 +29,69 @@ LEAKAGE AUDIT
   patch_champion_wr: PASS
   patch_presence_trend: PASS
   league_patch_adjustment: PASS
+  series: PASS
   rosters: PASS (export-only; not consumed by training features)
 
 MODEL COMPARISON (full model: draft + team features)
 ----------------------------------------------------------------------
-  LogReg         AUC=0.721  acc=0.661  logloss=0.613
-  LightGBM       AUC=0.718  acc=0.662  logloss=0.615
-  Ensemble       AUC=0.720  acc=0.663  logloss=0.613
+  LogReg         AUC=0.729  acc=0.664  logloss=0.606
+  LightGBM       AUC=0.722  acc=0.662  logloss=0.612
+  Ensemble       AUC=0.727  acc=0.664  logloss=0.607
   -> Ensemble (LR+LGBM logit average) is exported
 
 BACKTEST 2026: PURELY DRAFT vs DRAFT + TEAM
 (% of games where the favored side actually won)
 ----------------------------------------------------------------------
   model     features           acc     AUC   logloss
-  Ensemble  draft only      55.7%   0.570     0.683
-  Ensemble  draft+team      66.3%   0.720     0.613
-  -> team information adds +10.5 accuracy points
+  Ensemble  draft only      58.4%   0.617     0.671
+  Ensemble  draft+team      66.4%   0.727     0.607
+  -> team information adds +8.0 accuracy points
+
+BACKTEST 2026 BY LEAGUE TIER AND GAME IN SERIES
+(slope: 1.0 = confidence is right, <1 = overconfident)
+----------------------------------------------------------------------
+  subset              games  draft acc  team acc  team logloss  team slope
+  tier major           2214     57.7%     63.6%        0.6410        0.75
+  tier intl            1383     59.6%     64.3%        0.6258        1.22
+  tier academy          812     56.8%     60.3%        0.6569        0.83
+  tier regional        5766     58.6%     68.9%        0.5832        1.06
+  game 1               4599     54.8%     67.0%        0.6057        1.00
+  game 2               3271     64.0%     68.7%        0.5894        0.99
+  game 3               1664     58.1%     63.9%        0.6238        1.02
+  game 4                444     55.9%     58.1%        0.6645        0.78
+  game 5                197     55.3%     54.3%        0.6803        0.67
 
 FEATURE IMPORTANCE - sorted highest to lowest
 (perm = AUC lost when the feature is shuffled on the 2026 test set)
 ----------------------------------------------------------------------
   feature           perm_imp     +/-  lgbm_gain%   lr_coef
-  pelo_diff           0.0306  0.0023       35.4%     0.224
-  champ_exp_diff      0.0190  0.0015        6.6%     0.239
-  form_diff           0.0149  0.0022       24.5%     0.357
-  champ_wr_diff       0.0069  0.0011        6.6%     0.166
-  h2h_diff            0.0045  0.0009        4.2%     0.119
-  elo_diff            0.0034  0.0005       12.9%     0.087
-  patch_presence_trend_diff    0.0016  0.0005        2.5%     0.102
-  synergy_diff        0.0009  0.0002        2.5%     0.039
-  counter_score       0.0007  0.0002        1.2%     0.039
-  patch_champ_wr_diff    0.0007  0.0005        1.6%     0.023
-  comfort_diff        0.0003  0.0003        1.2%    -0.023
-  league_patch_champ_wr_diff   -0.0001  0.0001        0.9%     0.020
+  pelo_diff           0.0597  0.0032       42.5%     0.480
+  champ_exp_diff      0.0137  0.0015        5.0%     0.216
+  elo_diff            0.0133  0.0017       21.8%     0.152
+  champ_wr_diff       0.0041  0.0009        5.2%     0.147
+  form_diff           0.0037  0.0013        6.7%     0.251
+  h2h_diff            0.0029  0.0007        3.1%     0.074
+  patch_presence_trend_diff    0.0015  0.0004        2.1%     0.094
+  tier_intl_x_form_diff    0.0015  0.0005        1.0%    -0.100
+  synergy_diff        0.0012  0.0004        2.6%     0.054
+  patch_champ_wr_diff    0.0007  0.0005        1.7%     0.029
+  tier_major_x_pelo_diff    0.0006  0.0002        0.4%    -0.240
+  counter_score       0.0005  0.0002        1.3%     0.036
+  tier_major_x_form_diff    0.0003  0.0002        0.4%    -0.055
+  series_game         0.0003  0.0002        1.1%     0.020
+  comfort_diff        0.0003  0.0002        1.3%    -0.035
+  tier_academy_x_elo_diff    0.0002  0.0001        0.6%    -0.001
+  series_score_diff    0.0002  0.0001        0.3%     0.024
+  tier_intl_x_elo_diff    0.0001  0.0003        0.4%     0.025
+  series_prev_winner    0.0001  0.0001        0.3%     0.020
+  tier_academy_x_form_diff    0.0001  0.0000        0.2%     0.000
+  tier_academy        0.0000  0.0000        0.0%     0.015
+  tier_academy_x_pelo_diff   -0.0000  0.0000        0.3%    -0.112
+  tier_major         -0.0000  0.0000        0.0%     0.028
+  tier_intl          -0.0000  0.0000        0.1%    -0.008
+  tier_intl_x_pelo_diff   -0.0000  0.0000        0.1%    -0.057
+  tier_major_x_elo_diff   -0.0001  0.0001        0.3%     0.158
+  league_patch_champ_wr_diff   -0.0002  0.0002        1.2%     0.017
 
 Exported models are refit on ALL games (train + test) so
 serving uses every game played to date.

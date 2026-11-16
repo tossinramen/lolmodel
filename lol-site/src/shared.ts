@@ -46,6 +46,15 @@ export const C = {
   redDeep: '#3c1214',
 };
 
+// Bet sizing from the draft-only model's confidence in its pick (backtest Nov 2026, model/IMPROVEMENT_PLAN.md):
+// 50-55% 1u, 55-60% 2u, 60-65% 3u, 65-70% 4u, 70%+ 5u.  1u = $1,000 (1% of a $100k bankroll).
+export const UNIT_USD = 1000;
+export function draftUnits(pBlue: number): { side: 'blue' | 'red'; conf: number; units: number } {
+  const side = pBlue >= 0.5 ? 'blue' : 'red';
+  const conf = Math.max(pBlue, 1 - pBlue);
+  const units = conf >= 0.7 ? 5 : conf >= 0.65 ? 4 : conf >= 0.6 ? 3 : conf >= 0.55 ? 2 : 1;
+  return { side, conf, units };
+}
 
 const ALIASES: Record<string, string> = {
   nunuwillump: 'nunu',

@@ -123,6 +123,10 @@ class DraftIn(BaseModel):
     blueTeam: Optional[str] = None
     redTeam: Optional[str] = None
     patch: Optional[str] = None
+    # series state before this game (optional; defaults = game 1 of the series)
+    gameNum: Optional[int] = None          # 1..5
+    seriesScore: Optional[int] = None      # blue team's wins minus red team's wins so far in the series
+    prevWinner: Optional[str] = None       # "blue" / "red": which side's team won the previous game
 
 class SlotsIn(BaseModel):
     blue: list[Optional[str]] = [None] * 5
@@ -187,6 +191,14 @@ def side_features(champs, team, patch=None, league=None):
             if cv:
                 comf, cexp = float(np.mean(cv)), float(np.mean(ev))
     return wr, syn, comf, cexp, pel, float(patch_wr), float(patch_trend), float(league_patch_wr)
+
+_TIER_OF = {lg: t for t, lgs in lr.get("tiers", {}).items() for lg in lgs}
+
+
+def league_tier(league):
+    """Same tiers as train_model.TIERS (exported in lr_model.json)."""
+    return _TIER_OF.get(str(league or "").strip().upper(), "regional")
+
 
 def team_form(team):
     w, n = form_tbl.get(team or "", [0.0, 0.0])
@@ -318,7 +330,16 @@ def predict(d: DraftIn):
         "form_diff": team_form(bt) - team_form(rt),
         "h2h_diff": smooth(h2h_w, h2h_n, 6) - 0.5,
         "champ_exp_diff": bexp - rexp,
+        "series_game": float(min(max(d.gameNum or 1, 1), 5)),
+        "series_score_diff": float(d.seriesScore or 0),
+        "series_prev_winner": {"blue": 1.0, "red": -1.0}.get(str(d.prevWinner or "").lower(), 0.0),
     }
+    tier = league_tier(league)
+    for t in lr.get("tier_names", []):
+        flag = 1.0 if tier == t else 0.0
+        feature_values[f"tier_{t}"] = flag
+        for f in lr.get("tier_strength", []):
+            feature_values[f"tier_{t}_x_{f}"] = flag * feature_values[f]
     x = np.array([feature_values.get(f, 0.0) for f in lr["features"]])
 
     completeness = (len(blue) + len(red)) / 10.0
@@ -329,7 +350,17 @@ def predict(d: DraftIn):
     p_draft = ensemble_prob(x, draft_only=True)
     p_full = ensemble_prob(x, draft_only=False)
 
-    return {"draftOnly": sq(p_draft), "withTeam": sq(p_full),
+    # recommended bet from the draft-only model once the draft is complete (same tiers as lol-site shared.ts
+    # draftUnits): 50-55% 1u, 55-60% 2u, 60-65% 3u, 65-70% 4u, 70%+ 5u; 1u = $1,000
+    units = None
+    if len(blue) == 5 and len(red) == 5:
+        conf = max(p_draft, 1 - p_draft)
+        u = 5 if conf >= .70 else 4 if conf >= .65 else 3 if conf >= .60 else 2 if conf >= .55 else 1
+        side = "blue" if p_draft >= 0.5 else "red"
+        units = {"side": side, "team": bt if side == "blue" else rt, "units": u,
+                 "usd": u * 1000, "confidence": round(conf, 4)}
+
+    return {"draftOnly": sq(p_draft), "withTeam": sq(p_full), "units": units,
             "features": dict(zip(lr["features"], x.round(4).tolist())),
             "patch": patch,
             "resolvedTeams": {"blue": bt, "red": rt},

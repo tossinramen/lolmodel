@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+import time
 from collections import defaultdict
 from itertools import combinations
 
@@ -54,17 +55,51 @@ HL_SYN = 60        # champion-pair synergy
 HL_COMFORT = 720   # player-champion comfort (skill is sticky)
 HL_FORM = 45       # team recent form
 HL_H2H = 365       # head-to-head
-SAMPLE_HL_YEARS = 1.5   # training-sample recency weight
+SAMPLE_HL_YEARS = 1.0   # training-sample recency weight, by game date (1.0y beat 0.5/1.5 on 2025 walk-forward)
 
+# Nov 2026 improvements (chosen on the 2025 dev year, confirmed on 2026; see model/IMPROVEMENT_PLAN.md)
+SERIES_GAP_H = 8        # same two teams within 8h of the last game = same series
+# Elo updates scale with how decisive the game was: a 20-min stomp moves ratings more than a 45-min game
+MARGIN_REF_S, MARGIN_LO, MARGIN_HI = 1950.0, 0.5, 2.0
+
+
+def margin_mult(gamelength):
+    if gamelength is None or gamelength != gamelength or gamelength <= 0:
+        return 1.0
+    return float(np.clip((MARGIN_REF_S / gamelength) ** 2, MARGIN_LO, MARGIN_HI))
+
+
+# League tiers: one model across every league was overconfident in the top leagues (LPL/LCK slope 0.6-0.7)
+# and underconfident in minor ones; tier x team-strength lets the model scale strength per tier.
+TIERS = {
+    "major": ["LCK", "LPL", "LEC", "LCS", "LTA N", "LTA S", "LTA", "LCP"],
+    "intl": ["WLDS", "MSI", "EWC", "FST", "ASIA MASTER", "AM", "DCUP", "DCGI", "WSCI", "KESPA CUP", "KESPA",
+             "EM", "IC", "ASCI", "ASI", "AC", "CCWS", "WLRQ"],
+    "academy": ["LCKC", "NACL", "LDL", "CBLOLA", "LJLA", "LFL2", "PRMP", "NEXO"],
+}
+TIER_NAMES = ["major", "intl", "academy"]      # anything else = regional (all three flags 0)
+_TIER_OF = {lg: t for t, lgs in TIERS.items() for lg in lgs}
+
+
+def league_tier(league):
+    return _TIER_OF.get(str(league or "").strip().upper(), "regional")
+
+
+TIER_STRENGTH = ["pelo_diff", "elo_diff", "form_diff"]
 
 FEATURES = [
+    # draft (+ series state, which is known before the draft): the "draft only" model uses these
     "champ_wr_diff", "synergy_diff", "counter_score",
     "patch_champ_wr_diff", "patch_presence_trend_diff",
     "league_patch_champ_wr_diff",
+    "series_game", "series_score_diff", "series_prev_winner",
+    # team
     "elo_diff", "comfort_diff", "pelo_diff", "form_diff",
     "h2h_diff", "champ_exp_diff",
+    *[f"tier_{t}" for t in TIER_NAMES],
+    *[f"tier_{t}_x_{f}" for t in TIER_NAMES for f in TIER_STRENGTH],
 ]
-N_DRAFT = 6
+N_DRAFT = 9
 
 ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
            "renataglasc": "renata"}
@@ -101,7 +136,7 @@ def audit_init():
         "same_timestamp_batching", "fallback_dates", "rosters",
         "team_elo", "player_elo", "champion_wr", "champion_experience",
         "comfort", "form", "h2h", "patch_champion_wr",
-        "patch_presence_trend", "league_patch_adjustment",
+        "patch_presence_trend", "league_patch_adjustment", "series",
     ]
     return {
         "enabled": True,
@@ -242,10 +277,12 @@ def load_matches():
         patch_col = df["patch"].values
         game_col = (pd.to_numeric(df["game"], errors="coerce").fillna(0).astype(int).values
                     if "game" in df else np.zeros(n, dtype=int))
+        len_col = (pd.to_numeric(df["gamelength"], errors="coerce").values
+                   if "gamelength" in df else np.full(n, np.nan))
         for r in range(n):
             g = {"gameid": gid_col[r], "year": int(yr_col[r]),
                  "patch": patch_key(patch_col[r]), "league": leagues[r],
-                 "game": int(game_col[r]),
+                 "game": int(game_col[r]), "gamelength": float(len_col[r]),
                  "blue": {}, "red": {}, "blue_team": None, "red_team": None,
                  "blue_win": None, "date_source": "fallback"}
             ok = True
@@ -382,6 +419,17 @@ def build_features(games, counters, region_aware=True, return_audit=False):
     pelo, plast = {}, {}
     role_cnt = defaultdict(lambda: defaultdict(int))
     presence_cnt = defaultdict(int)
+    # series state: pair -> (time of its last game, series id); series id -> games, wins, last winner
+    series_last = {}
+    series_state = {}
+    series_gap = pd.Timedelta(hours=SERIES_GAP_H)
+
+    def series_of(bt, rt, now):
+        pair = "|".join(sorted([str(bt), str(rt)]))
+        last = series_last.get(pair)
+        if last is not None and now - last[0] <= series_gap:
+            return pair, last[1]
+        return pair, None
 
     def region_mean(reg):
         vals = [elo[t] for t in members.get(reg, ()) if t in elo]
@@ -509,6 +557,21 @@ def build_features(games, counters, region_aware=True, return_audit=False):
             audit_read(audit, "form", rt, current_order, state_order)
             audit_read(audit, "h2h", f"{bt}|{rt}", current_order, state_order)
             b, r_ = vals["blue"], vals["red"]
+            pair, sid = series_of(bt, rt, now)
+            audit_read(audit, "series", pair, current_order, state_order)
+            st = series_state.get(sid) if sid is not None else None
+            if st:
+                s_game = st["n"] + 1
+                s_score = st["wins"].get(bt, 0) - st["wins"].get(rt, 0)
+                s_prev = 1.0 if st["last"] == bt else -1.0
+            else:
+                s_game, s_score, s_prev = 1, 0, 0.0
+            strength = {"elo_diff": (rb - rr) / ELO_SPREAD,
+                        "pelo_diff": (b[4] - r_[4]) / ELO_SPREAD,
+                        "form_diff": (form_dec.peek(bt, now, k=10)[0]
+                                      - form_dec.peek(rt, now, k=10)[0])}
+            tier = league_tier(league)
+            tier_flags = [1.0 if tier == t else 0.0 for t in TIER_NAMES]
             X[row] = [
                 b[0] - r_[0],                                   # champ_wr_diff
                 b[1] - r_[1],                                   # synergy_diff
@@ -516,13 +579,18 @@ def build_features(games, counters, region_aware=True, return_audit=False):
                 b[5] - r_[5],                                   # patch_champ_wr_diff
                 b[6] - r_[6],                                   # patch_presence_trend_diff
                 b[7] - r_[7],                                   # league_patch_champ_wr_diff
-                (rb - rr) / ELO_SPREAD,                         # elo_diff
+                min(s_game, 5),                                 # series_game
+                s_score,                                        # series_score_diff
+                s_prev,                                         # series_prev_winner
+                strength["elo_diff"],                           # elo_diff
                 b[2] - r_[2],                                   # comfort_diff
-                (b[4] - r_[4]) / ELO_SPREAD,                    # pelo_diff
-                (form_dec.peek(bt, now, k=10)[0]
-                 - form_dec.peek(rt, now, k=10)[0]),            # form_diff
+                strength["pelo_diff"],                          # pelo_diff
+                strength["form_diff"],                          # form_diff
                 h2h_dec.peek(f"{bt}|{rt}", now, k=6)[0] - 0.5,  # h2h_diff
                 b[3] - r_[3],                                   # champ_exp_diff
+                *tier_flags,                                    # tier_*
+                *[fl * strength[f] for fl in tier_flags
+                  for f in TIER_STRENGTH],                      # tier_*_x_*
             ]
             feature_cache[row] = (rb, rr)
 
@@ -534,9 +602,21 @@ def build_features(games, counters, region_aware=True, return_audit=False):
             league = str(g.get("league") or "").upper()
             s = g["blue_win"]
             rb, rr = feature_cache[row]
+            km = margin_mult(g.get("gamelength"))
             exp_b = 1.0 / (1.0 + 10.0 ** ((rr - rb) / ELO_SPREAD))
-            elo[bt] += ELO_K * (s - exp_b)
-            elo[rt] += ELO_K * ((1 - s) - (1 - exp_b))
+            elo[bt] += ELO_K * km * (s - exp_b)
+            elo[rt] += ELO_K * km * ((1 - s) - (1 - exp_b))
+            pair, sid = series_of(bt, rt, now)
+            if sid is None:
+                sid = (pair, int(pd.Timestamp(now).value))
+                series_state[sid] = {"n": 0, "wins": {}, "last": None}
+            st = series_state[sid]
+            winner = bt if s == 1 else rt
+            st["n"] += 1
+            st["wins"][winner] = st["wins"].get(winner, 0) + 1
+            st["last"] = winner
+            series_last[pair] = (now, sid)
+            audit_update(audit, "series", pair, current_order, state_order)
             audit_update(audit, "team_elo", bt, current_order, state_order)
             audit_update(audit, "team_elo", rt, current_order, state_order)
 
@@ -545,12 +625,12 @@ def build_features(games, counters, region_aware=True, return_audit=False):
             exp_pb = 1.0 / (1.0 + 10.0 ** ((pr - pb) / ELO_SPREAD))
             for r in g["blue"]:
                 player = g["blue"][r]["player"]
-                pelo[player] += PELO_K * (s - exp_pb)
+                pelo[player] += PELO_K * km * (s - exp_pb)
                 audit_update(audit, "player_elo", player, current_order,
                              state_order)
             for r in g["red"]:
                 player = g["red"][r]["player"]
-                pelo[player] += PELO_K * ((1 - s) - (1 - exp_pb))
+                pelo[player] += PELO_K * km * ((1 - s) - (1 - exp_pb))
                 audit_update(audit, "player_elo", player, current_order,
                              state_order)
 
@@ -692,6 +772,9 @@ def main():
     counters, counters_full = load_counters()
 
     yrs_all = np.array([g["year"] for g in games])
+    # recency weights use the real game date (fractional year), not the season label
+    dts = pd.to_datetime([g["date"] for g in games])
+    fy_all = np.asarray(dts.year + (dts.dayofyear - 1) / 365.25, dtype=float)
     tr_mask = yrs_all < TEST_YEAR
     te_mask = yrs_all >= TEST_YEAR
     print(f"  train: {tr_mask.sum()} games (<{TEST_YEAR}), "
@@ -730,7 +813,7 @@ def main():
         if te_mask.sum() == 0:
             continue
         sc_v, lr_v, gb_v = fit_models(Xv[tr_mask], yv[tr_mask],
-                                      yrs_all[tr_mask])
+                                      fy_all[tr_mask])
         _, _, p_ens = predict_ens(sc_v, lr_v, gb_v, Xv[te_mask])
         a, ac, ll = scores(yv[te_mask], p_ens)
         lines.append(f"  {vname:<14}Ensemble  AUC={a:.3f}  acc={ac:.3f}  "
@@ -758,7 +841,7 @@ def main():
         "same_timestamp_batching", "fallback_dates", "team_elo",
         "player_elo", "champion_experience", "comfort", "form", "h2h",
         "patch_champion_wr", "patch_presence_trend",
-        "league_patch_adjustment", "rosters",
+        "league_patch_adjustment", "series", "rosters",
     ]
     for label in checked:
         detail = ""
@@ -771,7 +854,7 @@ def main():
         lines.append(f"  {label}: {leakage_audit['labels'][label]}{detail}")
     lines.append("")
 
-    Xtr, ytr, ytr_yrs = X[tr_mask], y[tr_mask], yrs_all[tr_mask]
+    Xtr, ytr, ytr_yrs = X[tr_mask], y[tr_mask], fy_all[tr_mask]
     Xte, yte = X[te_mask], y[te_mask]
     rosters, last_played = build_rosters(games)
 
@@ -808,6 +891,44 @@ def main():
         lines.append(f"  -> team information adds {gain:+.1f} accuracy points")
         lines.append("")
 
+        # where the bets are: accuracy and calibration slope by league tier and by game in the series
+        te_games = [g for g, t in zip(games, te_mask) if t]
+        tiers_te = np.array([league_tier(g.get("league")) for g in te_games])
+        sgame = Xte[:, FEATURES.index("series_game")].astype(int)
+
+        def slope(yt, p):
+            if len(set(yt)) < 2:
+                return float("nan")
+            z = np.log(np.clip(p, 1e-6, 1 - 1e-6) / np.clip(1 - p, 1e-6, 1 - 1e-6))
+            return float(LogisticRegression(C=1e6, max_iter=1000)
+                         .fit(z.reshape(-1, 1), yt).coef_[0][0])
+
+        lines.append(f"BACKTEST {TEST_YEAR} BY LEAGUE TIER AND GAME IN SERIES")
+        lines.append("(slope: 1.0 = confidence is right, <1 = overconfident)")
+        lines.append("-" * 70)
+        lines.append(f"  {'subset':<18}{'games':>7}{'draft acc':>11}{'team acc':>10}"
+                     f"{'team logloss':>14}{'team slope':>12}")
+        subsets = [(f"tier {t}", tiers_te == t) for t in TIER_NAMES + ["regional"]]
+        subsets += [(f"game {k}" if k < 5 else "game 5", sgame == k) for k in range(1, 6)]
+        for name, m in subsets:
+            if m.sum() < 30:
+                continue
+            lines.append(f"  {name:<18}{int(m.sum()):>7}"
+                         f"{accuracy_score(yte[m], p_ens_d[m] > .5):>10.1%}"
+                         f"{accuracy_score(yte[m], p_ens[m] > .5):>10.1%}"
+                         f"{log_loss(yte[m], p_ens[m], labels=[0, 1]):>14.4f}"
+                         f"{slope(yte[m], p_ens[m]):>12.2f}")
+        lines.append("")
+        # the same numbers for the site's Draft page (lol-site/public, refreshed on every retrain)
+        bt = {"year": TEST_YEAR, "games": int(len(yte)),
+              "trained_through": int(TEST_YEAR) - 1, "updated": time.strftime("%Y-%m-%d")}
+        for key, p in (("draft_only", p_ens_d), ("draft_team", p_ens)):
+            a, ac, ll = scores(yte, p)
+            bt[key] = {"acc": round(float(ac), 4), "auc": round(float(a), 4), "logloss": round(float(ll), 4)}
+        site_stats = os.path.join(os.path.dirname(__file__), "..", "lol-site", "public", "lol_model_stats.json")
+        with open(site_stats, "w", encoding="utf-8") as fh:
+            json.dump(bt, fh, indent=1)
+
         # ---- feature importance ------------------------------------------
         imp_model = lgbm if lgbm is not None else lr
         perm = permutation_importance(imp_model, Xte, yte, n_repeats=15,
@@ -830,8 +951,8 @@ def main():
         lines.append("")
 
 
-    scaler, lr, lgbm = fit_models(X, y, yrs_all)
-    scaler_d, lr_d, lgbm_d = fit_models(X, y, yrs_all, cols=draft_cols)
+    scaler, lr, lgbm = fit_models(X, y, fy_all)
+    scaler_d, lr_d, lgbm_d = fit_models(X, y, fy_all, cols=draft_cols)
     lines.append("Exported models are refit on ALL games (train + test) so")
     lines.append("serving uses every game played to date.")
 
@@ -880,6 +1001,8 @@ def main():
     json.dump(last_played, open(os.path.join(OUT_DIR, "last_played.json"), "w"))
     json.dump(snapshots["roles"], open(os.path.join(OUT_DIR, "roles.json"), "w"))
     json.dump({"features": FEATURES, "n_draft": N_DRAFT,
+               "tiers": TIERS, "tier_names": TIER_NAMES,
+               "tier_strength": TIER_STRENGTH,
                "elo_base": ELO_BASE, "elo_spread": ELO_SPREAD,
                "elo_variant": best_variant,
                "comfort_k": COMFORT_K,

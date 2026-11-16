@@ -114,7 +114,9 @@ def summarize(g, scores, stats, meta, props, market, names, pos):
                 x = sim.col(own, pi, c)
                 line[c] = {"m": round(float(x.mean()), 1), "q": pct(x), "proj": float(np.median(x))}
             offers = []
-            for pr in pprops.get(str(pid), []):
+            # a player the sims expect to sit (out / doubtful / outside the rotation) gets no Sim on his
+            # lines: too few sims include him, so his numbers fall back to all-zero sims ("0, under 100%")
+            for pr in pprops.get(str(pid), []) if plays >= 0.25 else []:
                 if pr["cat"] not in sim.CATS:
                     continue
                 x = sim.col(own, pi, pr["cat"])

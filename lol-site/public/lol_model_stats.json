@@ -1,0 +1,16 @@
+{
+ "year": 2026,
+ "games": 10175,
+ "trained_through": 2025,
+ "updated": "2026-11-16",
+ "draft_only": {
+  "acc": 0.5837,
+  "auc": 0.6169,
+  "logloss": 0.6708
+ },
+ "draft_team": {
+  "acc": 0.6642,
+  "auc": 0.7272,
+  "logloss": 0.6074
+ }
+}

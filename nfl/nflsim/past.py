@@ -257,7 +257,9 @@ def main():
     for asof in weeks:
         path = PAST_DIR / f"{asof[0]}_{asof[1]:02d}.json"
         cached = json.loads(path.read_text(encoding="utf-8")) if path.exists() and not args.rebuild else None
-        if cached and cached.get("key") == want:
+        # a week cached after only Thursday's game was final must be rebuilt once the rest finish
+        n_done = int(((sched.season == asof[0]) & (sched.week == asof[1]) & sched.result.notna()).sum())
+        if cached and cached.get("key") == want and len(cached["games"]) >= n_done:
             games = cached["games"]
         else:
             t = time.time()

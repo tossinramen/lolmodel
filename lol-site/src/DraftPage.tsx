@@ -4,6 +4,7 @@ import {
   C, normChamp,
 } from './shared.ts';
 import type { Champion, SlotInfo } from './shared.ts';
+import UnitsStrip from './UnitsStrip';
 
 type SlotType = 'bluePick' | 'redPick' | 'blueBan' | 'redBan';
 
@@ -173,9 +174,22 @@ export default function DraftPage({ active }: { active: boolean }) {
   const [bluePlayers, setBluePlayers] = useState<string[]>(['', '', '', '', '']);
   const [redPlayers, setRedPlayers] = useState<string[]>(['', '', '', '', '']);
 
+  // series state before this game (the draft model uses it); swapped with the sides
+  const [gameNum, setGameNum] = useState<number>(1);
+  const [blueWins, setBlueWins] = useState<number>(0);
+  const [redWins, setRedWins] = useState<number>(0);
   const [probDraft, setProbDraft] = useState<number | null>(null);   // LightGBM, draft only
   // Regression extras: expected game duration (minutes) and expected kills
   const [expDuration, setExpDuration] = useState<number | null>(null);
+  // the latest retrain's backtest: draft only vs draft + team (lol-site/public/lol_model_stats.json)
+  type BtRow = { acc: number; auc: number; logloss: number };
+  const [modelStats, setModelStats] = useState<{ year: number; games: number; draft_only: BtRow; draft_team: BtRow } | null>(null);
+  useEffect(() => {
+    fetch('/lol_model_stats.json', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(setModelStats)
+      .catch(() => setModelStats(null));
+  }, []);
   const [expKills, setExpKills] = useState<{ total: number; blue?: number | null; red?: number | null } | null>(null);
   const [slotStats, setSlotStats] = useState<SlotStats>({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
   const [rolesMap, setRolesMap] = useState<Record<string, string>>({});
@@ -240,6 +254,8 @@ export default function DraftPage({ active }: { active: boolean }) {
   // but leaving the board would attribute one team's draft to the other and
   // quietly make the win probability describe a game nobody is playing.
   const swapSides = () => {
+    setBlueWins(redWins);
+    setRedWins(blueWins);
     setBlueTeam(redTeam);
     setRedTeam(blueTeam);
     setBluePlayers(redPlayers);
@@ -265,7 +281,12 @@ export default function DraftPage({ active }: { active: boolean }) {
       fetch(`${API}/predict`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ blue, red, blueTeam: blueTeam || null, redTeam: redTeam || null }),
+        body: JSON.stringify({
+          blue, red, blueTeam: blueTeam || null, redTeam: redTeam || null,
+          gameNum, seriesScore: blueWins - redWins,
+          // previous winner is only certain when one team has every win so far
+          prevWinner: blueWins + redWins === 0 ? null : redWins === 0 ? 'blue' : blueWins === 0 ? 'red' : null,
+        }),
       })
         .then((r) => r.json())
         .then((d) => {
@@ -292,7 +313,7 @@ export default function DraftPage({ active }: { active: boolean }) {
         .then((d) => setSlotStats(d))
         .catch(() => setSlotStats({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS }));
     }, 350);
-  }, [bluePicks, redPicks, blueTeam, redTeam]);
+  }, [bluePicks, redPicks, blueTeam, redTeam, gameNum, blueWins, redWins]);
 
   // Type anywhere to search. App.tsx keeps every page mounted and only toggles
   // `display`, so this has to stay inert unless the draft tab is the visible
@@ -755,6 +776,49 @@ const filteredChampions = useMemo(() => {
   return (
     <>
       <WinBar prob={barDraft} leftLabel="BLUE SIDE" rightLabel="RED SIDE" centerLabel="DRAFT ONLY" />
+      <UnitsStrip
+        pBlue={probDraft != null ? probDraft / 100 : null}
+        blueTeam={blueTeam}
+        redTeam={redTeam}
+        complete={bluePicks.every(Boolean) && redPicks.every(Boolean)}
+        picks={bluePicks.filter(Boolean).length + redPicks.filter(Boolean).length}
+        gameLabel={`game ${gameNum}${blueWins + redWins ? `, series ${blueWins}-${redWins}` : ''}`}
+      >
+        <span title="Game number in the series and the score before this game. The draft model uses both.">
+          GAME{' '}
+          <select value={gameNum} onChange={(e) => setGameNum(Number(e.target.value))}
+            style={{ backgroundColor: C.bgSlot, color: C.goldBright, border: `1px solid ${C.border}`, fontSize: '11px' }}>
+            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          {'  '}SERIES{' '}
+          <select value={blueWins} onChange={(e) => setBlueWins(Number(e.target.value))}
+            style={{ backgroundColor: C.bgSlot, color: C.blueBright, border: `1px solid ${C.border}`, fontSize: '11px' }}>
+            {[0, 1, 2].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          {' - '}
+          <select value={redWins} onChange={(e) => setRedWins(Number(e.target.value))}
+            style={{ backgroundColor: C.bgSlot, color: C.redBright, border: `1px solid ${C.border}`, fontSize: '11px' }}>
+            {[0, 1, 2].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </span>
+      </UnitsStrip>
+
+      {modelStats && (
+        <div title="How often the side the model favoured actually won, on games the model was never trained on (model/train_model.py writes this on every retrain)"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '22px', flexWrap: 'wrap', padding: '6px 48px', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '11px', letterSpacing: '1.2px', color: C.textMid }}>
+          <span>MODEL BACKTEST · {modelStats.year} · {modelStats.games.toLocaleString()} GAMES</span>
+          <span>
+            DRAFT ONLY{' '}
+            <span style={{ color: C.goldBright, fontWeight: 700, fontSize: '13px' }}>{(100 * modelStats.draft_only.acc).toFixed(1)}%</span>
+            <span style={{ color: C.textDim }}> right · AUC {modelStats.draft_only.auc.toFixed(3)}</span>
+          </span>
+          <span>
+            DRAFT + TEAM{' '}
+            <span style={{ color: C.goldBright, fontWeight: 700, fontSize: '13px' }}>{(100 * modelStats.draft_team.acc).toFixed(1)}%</span>
+            <span style={{ color: C.textDim }}> right · AUC {modelStats.draft_team.auc.toFixed(3)}</span>
+          </span>
+        </div>
+      )}
 
       {(expDuration != null || expKills != null) && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 48px', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '11px', letterSpacing: '1.5px' }}>
