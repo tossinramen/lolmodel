@@ -238,7 +238,7 @@ def draftkings():
 def fetch_all():
     """All offers from every book that responds; failures are reported, not raised."""
     offers = []
-    for name, fn in [("Underdog", underdog), ("FanDuel", fanduel), ("DraftKings", draftkings)]:
+    for name, fn in [("FanDuel", fanduel), ("DraftKings", draftkings)]:  # Underdog dropped Nov 2026 (FD + DK only)
         try:
             got = fn()
             print(f"  {name}: {len(got)} lines")

@@ -926,6 +926,7 @@ def main():
             a, ac, ll = scores(yte, p)
             bt[key] = {"acc": round(float(ac), 4), "auc": round(float(a), 4), "logloss": round(float(ll), 4)}
         site_stats = os.path.join(os.path.dirname(__file__), "..", "lol-site", "public", "lol_model_stats.json")
+        os.makedirs(os.path.dirname(site_stats), exist_ok=True)
         with open(site_stats, "w", encoding="utf-8") as fh:
             json.dump(bt, fh, indent=1)
 

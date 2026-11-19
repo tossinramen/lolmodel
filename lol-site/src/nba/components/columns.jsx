@@ -108,7 +108,7 @@ export function getColumns(D) {
       },
     },
     // NFL: the game sims' call on this line (python -m nflsim.run). Green when
-    // the sims land over the posted FanDuel/Underdog line, red when under; the
+    // the sims land over the posted FanDuel/DraftKings line, red when under; the
     // big number is the sim median, the small one how often it goes that way.
     ...([{
       k: "sim", l: "Sim", title: "5,000 game sims: median projection; green = sims go over the line, red = under",

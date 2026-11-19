@@ -4,7 +4,7 @@
 
 import { sportProfile } from "./sport";
 
-export const BOOKS = { FD: "FanDuel", DK: "DraftKings", UD: "Underdog" };
+export const BOOKS = { FD: "FanDuel", DK: "DraftKings" };
 
 export const normalize = s => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -40,7 +40,12 @@ export function prepareBoard(raw) {
     return cache.get(k);
   };
 
-  const bookRows = raw.props.map(p => ({ ...p, key: `${p.pid}|${p.cat}|${p.line}|${p.game}`, model: false }));
+  // FanDuel and DraftKings only: other books (Underdog) in an older board.json are ignored, and a line
+  // only they offered is dropped.
+  const bookRows = raw.props
+    .map(p => ({ ...p, books: (p.books || []).filter(b => b.b in BOOKS) }))
+    .filter(p => p.books.length)
+    .map(p => ({ ...p, key: `${p.pid}|${p.cat}|${p.line}|${p.game}`, model: false }));
   return {
     ...raw,
     sp: sportProfile(raw.meta),
