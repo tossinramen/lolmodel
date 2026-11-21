@@ -3,13 +3,13 @@ import { C, UNIT_USD, draftUnits } from './shared';
 
 /** Recommended bet from the draft-only model, shown once all ten champions are picked. */
 export default function UnitsStrip({
-  pBlue, blueTeam, redTeam, complete, picks, gameLabel, children,
+  pBlue, blueTeam, redTeam, complete, gameLabel, children,
 }: {
   pBlue: number | null;          // draft-only P(blue wins), 0..1
   blueTeam?: string;
   redTeam?: string;
   complete: boolean;             // all 10 picks in
-  picks?: number;                // how many picks so far (for the waiting message)
+  picks?: number;                // how many picks so far (unused now; kept so callers compile)
   gameLabel?: string;            // e.g. "Game 2, series 1-0"
   children?: ReactNode;          // optional controls (series inputs on the Draft page)
 }) {
@@ -32,6 +32,8 @@ export default function UnitsStrip({
       }).catch(() => {});
     } catch { /* clipboard unavailable */ }
   };
+
+  if (!rec && !children) return null;
 
   return (
     <div
@@ -62,11 +64,7 @@ export default function UnitsStrip({
             {copied ? 'COPIED' : 'COPY BETSLIP'}
           </span>
         </>
-      ) : (
-        <span style={{ color: C.textDim }}>
-          RECOMMENDED UNITS APPEAR WHEN THE DRAFT IS FINISHED{picks != null ? ` (${picks}/10 PICKS)` : ''}
-        </span>
-      )}
+      ) : null}
     </div>
   );
 }

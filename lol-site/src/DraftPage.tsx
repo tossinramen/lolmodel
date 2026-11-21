@@ -181,15 +181,6 @@ export default function DraftPage({ active }: { active: boolean }) {
   const [probDraft, setProbDraft] = useState<number | null>(null);   // LightGBM, draft only
   // Regression extras: expected game duration (minutes) and expected kills
   const [expDuration, setExpDuration] = useState<number | null>(null);
-  // the latest retrain's backtest: draft only vs draft + team (lol-site/public/lol_model_stats.json)
-  type BtRow = { acc: number; auc: number; logloss: number };
-  const [modelStats, setModelStats] = useState<{ year: number; games: number; draft_only: BtRow; draft_team: BtRow } | null>(null);
-  useEffect(() => {
-    fetch('/lol_model_stats.json', { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(setModelStats)
-      .catch(() => setModelStats(null));
-  }, []);
   const [expKills, setExpKills] = useState<{ total: number; blue?: number | null; red?: number | null } | null>(null);
   const [slotStats, setSlotStats] = useState<SlotStats>({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
   const [rolesMap, setRolesMap] = useState<Record<string, string>>({});
@@ -803,22 +794,6 @@ const filteredChampions = useMemo(() => {
         </span>
       </UnitsStrip>
 
-      {modelStats && (
-        <div title="How often the side the model favoured actually won, on games the model was never trained on (model/train_model.py writes this on every retrain)"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '22px', flexWrap: 'wrap', padding: '6px 48px', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '11px', letterSpacing: '1.2px', color: C.textMid }}>
-          <span>MODEL BACKTEST · {modelStats.year} · {modelStats.games.toLocaleString()} GAMES</span>
-          <span>
-            DRAFT ONLY{' '}
-            <span style={{ color: C.goldBright, fontWeight: 700, fontSize: '13px' }}>{(100 * modelStats.draft_only.acc).toFixed(1)}%</span>
-            <span style={{ color: C.textDim }}> right · AUC {modelStats.draft_only.auc.toFixed(3)}</span>
-          </span>
-          <span>
-            DRAFT + TEAM{' '}
-            <span style={{ color: C.goldBright, fontWeight: 700, fontSize: '13px' }}>{(100 * modelStats.draft_team.acc).toFixed(1)}%</span>
-            <span style={{ color: C.textDim }}> right · AUC {modelStats.draft_team.auc.toFixed(3)}</span>
-          </span>
-        </div>
-      )}
 
       {(expDuration != null || expKills != null) && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 48px', backgroundColor: C.bgPanel, borderBottom: `1px solid ${C.border}`, fontSize: '11px', letterSpacing: '1.5px' }}>

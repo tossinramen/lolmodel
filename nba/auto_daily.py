@@ -1,7 +1,7 @@
 """Daily NBA update without anyone at the keyboard: run update.py, then commit and push ONLY the NBA site files.
 
-Run by Windows Task Scheduler (task "lolmodel NBA daily", 3:00 PM, and as soon as the PC is on if that time was
-missed). bet-tracker on the droplet then posts the Top 20 an hour before the first tip and watches injuries.
+Run by Windows Task Scheduler (task "lolmodel NBA daily") every 15 minutes from 9 AM; it waits until about
+2.5 hours before the day's first tip-off (ESPN schedule), runs once, and is quiet the rest of the day. bet-tracker on the droplet then posts the Top 20 an hour before the first tip and watches injuries.
 
     python nba/auto_daily.py            # what the task runs (skips if today already succeeded)
     python nba/auto_daily.py --force    # run again today anyway
@@ -15,7 +15,8 @@ import json
 import subprocess
 import sys
 import time
-from datetime import datetime
+import urllib.request
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -45,6 +46,18 @@ def git(*args, check=True):
     return r
 
 
+LEAD = timedelta(hours=2, minutes=30)     # update ~5 min + Vercel ~2 min + bot posts 60 min before tip, with slack
+
+
+def first_tip(day):
+    """The day's first NBA tip-off (ET) from ESPN's scoreboard, or None if there are no games."""
+    url = f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={day.replace('-', '')}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    events = json.loads(urllib.request.urlopen(req, timeout=20).read()).get("events", [])
+    starts = [datetime.fromisoformat(e["date"].replace("Z", "+00:00")).astimezone(ET) for e in events]
+    return min(starts) if starts else None
+
+
 def all_sealed():
     files = [ROOT / p for p in SEALED] + sorted((ROOT / "lol-site/public/nba_past").glob("*.json"))
     bad = [f.name for f in files if f.exists() and not json.loads(f.read_text(encoding="utf-8")).get("sealed")]
@@ -56,18 +69,39 @@ def main():
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--no-push", action="store_true")
     args = ap.parse_args()
-    today = datetime.now(ET).strftime("%Y-%m-%d")
+    now = datetime.now(ET)
+    today = now.strftime("%Y-%m-%d")
     state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
-    if state.get(today) == "pushed" and not args.force:
-        log(f"{today} already done - skipping")
-        return 0
+    if state.get(today) in ("pushed", "manual", "no games") and not args.force:
+        return 0                     # the task fires every 15 min; stay quiet once the day is handled
+    if not args.force:
+        # run about LEAD before the day's first tip-off (bet-tracker posts 60 min before it)
+        first = first_tip(today)
+        if first is None:
+            log(f"{today}: no NBA games - nothing to do")
+            state[today] = "no games"
+            STATE.write_text(json.dumps(dict(sorted(state.items())[-30:]), indent=1), encoding="utf-8")
+            return 0
+        start_at = first - LEAD
+        if now < start_at:
+            if state.get(f"wait:{today}") != start_at.isoformat():
+                log(f"{today}: first tip {first:%I:%M %p} ET - update will run at {start_at:%I:%M %p} ET")
+                state[f"wait:{today}"] = start_at.isoformat()
+                STATE.write_text(json.dumps(dict(sorted(state.items())[-60:]), indent=1), encoding="utf-8")
+            return 0
 
     log(f"--- {today}: running nba/update.py")
     t0 = time.time()
     out = DATA / f"update_{today}.log"
+    # the task starts this with pythonw (no window), but the sim steps fail under pythonw (no console), so the
+    # update itself runs with the regular python.exe next to it, with its console window hidden
+    exe = Path(sys.executable)
+    if exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").exists():
+        exe = exe.parent / "python.exe"
     with out.open("w", encoding="utf-8") as f:
-        r = subprocess.run([sys.executable, str(ROOT / "nba" / "update.py")], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"})
+        r = subprocess.run([str(exe), str(ROOT / "nba" / "update.py")], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"},
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     log(f"update.py exit {r.returncode} in {time.time() - t0:.0f}s (output: {out.name})")
     if r.returncode:
         log("update failed - nothing committed")
