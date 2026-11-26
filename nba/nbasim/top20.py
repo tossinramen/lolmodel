@@ -104,6 +104,41 @@ def log_picks(games, props, tipoffs, made=None):
     return j
 
 
+EARLY_MAX_MIN = 20          # only picks with this many minutes or fewer are checked for an early exit
+_ESPN_ABBR = {"GSW": "GS", "NOP": "NO", "SAS": "SA", "NYK": "NY", "UTA": "UTAH", "WAS": "WSH"}
+_espn_cache = {}
+
+
+def _espn(url):
+    import urllib.request
+    if url not in _espn_cache:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        _espn_cache[url] = json.loads(urllib.request.urlopen(req, timeout=30).read())
+    return _espn_cache[url]
+
+
+def _name_key(n):
+    import unicodedata
+    n = unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode().lower().replace(".", "")
+    return " ".join(w for w in n.split() if w not in ("jr", "sr", "ii", "iii", "iv"))
+
+
+def _played_second_half(gid, name):
+    """True/False from ESPN play-by-play (any play after halftime naming the player), None if unknown."""
+    d, away, home = gid.split("_")
+    sb = _espn(f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={d.replace('-', '')}")
+    want = {_ESPN_ABBR.get(away, away), _ESPN_ABBR.get(home, home)}
+    ev = next((e for e in sb.get("events", [])
+               if {c["team"]["abbreviation"] for c in e["competitions"][0]["competitors"]} == want), None)
+    if ev is None:
+        return None
+    plays = _espn(f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={ev['id']}").get("plays")
+    if not plays:
+        return None
+    key = _name_key(name)
+    return any(p.get("period", {}).get("number", 0) >= 3 and key in _name_key(p.get("text", "")) for p in plays)
+
+
 def grade(P):
     """Results for days whose games are final. P: player logs (data.player_logs)."""
     j = _read()
@@ -121,6 +156,8 @@ def grade(P):
     for rec in j["days"].values():
         for x in rec["picks"]:
             if x.get("result"):
+                if x["result"] in ("W", "L") and not x.get("early_checked"):
+                    changed |= _early_exit(x, box)
                 continue
             d, away, home = x["gid"].split("_")
             if (d, away) not in final or (d, home) not in final:
@@ -131,11 +168,32 @@ def grade(P):
             else:
                 x["actual"] = int(b[x["cat"]])
                 x["result"] = "W" if (b[x["cat"]] > x["line"] if x["side"] == "over" else b[x["cat"]] < x["line"]) else "L"
+                _early_exit(x, box)
             changed = True
         rec["done"] = all(x.get("result") for x in rec["picks"])
     if changed:
         _write(j)
     return j
+
+
+def _early_exit(x, box):
+    """Left before the second half (injury) and the pick lost -> PUSH. Returns True if x changed."""
+    d = x["gid"].split("_")[0]
+    b = box.get((d, x["pid"]))
+    if b is None or not b["min"] or b["min"] > EARLY_MAX_MIN:
+        x["early_checked"] = True
+        return True
+    try:
+        second = _played_second_half(x["gid"], x["n"])
+    except Exception:
+        return False                        # ESPN unreachable: try again next run
+    if second is None:
+        return False
+    x["early_checked"] = True
+    if not second and x["result"] == "L":       # a pick that won stays a win; only a loss becomes a push
+        x["result"] = "P"
+        x["note"] = f"left before the 2nd half ({int(b['min'])} min) - push"
+    return True
 
 
 def counted(rec):

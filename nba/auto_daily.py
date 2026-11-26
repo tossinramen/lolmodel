@@ -132,7 +132,7 @@ def main():
         if p.returncode:
             log(f"push failed: {(p.stderr or p.stdout).strip()[:300]}")
             return 1
-        log("pushed - Vercel will redeploy; bet-tracker posts the Top 20 an hour before the first tip")
+        log("pushed - Vercel will redeploy; bet-tracker posts the Top 5 + tracker an hour before the first tip")
         state[today] = "pushed"
     STATE.write_text(json.dumps(dict(sorted(state.items())[-30:]), indent=1), encoding="utf-8")
     return 0
