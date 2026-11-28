@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { calcRow, legKey, modelRows, normalize, prepareBoard } from "./lib/board";
+import { decimalOdds } from "./lib/format";
 import { usePersistentState } from "./lib/usePersistentState";
 import { ASCENDING_FIRST, getColumns, scoreOf } from "./components/columns";
 import { FilterBar } from "./components/FilterBar";
@@ -96,6 +97,9 @@ function Board({ D }) {
   const [games, setGames] = useState(() => D.games
     .filter(g => D.sp.sport === "nfl" || g.date === firstDate).map(g => g.id));
   const [alt, setAlt] = useState(false);
+  // decimal odds range for the shown side's best price; blank = no limit
+  const [minOdds, setMinOdds] = useState("");
+  const [maxOdds, setMaxOdds] = useState("");
   const [all, setAll] = useState(D.bookRows.length === 0);
   const [legList, setLegList] = usePersistentState(`${store}parlay`, []);
   const legs = useMemo(() => new Set(legList.map(l => l.k)), [legList]);
@@ -153,7 +157,7 @@ function Board({ D }) {
   const [markets, setMarkets] = useState(null); // { row, rect }
 
   // Back to page 1 whenever the filters change.
-  useEffect(() => setVisible(CHUNK), [side, query, cats, games, alt, all, sort]);
+  useEffect(() => setVisible(CHUNK), [side, query, cats, games, alt, all, sort, minOdds, maxOdds]);
 
   const rows = useMemo(() => {
     const gameSet = new Set(games), catSet = new Set(cats);
@@ -173,12 +177,19 @@ function Board({ D }) {
           return [sides.reduce((a, b) => ((scoreOf(b, ctx) ?? -1) > (scoreOf(a, ctx) ?? -1) ? b : a))];
         })
       : out.map(r => calcRow(D, r, side, custom[r.key])).filter(ok);
+    const lo = parseFloat(minOdds), hi = parseFloat(maxOdds);
+    if (lo > 1 || hi > 1) {
+      out = out.filter(r => {
+        const d = decimalOdds(r.c.best?.o);
+        return d != null && !(lo > 1 && d < lo) && !(hi > 1 && d > hi);
+      });
+    }
     const col = columns.find(c => c.k === sort.k) ?? columns[1];
     return out
       .map(r => [col.sort(r, ctx), r])
       .sort(([x], [y]) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x < y ? -1 : x > y ? 1 : 0) * sort.dir))
       .map(([, r]) => r);
-  }, [D, columns, side, query, cats, games, alt, all, custom, sort, sim]);
+  }, [D, columns, side, query, cats, games, alt, all, custom, sort, sim, minOdds, maxOdds]);
 
   const pageRows = rows.slice(0, visible);
 
@@ -249,8 +260,9 @@ function Board({ D }) {
   return (
     <>
       <FilterBar D={D}
-        f={{ side, query, cats, games, alt, all }}
-        set={{ side: setSide, query: setQuery, cats: setCats, games: setGames, alt: setAlt, all: setAll }}
+        f={{ side, query, cats, games, alt, all, minOdds, maxOdds }}
+        set={{ side: setSide, query: setQuery, cats: setCats, games: setGames, alt: setAlt, all: setAll,
+               minOdds: setMinOdds, maxOdds: setMaxOdds }}
         searchRef={searchRef}
         count={`${rows.length}/${D.bookRows.length}`}
         cols={{ all: columns, hidden: hiddenCols, setHidden: setHiddenCols, shownCount: shown.length }}

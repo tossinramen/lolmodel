@@ -107,6 +107,14 @@ export function FilterBar({ D, f, set, count, cols, parlay, modelParlays, injuri
       )}
 
       <Toggle checked={f.alt} onChange={set.alt}>Show Alt Lines</Toggle>
+      <span className="oddsrange" title="Only show props whose best price is in this range (decimal odds, e.g. 1.30 to 1.60). Leave blank for no limit.">
+        Odds
+        <input type="number" inputMode="decimal" step="0.05" min="1" placeholder="min" aria-label="Minimum odds"
+          value={f.minOdds} onChange={e => set.minOdds(e.target.value)} />
+        –
+        <input type="number" inputMode="decimal" step="0.05" min="1" placeholder="max" aria-label="Maximum odds"
+          value={f.maxOdds} onChange={e => set.maxOdds(e.target.value)} />
+      </span>
       <Toggle checked={f.all} onChange={set.all}
         title="Add every rostered player in the selected games, using a model line where no book has one">
         All Players

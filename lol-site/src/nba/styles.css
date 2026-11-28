@@ -52,6 +52,8 @@
 .nba-root .menu .grp { font-size: 15px; color: var(--muted); padding: 8px 6px 2px; display: flex; justify-content: space-between; }
 .nba-root .menu .acts { display: flex; gap: 6px; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .nba-root .linkbtn { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 2px 4px; font-size: 16px; }
+.nba-root .oddsrange { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.nba-root .oddsrange input { width: 64px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .nba-root .toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; user-select: none; }
 .nba-root .toggle input { position: absolute; opacity: 0; pointer-events: none; }
 .nba-root .toggle i { width: 30px; height: 16px; border-radius: 8px; background: var(--line); position: relative; transition: .15s; }
