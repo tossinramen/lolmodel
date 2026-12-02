@@ -13,7 +13,7 @@ import { PlayerPage } from "./components/PlayerPage";
 import { InjuryPanel } from "./components/InjuryPanel";
 import { H2HPanel } from "./components/H2HPanel";
 import { PropTable } from "./components/PropTable";
-import { SimsPanel, useSimIndex, useSimMinutes, useSimsUnlocked } from "./components/SimsPanel";
+import { SimsPanel, useSimGames, useSimIndex, useSimMinutes, useSimsUnlocked } from "./components/SimsPanel";
 
 // Rows are revealed a chunk at a time as you scroll, rather than paged.
 const CHUNK = 100;
@@ -113,6 +113,7 @@ function Board({ D }) {
   const simsUnlocked = useSimsUnlocked(D.sp.sport);
   const sim = useSimIndex(simsUnlocked, D.sp.sport);
   const simMin = useSimMinutes(simsUnlocked && D.sp.sport === "nba", D.sp.sport);
+  const simGames = useSimGames(simsUnlocked && D.sp.sport === "nba", D.sp.sport);
   const [h2h, setH2H] = useState(null);
   const injCount = useMemo(() => (D.injury_games || [])
     .reduce((a, g) => a + Object.values(g.teams).reduce((b, t) => b + t.length, 0), 0), [D]);
@@ -285,7 +286,7 @@ function Board({ D }) {
       {simMode && <SimsPanel key={simMode} mode={simMode} sport={D.sp.sport} onClose={() => setSimMode(null)} />}
       {h2h && <H2HPanel D={D} row={h2h} onClose={() => setH2H(null)} />}
       {openRow && D.sp.sport === "nba" && (
-        <PlayerPage key={openRow.key} D={D} row={openRow} side={openRow.side || side} sim={sim} simMin={simMin}
+        <PlayerPage key={openRow.key} D={D} row={openRow} side={openRow.side || side} sim={sim} simMin={simMin} simGames={simGames}
           onClose={() => setOpenKey(null)} />
       )}
       {openRow && D.sp.sport !== "nba" && (

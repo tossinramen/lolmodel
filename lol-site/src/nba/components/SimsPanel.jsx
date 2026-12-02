@@ -84,6 +84,15 @@ export function useSimMinutes(enabled, sport = "nba") {
   }, [sims]);
 }
 
+/** {game id: {win, market, score}} from the sims, for the player page's game card. */
+export function useSimGames(enabled, sport = "nba") {
+  const [sims] = useJson(`/${sport}_sims.json`, enabled);
+  return useMemo(() => {
+    if (!sims) return null;
+    return new Map((sims.games || []).map(g => [g.id, { win: g.win, market: g.market, score: g.score }]));
+  }, [sims]);
+}
+
 export function useSimIndex(enabled, sport = "nfl") {
   const [sims] = useJson(`/${sport}_sims.json`, enabled);
   return useMemo(() => {

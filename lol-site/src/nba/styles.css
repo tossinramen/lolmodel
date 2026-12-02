@@ -581,8 +581,8 @@
 .nba-root .toplist .tierrow td { background: var(--panel2); color: var(--gold, #c8aa6e); letter-spacing: 1.5px; font-size: 11px; padding-top: 10px; }
 
 /* ---- full-page player view (PlayerPage.jsx) ---- */
-.nba-root .pp-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(1, 6, 12, 0.78); overflow-y: auto; padding: 24px 16px; }
-.nba-root .pp { max-width: 1120px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 26px; display: flex; flex-direction: column; gap: 14px; }
+.nba-root .pp-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(1, 6, 12, 0.82); overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px; }
+.nba-root .pp { max-width: 1480px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 26px; display: flex; flex-direction: column; gap: 14px; }
 .nba-root .pp-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
 .nba-root .pp-who { display: flex; gap: 14px; align-items: center; }
 .nba-root .pp-who h2 { margin: 2px 0; font-size: 24px; display: flex; gap: 8px; align-items: center; }
@@ -602,14 +602,14 @@
 .nba-root .pp-win b { font-size: 20px; }
 .nba-root .pp-win small { color: var(--muted); }
 .nba-root .pp-win.on { border-color: var(--gold, #c8aa6e); }
-.nba-root .pp-chart { position: relative; min-height: 250px; }
+.nba-root .pp-chart { position: relative; }
 .nba-root .pp-bar.hit { fill: #1baf7a; }
 .nba-root .pp-bar.miss { fill: #d95926; }
 .nba-root .pp-bar.on { opacity: 0.85; stroke: #f0efec; stroke-width: 1.5; }
 .nba-root .pp-line { stroke: #f0efec; stroke-dasharray: 5 4; stroke-width: 1.2; opacity: 0.7; }
 .nba-root .pp-linelab, .nba-root .pp-val { fill: #f0efec; font-size: 11px; font-weight: 700; }
 .nba-root .pp-date { fill: #898781; font-size: 10px; }
-.nba-root .pp-tip { position: absolute; top: 0; width: 230px; z-index: 5; background: #0b1016; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); pointer-events: none; z-index: 2; }
+.nba-root .pp-tip { background: transparent; }
 .nba-root .pp-tip-h { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
 .nba-root .pp-tip-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
 .nba-root .pp-tip-row span { color: var(--muted); }
@@ -634,3 +634,17 @@
 .nba-root .pp-court .c-make { fill: #1baf7a; fill-opacity: 0.75; stroke: #0b1016; stroke-width: 1; }
 .nba-root .pp-court .c-miss line { stroke: #d95926; stroke-width: 2; stroke-opacity: 0.75; }
 .nba-root .pp-sharebar { display: block; height: 3px; margin-top: 3px; background: #c8aa6e; border-radius: 2px; }
+
+.nba-root .pp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+.nba-root .pp-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.nba-root .pp-side { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; }
+@media (max-width: 1000px) { .nba-root .pp-grid { grid-template-columns: 1fr; } .nba-root .pp-side { position: static; } }
+.nba-root .pp-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nba-root .pp-team { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+.nba-root .pp-team.me { border-color: var(--gold, #c8aa6e); }
+.nba-root .pp-winp { font-size: 22px; font-weight: 700; }
+.nba-root .pp-odds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+.nba-root .pp-odds span { display: flex; flex-direction: column; background: var(--panel2); border-radius: 8px; padding: 6px 10px; }
+.nba-root .pp-odds small { color: var(--muted); font-size: 11px; }
+.nba-root .pp-who .tlogo { width: 34px; height: 34px; }
+.nba-root .pp-bar { cursor: pointer; }

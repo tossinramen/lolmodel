@@ -7,16 +7,10 @@ import { fmt1, fmtOdds } from "../lib/format";
 import { GameInjuries } from "./InjuryPanel";
 import { DefenceTable } from "./MatchupPanel";
 
-const TEAM_ID = {
-  ATL: 1610612737, BOS: 1610612738, BKN: 1610612751, CHA: 1610612766, CHI: 1610612741, CLE: 1610612739,
-  DAL: 1610612742, DEN: 1610612743, DET: 1610612765, GSW: 1610612744, HOU: 1610612745, IND: 1610612754,
-  LAC: 1610612746, LAL: 1610612747, MEM: 1610612763, MIA: 1610612748, MIL: 1610612749, MIN: 1610612750,
-  NOP: 1610612740, NYK: 1610612752, OKC: 1610612760, ORL: 1610612753, PHI: 1610612755, PHX: 1610612756,
-  POR: 1610612757, SAC: 1610612758, SAS: 1610612759, TOR: 1610612761, UTA: 1610612762, WAS: 1610612764,
-};
-const logo = t => (TEAM_ID[t] ? `https://cdn.nba.com/logos/nba/${TEAM_ID[t]}/global/L/logo.svg` : null);
-const Logo = ({ t, size = 18 }) => (logo(t)
-  ? <img className="tlogo" src={logo(t)} alt={t} width={size} height={size} loading="lazy" />
+const ESPN_SLUG = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
+const logo = t => (t ? `https://a.espncdn.com/i/teamlogos/nba/500/${ESPN_SLUG[t] || t.toLowerCase()}.png` : null);
+const Logo = ({ t, size = 26 }) => (t
+  ? <img className="tlogo" src={logo(t)} alt={t} title={t} width={size} height={size} loading="lazy" />
   : <span className="dim">{t}</span>);
 const CAT_LABEL = { pts: "PTS", reb: "REB", ast: "AST", fg3m: "3PM", pr: "PTS+REB", pa: "PTS+AST", ra: "REB+AST",
   pra: "PTS+REB+AST", stl: "STL", blk: "BLK", tov: "TO", stocks: "STL+BLK", dd: "Double-double", td: "Triple-double" };
@@ -175,7 +169,7 @@ function SamePosition({ D, P, opp, cat }) {
         <tbody>
           {rows.map(r => (
             <tr key={`${r.pid}${r.date}`}>
-              <td className="l"><Logo t={r.t} size={14} /> <b>{r.n}</b></td>
+              <td className="l"><Logo t={r.t} size={22} /> <b>{r.n}</b></td>
               <td className="dim">{shortDate(r.date)}</td><td>{r.min}</td><td><b>{r.x}</b></td><td className="dim">{fmt1(r.avg)}</td>
               <td className={r.x > r.avg ? "pos" : "neg"}>{r.x > r.avg ? "▲" : "▼"} {fmt1(Math.abs(r.x - r.avg))}</td>
             </tr>
@@ -187,15 +181,14 @@ function SamePosition({ D, P, opp, cat }) {
   );
 }
 
-function BarChart({ D, pid, games, vals, line, side, cat, tot, fouls }) {
-  const [hover, setHover] = useState(null);
-  const W = Math.max(games.length * 62, 940), H = 240, top = 22, bottom = 40;
+function BarChart({ games, vals, line, side, hover, setHover }) {
+  const W = Math.max(games.length * 64, 900), H = 330, top = 26, bottom = 52;
   const maxV = Math.max(line * 1.4, ...vals, 1);
   const y = x => top + (H - top - bottom) * (1 - x / maxV);
   const bw = Math.min(34, (W / Math.max(games.length, 1)) * 0.7);
   const hit = x => (side === "over" ? x > line : x < line);
   return (
-    <div className="pp-chart" onMouseLeave={() => setHover(null)}>
+    <div className="pp-chart">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label="game by game">
         <line x1="0" x2={W} y1={y(line)} y2={y(line)} className="pp-line" />
         <text x={W - 4} y={y(line) - 4} textAnchor="end" className="pp-linelab">{line}</text>
@@ -207,39 +200,12 @@ function BarChart({ D, pid, games, vals, line, side, cat, tot, fouls }) {
               <rect x={cx - bw / 2} y={yy} width={bw} height={Math.max(H - bottom - yy, 1.5)} rx="4"
                 className={`pp-bar ${hit(x) ? "hit" : "miss"}${hover === i ? " on" : ""}`} />
               <text x={cx} y={yy - 5} textAnchor="middle" className="pp-val">{x}</text>
-              <image href={logo(g[1]) || ""} x={cx - 8} y={H - bottom + 4} width="16" height="16" />
+              <image href={logo(g[1]) || ""} x={cx - 13} y={H - bottom + 3} width="26" height="26" />
               <text x={cx} y={H - 6} textAnchor="middle" className="pp-date">{shortDate(g[0])}</text>
             </g>
           );
         })}
       </svg>
-      {hover != null && (() => {
-        const g = games[hover], x = vals[hover], u = usage(D, g, tot);
-        const s = f => g[D.I[f]] ?? 0;
-        const at = ((hover + 0.5) / games.length) * 100;
-        // card sits beside the bar, on whichever side has room
-        const pos = at > 55 ? { right: `${100 - at + 3}%` } : { left: `${at + 3}%` };
-        return (
-          <div className="pp-tip" style={pos}>
-            <div className="pp-tip-h"><Logo t={g[1]} /> {g[2] ? "vs" : "@"} <b>{g[1]}</b> <span className="dim">{g[0]}</span>
-              <span className={g[5] === "W" ? "pos" : "neg"}> {g[5]}</span></div>
-            <div className="pp-tip-row"><span>Minutes</span><b>{s("min")}</b></div>
-            <div className="pp-tip-row"><span>Usage % (est.)</span><b>{u == null ? "—" : `${u.toFixed(1)}%`}</b></div>
-            <div className="pp-tip-row"><span>Fouls</span><b>{fouls?.[g[0]] ?? "—"}</b></div>
-            <div className="pp-tip-row"><span>{CAT_LABEL[cat]}</span><b className={hit(x) ? "pos" : "neg"}>{x} <span className="dim">vs {line}</span></b></div>
-            {(cat === "reb" || cat === "ra" || cat === "pr" || cat === "pra") &&
-              <div className="pp-tip-row"><span>OREB / DREB</span><b>{s("oreb")} / {s("dreb")}</b></div>}
-            <div className="pp-tip-row"><span>FG</span><b>{s("fgm")}-{s("fga")}</b></div>
-            <div className="pp-tip-row"><span>3PT</span><b>{s("fg3m")}-{s("fg3a")}</b></div>
-            <div className="pp-tip-row"><span>FT</span><b>{s("ftm")}-{s("fta")}</b></div>
-            <div className="pp-tip-sub">FULL GAME</div>
-            <div className="pp-tip-grid">
-              {[["PTS", "pts"], ["REB", "reb"], ["AST", "ast"], ["STL", "stl"], ["BLK", "blk"], ["TO", "tov"]].map(([l, f]) =>
-                <span key={f}><small>{l}</small><b>{s(f)}</b></span>)}
-            </div>
-          </div>
-        );
-      })()}
     </div>
   );
 }
@@ -297,6 +263,35 @@ function Court({ shots }) {
             <line x1={X(s[2]) - 4} y1={Y(Math.min(s[3], 35)) + 4} x2={X(s[2]) + 4} y2={Y(Math.min(s[3], 35)) - 4} /></g>))}
     </svg>
   );
+}
+
+function GameDetails({ D, g, x, line, side, cat, tot, fouls }) {
+  if (!g) return null;
+  const u = usage(D, g, tot);
+  const hit = v => (side === "over" ? v > line : v < line);
+  {
+    const s = f => g[D.I[f]] ?? 0;
+        return (
+          <div className="pp-tip">
+            <div className="pp-tip-h"><Logo t={g[1]} /> {g[2] ? "vs" : "@"} <b>{g[1]}</b> <span className="dim">{g[0]}</span>
+              <span className={g[5] === "W" ? "pos" : "neg"}> {g[5]}</span></div>
+            <div className="pp-tip-row"><span>Minutes</span><b>{s("min")}</b></div>
+            <div className="pp-tip-row"><span>Usage % (est.)</span><b>{u == null ? "—" : `${u.toFixed(1)}%`}</b></div>
+            <div className="pp-tip-row"><span>Fouls</span><b>{fouls?.[g[0]] ?? "—"}</b></div>
+            <div className="pp-tip-row"><span>{CAT_LABEL[cat]}</span><b className={hit(x) ? "pos" : "neg"}>{x} <span className="dim">vs {line}</span></b></div>
+            {(cat === "reb" || cat === "ra" || cat === "pr" || cat === "pra") &&
+              <div className="pp-tip-row"><span>OREB / DREB</span><b>{s("oreb")} / {s("dreb")}</b></div>}
+            <div className="pp-tip-row"><span>FG</span><b>{s("fgm")}-{s("fga")}</b></div>
+            <div className="pp-tip-row"><span>3PT</span><b>{s("fg3m")}-{s("fg3a")}</b></div>
+            <div className="pp-tip-row"><span>FT</span><b>{s("ftm")}-{s("fta")}</b></div>
+            <div className="pp-tip-sub">FULL GAME</div>
+            <div className="pp-tip-grid">
+              {[["PTS", "pts"], ["REB", "reb"], ["AST", "ast"], ["STL", "stl"], ["BLK", "blk"], ["TO", "tov"]].map(([l, f]) =>
+                <span key={f}><small>{l}</small><b>{s(f)}</b></span>)}
+            </div>
+          </div>
+        );
+  }
 }
 
 function ShotsTab({ D, pid, opp, data }) {
@@ -364,7 +359,36 @@ function ShotsTab({ D, pid, opp, data }) {
   );
 }
 
-export function PlayerPage({ D, row, side: side0, sim, simMin, onClose }) {
+function GameCard({ game, simGame, team }) {
+  if (!game) return null;
+  const m = simGame?.market, w = simGame?.win, sc = simGame?.score;
+  const am = o => (o == null ? "—" : (1 + (o > 0 ? o / 100 : 100 / -o)).toFixed(2));
+  const spr = sp => (sp == null ? "—" : sp === 0 ? "PK" : sp > 0 ? `${game.home} −${sp}` : `${game.away} −${-sp}`);
+  return (
+    <section className="panelbox pp-game">
+      <div className="sec-title">GAME · {game.time || ""}</div>
+      <div className="pp-teams">
+        {[["away", game.away], ["home", game.home]].map(([k, t]) => (
+          <div key={k} className={`pp-team${t === team ? " me" : ""}`}>
+            <Logo t={t} size={44} />
+            <b>{t}</b>
+            <span className="pp-winp">{w ? `${Math.round(100 * w[k])}%` : "—"}</span>
+            <small className="dim">{sc ? `proj ${Math.round(sc[k].m)}` : ""}</small>
+          </div>
+        ))}
+      </div>
+      <div className="pp-odds">
+        <span><small>Spread</small><b>{spr(m?.spread)}</b></span>
+        <span><small>Total</small><b>{m?.total ?? "—"}</b></span>
+        <span><small>{game.away} ML</small><b>{am(m?.ml_away)}</b></span>
+        <span><small>{game.home} ML</small><b>{am(m?.ml_home)}</b></span>
+      </div>
+      <p className="dim sim-note">{w ? "Win % from 5,000 sims" : "Unlock the sims (GAME SIMS) for win %, projected score and odds."}{m?.book ? ` · odds ${m.book}` : ""}</p>
+    </section>
+  );
+}
+
+export function PlayerPage({ D, row, side: side0, sim, simMin, simGames, onClose }) {
   const P = D.players[row.pid] || {};
   const opp = row.opp, game = D.gamesById?.[row.game];
   const lines = useMemo(() => D.bookRows.filter(r => r.pid === row.pid && r.game === row.game), [D, row.pid, row.game]);
@@ -375,13 +399,21 @@ export function PlayerPage({ D, row, side: side0, sim, simMin, onClose }) {
   const [lineSel, setLineSel] = useState(row.line);
   const line = catLines.some(r => r.line === lineSel) ? lineSel : mainLine;
   const [side, setSide] = useState(side0 || "over");
-  const [win, setWin] = useState(10);
+  const [win, setWinRaw] = useState(10);
+  const setWin = w => { setWinRaw(w); setHover(null); };
   const [split, setSplit] = useState("all");
   const [min25, setMin25] = useState(false);
   const [without, setWithout] = useState("");
   const [tab, setTab] = useState("minutes");
   const tot = useMemo(() => teamTotals(D), [D]);
   const shotsData = useShots();
+  const [hover, setHover] = useState(null);
+  // lock the board behind while the page is open (no double scroll / rubber-banding)
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
 
   const logs = D.logs[row.pid] || [], allVals = D.values(row.pid, cat);
   const mateKeys = useMemo(() => (without ? new Set((D.logs[without] || []).map(g => `${g[0]}|${g[1]}`)) : null), [D, without]);
@@ -411,10 +443,15 @@ export function PlayerPage({ D, row, side: side0, sim, simMin, onClose }) {
         <header className="pp-head">
           <button type="button" className="linkbtn" onClick={onClose}>‹ Back to props</button>
           <div className="pp-who">
-            {P.img && <img className="pp-photo" src={P.img} alt="" />}
+            {(() => {
+              // ESPN's headshot (cdn.nba.com refuses this connection); NBA's as a fallback
+              const eid = shotsData?.espn_id?.[String(row.pid)];
+              const src = eid ? `https://a.espncdn.com/i/headshots/nba/players/full/${eid}.png` : P.img;
+              return src ? <img className="pp-photo" src={src} alt="" onError={e => { if (P.img && e.currentTarget.src !== P.img) e.currentTarget.src = P.img; }} /> : null;
+            })()}
             <div>
               <div className="dim">{game ? `${game.away} @ ${game.home} · ${game.date} ${game.time || ""}` : `vs ${opp}`}</div>
-              <h2><Logo t={P.t} size={24} /> {P.n} <span className="dim">{P.p}</span></h2>
+              <h2><Logo t={P.t} size={36} /> {P.n} <span className="dim">{P.p}</span></h2>
               <div><b>{CAT_LABEL[cat]}</b> · {side === "over" ? "Over" : "Under"} {line}</div>
             </div>
           </div>
@@ -433,6 +470,8 @@ export function PlayerPage({ D, row, side: side0, sim, simMin, onClose }) {
           </div>
         </header>
 
+        <div className="pp-grid">
+        <div className="pp-main">
         <div className="pp-cats">
           {cats.map(c => {
             const m = lines.find(r => r.cat === c && r.main) || lines.find(r => r.cat === c);
@@ -472,9 +511,23 @@ export function PlayerPage({ D, row, side: side0, sim, simMin, onClose }) {
           <div className="sec-title">{WINDOWS.find(([, w]) => w === win)?.[0]} · {pct(hitOf(pick(win)))} {side} {line}
             <span className="dim"> · avg {fmt1(avgOf(pick(win)))} · hover a bar for the full game</span></div>
           {shown.length
-            ? <BarChart D={D} pid={row.pid} games={shown.map(([g]) => g)} vals={shown.map(([, v]) => v)} line={line} side={side} cat={cat} tot={tot} fouls={shotsData?.fouls?.[String(row.pid)]} />
+            ? <BarChart games={shown.map(([g]) => g)} vals={shown.map(([, v]) => v)} line={line} side={side}
+                hover={hover} setHover={setHover} />
             : <p className="dim">No games match these filters.</p>}
         </section>
+        </div>
+        <aside className="pp-side">
+          <GameCard game={game} simGame={simGames?.get(row.game)} team={P.t} />
+          <section className="panelbox">
+            <div className="sec-title">GAME DETAILS <span className="dim">· hover a bar</span></div>
+            {shown.length ? (() => {
+              const i = hover ?? shown.length - 1;
+              return <GameDetails D={D} g={shown[i]?.[0]} x={shown[i]?.[1]} line={line} side={side} cat={cat} tot={tot}
+                fouls={shotsData?.fouls?.[String(row.pid)]} />;
+            })() : <p className="dim">—</p>}
+          </section>
+        </aside>
+        </div>
 
         <div className="pp-tabs seg">
           {[["minutes", "Minutes"], ["shots", "Shots"], ["matchup", "Matchup"], ["defense", "Defense"], ["injuries", "Injuries"], ["position", "Same position vs " + opp]].map(([k, l]) =>

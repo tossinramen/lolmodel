@@ -11,6 +11,7 @@ Per-game JSON is cached in nba/data/espn_pbp/ (gitignored). Output: lol-site/pub
   types:   [shot type names]                                     (index used in the rows above)
   fouls:   {pid: {date: fouls}}
   defense: {team: {zone: [fgm, fga]}}  what opponents shot against that team, by zone
+  espn_id: {pid: ESPN athlete id}      (ESPN headshots: cdn.nba.com refuses this connection)
 """
 import json
 import sys
@@ -95,7 +96,10 @@ def fetch_game(espn_id):
             continue
         shots.append([who, teams.get(p.get("team", {}).get("id")), c["x"], c["y"], int(bool(p.get("scoringPlay"))),
                       int(p.get("pointsAttempted") == 3), p["type"]["text"]])
-    out = {"date": comp["date"][:10], "teams": teams, "athletes": athletes, "fouls": fouls, "shots": shots}
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    et_date = datetime.fromisoformat(comp["date"].replace("Z", "+00:00")).astimezone(ZoneInfo("America/New_York")).date().isoformat()
+    out = {"date": et_date, "teams": teams, "athletes": athletes, "fouls": fouls, "shots": shots}
     CACHE.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out), encoding="utf-8")
     return out
@@ -114,6 +118,7 @@ def main():
     for pid, p in board["players"].items():
         by_name_only.setdefault(_key(p["n"]), []).append(pid)
     types, tidx = [], {}
+    espn_id = {}
     players, fouls, defense = {}, {}, {}
     unmatched = set()
     for g in games:
@@ -129,6 +134,8 @@ def main():
                 pid = by_name_only[_key(name)][0]          # traded since: same name, one match
             if pid is None:
                 unmatched.add(name)
+            else:
+                espn_id[pid] = aid
             return pid
         for aid, n in g["fouls"].items():
             pid = pid_of(aid)
@@ -148,7 +155,7 @@ def main():
                 types.append(typ)
             players.setdefault(pid, []).append([d, opp, round(x, 1), round(y, 1), made, three, tidx[typ]])
     out = {"updated": time.strftime("%Y-%m-%d"), "games": len(games), "types": types,
-           "players": players, "fouls": fouls, "defense": defense}
+           "players": players, "fouls": fouls, "defense": defense, "espn_id": espn_id}
     OUT.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     n = sum(len(v) for v in players.values())
     print(f"ESPN shots: {len(games)} games, {n:,} shots for {len(players)} board players, "

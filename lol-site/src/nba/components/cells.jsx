@@ -57,12 +57,12 @@ export function MatchupCell({ D, r, side, onOpen, ...rest }) {
     step = heatStep(0.5 + (forUs - 0.5) * 0.55);
   }
   const tip = rank
-    ? `${r.opp} allows ${allowed} ${D.cats[r.cat]} per game to ${GROUP_NAME[D.players[r.pid].g]} (rank ${rank}/30, 30 = most allowed)`
+    ? `${r.opp} allows ${allowed} ${D.cats[r.cat]} per game to ${GROUP_NAME[D.players[r.pid].g]} (rank ${rank}/30, 1 = allows the least, 30 = the most). Colour is for this row's side: green = good for the ${side}, red = bad for the ${side}.`
     : "";
   return (
     <td {...rest} className={`mu ${step} clickable`} title={tip} onClick={onOpen}>
       <b>{at}{r.opp}</b>
-      <small>{rank ? `Rank ${rank}` : ""}</small>
+      <small>{rank ? `Rank ${rank} · ${rank >= 21 ? "allows a lot" : rank <= 10 ? "allows little" : "average"}` : ""}</small>
     </td>
   );
 }
