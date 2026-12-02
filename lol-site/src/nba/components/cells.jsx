@@ -62,7 +62,7 @@ export function MatchupCell({ D, r, side, onOpen, ...rest }) {
   return (
     <td {...rest} className={`mu ${step} clickable`} title={tip} onClick={onOpen}>
       <b>{at}{r.opp}</b>
-      <small>{rank ? `Rank ${rank} · ${rank >= 21 ? "allows a lot" : rank <= 10 ? "allows little" : "average"}` : ""}</small>
+      <small>{rank ? `Rank ${rank}` : ""}</small>
     </td>
   );
 }

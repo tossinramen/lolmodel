@@ -1,0 +1,7 @@
+{
+ "sim": 0.2814,
+ "price": 0.9085,
+ "const": -0.0545,
+ "fit_on": "2026-10-21 to 2026-12-01, 19604 props (sims' side, main lines, pts/reb/ast/combos)",
+ "note": "win chance = sigmoid(sim*logit(sims chance) + price*logit(no-vig price chance) + const); Top Picks rank by chance x decimal odds - 1"
+}

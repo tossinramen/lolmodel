@@ -963,7 +963,7 @@ function Top20() {
             {upcoming.map(d => <button key={d} type="button" className={pickDay === d ? "on" : ""} onClick={() => setDay(d)}>{dateLabel(d)}</button>)}
           </span>
         )}
-        <span className="dim sim-weeknote">ranked by the sims · one pick per player · main lines · overs skipped when he usually goes under vs this team · big-underdog overs moved down · locked at first tip-off</span>
+        <span className="dim sim-weeknote">ranked by value (sims blended with the price) · one pick per player · main lines · overs skipped when he usually goes under vs this team · big-underdog overs moved down · locked at first tip-off</span>
       </div>
       <div className="sim-body">
         <div className="sim-detail">
@@ -988,14 +988,14 @@ function TopDay({ d, rec }) {
         <span className="dim"> · picked {rec.made}{rec.backfill ? " (rebuilt from that day's saved sims)" : ""}</span>
       </div>
       <table className="bets toplist">
-        <thead><tr><th>#</th><th className="l">Player</th><th className="l">Pick</th><th>Sims</th><th>Sim median</th><th>H2H</th><th>Best price</th><th className="l">Game</th>{any && <><th>Actual</th><th>Result</th></>}</tr></thead>
+        <thead><tr><th>#</th><th className="l">Player</th><th className="l">Pick</th><th>Sims</th><th title="Blended chance: the sims pulled toward the price (what the ranking uses)">Model</th><th title="Expected return per 1u at the best price">EV</th><th>Sim median</th><th>H2H</th><th>Best price</th><th className="l">Game</th>{any && <><th>Actual</th><th>Result</th></>}</tr></thead>
         <tbody>
           {xs.flatMap((x, i) => [
             ...TIERS.filter(([, lo]) => lo === i).map(([name, lo, hi]) => {
               const tt = tally(xs.slice(lo, hi));
               return (
                 <tr key={`tier-${name}`} className="tierrow">
-                  <td colSpan={any ? 10 : 8} className="l"><b>{name}</b> <span className="dim">#{lo + 1}-{Math.min(hi, xs.length)}{any && tt.n ? ` · ${tt.w}-${tt.l} · ${units(tt.u)}` : ""}</span></td>
+                  <td colSpan={any ? 12 : 10} className="l"><b>{name}</b> <span className="dim">#{lo + 1}-{Math.min(hi, xs.length)}{any && tt.n ? ` · ${tt.w}-${tt.l} · ${units(tt.u)}` : ""}</span></td>
                 </tr>
               );
             }),
@@ -1004,6 +1004,8 @@ function TopDay({ d, rec }) {
               <td className="l"><b>{x.n}</b> <span className="dim">{x.t}</span></td>
               <td className="l"><b>{x.side === "over" ? "Over" : "Under"} {x.line} {LEG_CAT[x.cat] || x.cat}</b></td>
               <td><b>{pct(x.p)}</b></td>
+              <td>{x.pb != null ? pct(x.pb) : "—"}</td>
+              <td className={x.ev > 0 ? "pos" : x.ev != null ? "neg" : "dim"}>{x.ev != null ? `${x.ev >= 0 ? "+" : ""}${(100 * x.ev).toFixed(0)}%` : "—"}</td>
               <td className="dim">{x.med ?? "—"}</td>
               <td className="dim" title={x.h2h_n ? `went this way in ${pct(x.h2h)} of ${x.h2h_n} games vs this team` : "no games vs this team"}>
                 {x.h2h_n ? `${pct(x.h2h)} (${x.h2h_n})` : "—"}</td>

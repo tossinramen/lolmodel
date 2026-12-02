@@ -30,6 +30,26 @@ CATS = ("pts", "reb", "ast", "pr", "pa", "ra", "pra")
 # Top Picks rules (Dec 2026, from the Oct 21 - Nov 30 replay; Top 5 +18.9u -> about +26u):
 H2H_RED = 0.35       # skip an over when the player went over this line in <= 35% of his games vs this opponent
 BIG_DOG = 10.0       # an over for a player whose team is a 10+ point underdog goes to the bottom (blowout risk)
+# Ranking (Dec 2 2026): blended win chance = sims + the price's no-vig chance (weights in toppicks_blend.json, fit on the
+# replayed Oct 21 - Dec 1 boards), ranked by chance x decimal odds - 1. Walk-forward replay: Top 5 +9.3u -> +20.9u,
+# Top 10 +7.7u -> +19.9u vs ranking by the sims alone. The sims alone over-reach (overs' median 10.2 vs 8.5 actual).
+BLEND = json.loads((config.ROOT / "nbasim" / "toppicks_blend.json").read_text(encoding="utf-8"))
+
+
+def _logit(p):
+    import math
+    p = min(max(p, 0.02), 0.98)
+    return math.log(p / (1 - p))
+
+
+def _dec(o):
+    return 1 + (o / 100 if o > 0 else 100 / -o)
+
+
+def blended(p_sim, p_price):
+    import math
+    z = BLEND["sim"] * _logit(p_sim) + BLEND["price"] * _logit(p_price) + BLEND["const"]
+    return 1 / (1 + math.exp(-z))
 
 
 def _team_spreads(date):
@@ -80,9 +100,19 @@ def picks_for(games, props, date, board=None):
         if o is None:
             continue
         side = "over" if o["over"] >= 0.5 else "under"
-        prices = [b[side[0]] for b in r.get("books", []) if b.get(side[0]) is not None]
+        books = [b for b in r.get("books", []) if b.get("b") in ("FD", "DK")]
+        prices = [b[side[0]] for b in books if b.get(side[0]) is not None]
         if not prices:
             continue
+        bo = max([b["o"] for b in books if b.get("o") is not None], default=None)
+        bu = max([b["u"] for b in books if b.get("u") is not None], default=None)
+        if bo is not None and bu is not None:
+            imp_over = (1 / _dec(bo)) / (1 / _dec(bo) + 1 / _dec(bu))      # no-vig
+        else:
+            imp_over = (1 / _dec(bo)) * 0.955 if bo is not None else 1 - (1 / _dec(bu)) * 0.955
+        p_side = o["over"] if side == "over" else 1 - o["over"]
+        pb = blended(p_side, imp_over if side == "over" else 1 - imp_over)
+        ev = pb * _dec(max(prices)) - 1
         pid = str(r["pid"])
         n, t = who.get(pid, (pid, ""))
         h_rate, h_n = _over_rate_vs(board, pid, r["cat"], r["line"], r.get("opp"), date)
@@ -94,8 +124,8 @@ def picks_for(games, props, date, board=None):
                      "p": round(o["over"] if side == "over" else 1 - o["over"], 4), "med": o.get("med"),
                      "o": max(prices), "spread": spread,
                      "h2h": None if h_rate is None else round(h_rate if side == "over" else 1 - h_rate, 3), "h2h_n": h_n,
-                     "flags": flags})
-    rows.sort(key=lambda x: (bool(x["flags"]), -x["p"]))    # flagged picks go below every unflagged one
+                     "flags": flags, "pb": round(pb, 4), "ev": round(ev, 4)})
+    rows.sort(key=lambda x: (bool(x["flags"]), -x["ev"]))   # best blended value first; flagged picks go last
     seen, out = set(), []
     for x in rows:
         if x["pid"] not in seen:
@@ -136,7 +166,7 @@ def log_picks(games, props, tipoffs, made=None, board=None):
         picks = picks_for(games, props, d, board)
         if picks:
             j["days"][d] = {"made": made or datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET"), "picks": picks,
-                            "rules": "toppicks-v1"}
+                            "rules": "toppicks-v2-blend-ev"}
     _write(j)
     return j
 
