@@ -73,6 +73,17 @@ function Lock() {
 }
 
 /** prop (pid, cat, line) -> simulated P(over), for the board's SIM % column. */
+/** {pid: {min, plays}} from the sims: projected minutes and chance he plays (player page). */
+export function useSimMinutes(enabled, sport = "nba") {
+  const [sims] = useJson(`/${sport}_sims.json`, enabled);
+  return useMemo(() => {
+    if (!sims) return null;
+    const idx = new Map();
+    for (const g of sims.games || []) for (const p of g.players) if (p.min != null) idx.set(String(p.pid), { min: p.min, plays: p.plays ?? 1 });
+    return idx;
+  }, [sims]);
+}
+
 export function useSimIndex(enabled, sport = "nfl") {
   const [sims] = useJson(`/${sport}_sims.json`, enabled);
   return useMemo(() => {
@@ -108,7 +119,7 @@ const CAT = { pyd: "Pass Yds", ptd: "Pass TD", cmp: "Cmp", att: "Att", int: "INT
 export function SimsPanel({ mode = "week", sport = "nfl", onClose }) {
   const drag = useDraggable();
   const past = mode === "past", top = mode === "top";
-  const title = top ? "TOP 20 SIMS" : past ? "PAST SIMS" : "GAME SIMS";
+  const title = top ? "TOP PICKS" : past ? "PAST SIMS" : "GAME SIMS";
   return (
     <SportCtx.Provider value={sport}>
     <aside className={`parlay modal simpop${past || top ? " pastpop" : ""}${top ? " toppop" : ""}`} ref={drag.ref} style={drag.style}
@@ -908,18 +919,23 @@ const rate1 = r => (r.w + r.l ? `${((r.w / (r.w + r.l)) * 100).toFixed(1)}%` : "
 // next one up takes the spot, so a finished day still counts 20.
 const TOP_N = 20;
 const counted = rec => rec.picks.filter(x => x.result !== "V").slice(0, TOP_N);
+// tiers by position in the day's list (after voids drop out): the rank has the track record, not the sim %
+const TIERS = [["LOCKS", 0, 5], ["STRONG", 5, 10], ["LEANS", 10, TOP_N]];
+const decOdds = o => (o == null ? null : 1 + (o > 0 ? o / 100 : 100 / -o));
 const tally = xs => {
   const g = xs.filter(x => x.result === "W" || x.result === "L");
   const w = g.filter(x => x.result === "W").length;
-  return { w, l: g.length - w, n: g.length, p: g.length ? g.reduce((s, x) => s + x.p, 0) / g.length : null };
+  const u = xs.reduce((s, x) => s + (x.result === "W" ? (decOdds(x.o) ?? 1.91) - 1 : x.result === "L" ? -1 : 0), 0);
+  return { w, l: g.length - w, n: g.length, u, p: g.length ? g.reduce((s, x) => s + x.p, 0) / g.length : null };
 };
+const units = u => `${u >= 0 ? "+" : ""}${u.toFixed(1)}u`;
 const sideTally = (xs, side) => { const t = tally(xs.filter(x => x.side === side)); return t.n ? `${t.w}/${t.n}` : "—"; };
 
 function Top20() {
   const [log, err] = useJson("/nba_top20.json");
   const [tab, setTab] = useState("today");
   const [day, setDay] = useState(null);
-  if (err) return <p className="dim sim-empty">No top 20 yet. Run <code>{RUN.nba}.run</code>.</p>;
+  if (err) return <p className="dim sim-empty">No top picks yet. Run <code>{RUN.nba}.run</code>.</p>;
   if (!log) return <p className="dim sim-empty">Loading…</p>;
   const days = Object.keys(log.days).sort();
   const open = days.filter(d => !log.days[d].done);
@@ -938,7 +954,7 @@ function Top20() {
             {upcoming.map(d => <button key={d} type="button" className={pickDay === d ? "on" : ""} onClick={() => setDay(d)}>{dateLabel(d)}</button>)}
           </span>
         )}
-        <span className="dim sim-weeknote">one pick per player · points, rebounds, assists and combos · main lines · locked at first tip-off</span>
+        <span className="dim sim-weeknote">ranked by the sims · one pick per player · main lines · overs skipped when he usually goes under vs this team · big-underdog overs moved down · locked at first tip-off</span>
       </div>
       <div className="sim-body">
         <div className="sim-detail">
@@ -963,20 +979,31 @@ function TopDay({ d, rec }) {
         <span className="dim"> · picked {rec.made}{rec.backfill ? " (rebuilt from that day's saved sims)" : ""}</span>
       </div>
       <table className="bets toplist">
-        <thead><tr><th>#</th><th className="l">Player</th><th className="l">Pick</th><th>Sims</th><th>Sim median</th><th>Best price</th><th className="l">Game</th>{any && <><th>Actual</th><th>Result</th></>}</tr></thead>
+        <thead><tr><th>#</th><th className="l">Player</th><th className="l">Pick</th><th>Sims</th><th>Sim median</th><th>H2H</th><th>Best price</th><th className="l">Game</th>{any && <><th>Actual</th><th>Result</th></>}</tr></thead>
         <tbody>
-          {xs.map((x, i) => (
+          {xs.flatMap((x, i) => [
+            ...TIERS.filter(([, lo]) => lo === i).map(([name, lo, hi]) => {
+              const tt = tally(xs.slice(lo, hi));
+              return (
+                <tr key={`tier-${name}`} className="tierrow">
+                  <td colSpan={any ? 10 : 8} className="l"><b>{name}</b> <span className="dim">#{lo + 1}-{Math.min(hi, xs.length)}{any && tt.n ? ` · ${tt.w}-${tt.l} · ${units(tt.u)}` : ""}</span></td>
+                </tr>
+              );
+            }),
             <tr key={x.pid}>
               <td className="dim">{i + 1}</td>
               <td className="l"><b>{x.n}</b> <span className="dim">{x.t}</span></td>
               <td className="l"><b>{x.side === "over" ? "Over" : "Under"} {x.line} {LEG_CAT[x.cat] || x.cat}</b></td>
               <td><b>{pct(x.p)}</b></td>
               <td className="dim">{x.med ?? "—"}</td>
+              <td className="dim" title={x.h2h_n ? `went this way in ${pct(x.h2h)} of ${x.h2h_n} games vs this team` : "no games vs this team"}>
+                {x.h2h_n ? `${pct(x.h2h)} (${x.h2h_n})` : "—"}</td>
               <td>{odds(x.o)}</td>
-              <td className="l dim">{gameOf(x.gid)}</td>
+              <td className="l dim">{gameOf(x.gid)}{(x.flags || []).includes("big_dog") &&
+                <span className="neg" title={`his team is a ${-x.spread}-point underdog: blowout risk for an over, so it is listed below the rest`}> ⚠ big underdog</span>}</td>
               {any && <><td>{x.actual ?? "—"}</td><td><Mark r={x.result} /></td></>}
-            </tr>
-          ))}
+            </tr>,
+          ])}
         </tbody>
       </table>
       {!rec.done && <p className="dim sim-note">If a player sits, his pick is void and the next one on the list (up to {rec.picks.length}) takes his place when the day is graded.</p>}
@@ -993,7 +1020,14 @@ function TopHistory({ log, graded, sel, onPick }) {
   return (
     <>
       <section className="panelbox">
-        <div className="sec-title">SEASON · {valid.length} DAYS · TOP {TOP_N} EACH</div>
+        <div className="sec-title">SEASON · {valid.length} DAYS · TOP PICKS</div>
+        <div className="sim-kpis">
+          {TIERS.map(([name, lo, hi]) => {
+            const tt = tally(valid.flatMap(d => counted(log.days[d]).slice(lo, hi)));
+            return <Kpi key={name} label={`${name} #${lo + 1}-${hi}`} v={`${tt.w}-${tt.l}`} sub={`${tt.n ? pct(tt.w / tt.n) : "—"} · ${units(tt.u)} at 1u`}
+              t={tt.u > 0 ? "g" : "r"} />;
+          })}
+        </div>
         <div className="sim-kpis">
           <Kpi label="Record" v={`${t.w}-${t.l}`} t={t.w / t.n >= 0.55 ? "g" : t.w / t.n >= 0.5 ? "y" : "r"} />
           <Kpi label="Hit rate" v={pct(t.w / t.n)} sub="−110 needs 52.4%" />

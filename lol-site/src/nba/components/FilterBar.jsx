@@ -99,8 +99,8 @@ export function FilterBar({ D, f, set, count, cols, parlay, modelParlays, injuri
           {D.sp.sport === "nba" && (
             <button type="button" className={`simbtn top${sims.mode === "top" ? " on" : ""}`}
               onClick={() => sims.setMode(m => (m === "top" ? null : "top"))}
-              title="The day's 20 strongest sim calls - one per player, points/rebounds/assists only - and how past days did">
-              ★ TOP 20
+              title="The day's strongest sim calls in tiers (Locks, Strong, Leans) - one per player, points/rebounds/assists only - and how past days did">
+              ★ TOP PICKS
             </button>
           )}
         </>

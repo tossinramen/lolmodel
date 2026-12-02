@@ -9,10 +9,11 @@ import { ParlayBuilder } from "./components/ParlayBuilder";
 import { ModelParlays } from "./components/ModelParlays";
 import { ScoreInfo } from "./components/ScoreInfo";
 import { PlayerPanel } from "./components/PlayerPanel";
+import { PlayerPage } from "./components/PlayerPage";
 import { InjuryPanel } from "./components/InjuryPanel";
 import { H2HPanel } from "./components/H2HPanel";
 import { PropTable } from "./components/PropTable";
-import { SimsPanel, useSimIndex, useSimsUnlocked } from "./components/SimsPanel";
+import { SimsPanel, useSimIndex, useSimMinutes, useSimsUnlocked } from "./components/SimsPanel";
 
 // Rows are revealed a chunk at a time as you scroll, rather than paged.
 const CHUNK = 100;
@@ -111,6 +112,7 @@ function Board({ D }) {
   const [simMode, setSimMode] = useState(null);
   const simsUnlocked = useSimsUnlocked(D.sp.sport);
   const sim = useSimIndex(simsUnlocked, D.sp.sport);
+  const simMin = useSimMinutes(simsUnlocked && D.sp.sport === "nba", D.sp.sport);
   const [h2h, setH2H] = useState(null);
   const injCount = useMemo(() => (D.injury_games || [])
     .reduce((a, g) => a + Object.values(g.teams).reduce((b, t) => b + t.length, 0), 0), [D]);
@@ -282,7 +284,11 @@ function Board({ D }) {
       {injOpen && <InjuryPanel D={D} onClose={() => setInjOpen(false)} />}
       {simMode && <SimsPanel key={simMode} mode={simMode} sport={D.sp.sport} onClose={() => setSimMode(null)} />}
       {h2h && <H2HPanel D={D} row={h2h} onClose={() => setH2H(null)} />}
-      {openRow && (
+      {openRow && D.sp.sport === "nba" && (
+        <PlayerPage key={openRow.key} D={D} row={openRow} side={openRow.side || side} sim={sim} simMin={simMin}
+          onClose={() => setOpenKey(null)} />
+      )}
+      {openRow && D.sp.sport !== "nba" && (
         <PlayerPanel D={D} row={openRow} side={openRow.side || side} hasCustom={openRow.key in custom}
           onLine={x => onLine(openRow.key, x)} onClose={() => setOpenKey(null)} />
       )}

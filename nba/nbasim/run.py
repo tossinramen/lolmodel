@@ -294,7 +294,7 @@ def main():
     daily = PL.daily_parlays(game_par)
     tipoffs = {gm["id"]: datetime.fromisoformat(gm["tipoff"].replace("Z", "+00:00")) for gm in games_meta if gm.get("tipoff")}
     PL.log_picks(game_par, daily, tipoffs, all_legs)
-    top20.log_picks(out_games, board.get("props", []), tipoffs)    # the day's top 20 sims (TOP 20 button)
+    top20.log_picks(out_games, board.get("props", []), tipoffs, board=board)    # the day's top 20 sims (TOP 20 button)
     for d, books in daily.items():
         for book, pars in books.items():
             for kind, par in pars.items():

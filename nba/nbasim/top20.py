@@ -27,10 +27,39 @@ from . import data
 LOG_JSON = config.ROOT.parent / "lol-site" / "public" / "nba_top20.json"
 TOP, SPARE = 20, 10
 CATS = ("pts", "reb", "ast", "pr", "pa", "ra", "pra")
+# Top Picks rules (Dec 2026, from the Oct 21 - Nov 30 replay; Top 5 +18.9u -> about +26u):
+H2H_RED = 0.35       # skip an over when the player went over this line in <= 35% of his games vs this opponent
+BIG_DOG = 10.0       # an over for a player whose team is a 10+ point underdog goes to the bottom (blowout risk)
 
 
-def picks_for(games, props, date):
-    """Ranked picks for one date. games: sims "games" (players with props); props: board.json props."""
+def _team_spreads(date):
+    """{team: spread for that team (+ = favoured)} for `date`, from the ESPN lines the update just pulled."""
+    import pandas as pd
+    path = data.CACHE / f"lines_{data.CURRENT}.parquet"
+    if not path.exists():
+        return {}
+    L = pd.read_parquet(path)
+    out = {}
+    for r in L[(L.date == date) & L.home_line.notna()].itertuples():
+        out[r.home], out[r.away] = -float(r.home_line), float(r.home_line)
+    return out
+
+
+def _over_rate_vs(board, pid, cat, line, opp, date):
+    """(share of his earlier games vs `opp` that went over `line`, games), from the board's game logs."""
+    if not board or not opp:
+        return None, 0
+    I = {f: i + 6 for i, f in enumerate(board["meta"]["stat_fields"])}
+    parts = {"pts": ["pts"], "reb": ["reb"], "ast": ["ast"], "pr": ["pts", "reb"], "pa": ["pts", "ast"],
+             "ra": ["reb", "ast"], "pra": ["pts", "reb", "ast"]}[cat]
+    vals = [sum(g[I[f]] for f in parts) for g in board["logs"].get(str(pid), []) if g[1] == opp and g[0] < date]
+    return (sum(v > line for v in vals) / len(vals), len(vals)) if vals else (None, 0)
+
+
+def picks_for(games, props, date, board=None):
+    """Ranked picks for one date. games: sims "games" (players with props); props: board.json props;
+    board: the whole board.json (for head-to-head logs) - without it the H2H rule is skipped."""
+    spreads = _team_spreads(date)
     sim, who = {}, {}
     for g in games:
         if g["date"] != date:
@@ -56,10 +85,17 @@ def picks_for(games, props, date):
             continue
         pid = str(r["pid"])
         n, t = who.get(pid, (pid, ""))
+        h_rate, h_n = _over_rate_vs(board, pid, r["cat"], r["line"], r.get("opp"), date)
+        if side == "over" and h_rate is not None and h_rate <= H2H_RED:
+            continue                                  # he usually goes under vs this team: skip the over
+        spread = spreads.get(t)
+        flags = ["big_dog"] if side == "over" and spread is not None and spread <= -BIG_DOG else []
         rows.append({"pid": pid, "n": n, "t": t, "gid": r["game"], "cat": r["cat"], "line": r["line"], "side": side,
                      "p": round(o["over"] if side == "over" else 1 - o["over"], 4), "med": o.get("med"),
-                     "o": max(prices)})
-    rows.sort(key=lambda x: -x["p"])
+                     "o": max(prices), "spread": spread,
+                     "h2h": None if h_rate is None else round(h_rate if side == "over" else 1 - h_rate, 3), "h2h_n": h_n,
+                     "flags": flags})
+    rows.sort(key=lambda x: (bool(x["flags"]), -x["p"]))    # flagged picks go below every unflagged one
     seen, out = set(), []
     for x in rows:
         if x["pid"] not in seen:
@@ -90,16 +126,17 @@ def _write(j):
     seal_file(LOG_JSON)
 
 
-def log_picks(games, props, tipoffs, made=None):
+def log_picks(games, props, tipoffs, made=None, board=None):
     """Record each date's picks; a date already under way keeps the list it had at its first tip-off."""
     now = datetime.now(timezone.utc)
     j = _read()
     for d in sorted({g["date"] for g in games}):
         if any(t <= now for gid, t in tipoffs.items() if gid.startswith(d)):
             continue
-        picks = picks_for(games, props, d)
+        picks = picks_for(games, props, d, board)
         if picks:
-            j["days"][d] = {"made": made or datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET"), "picks": picks}
+            j["days"][d] = {"made": made or datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET"), "picks": picks,
+                            "rules": "toppicks-v1"}
     _write(j)
     return j
 
@@ -239,7 +276,7 @@ def backfill():
         if d >= today:
             continue
         sims, board = snaps[h]
-        picks = picks_for(sims["games"], board["props"], d)
+        picks = picks_for(sims["games"], board["props"], d, board)
         if picks:
             j["days"][d] = {"made": when.astimezone(config.ET).strftime("%Y-%m-%d %I:%M %p ET"), "picks": picks,
                             "backfill": True}
