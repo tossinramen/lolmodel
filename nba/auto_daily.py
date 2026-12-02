@@ -26,7 +26,8 @@ LOG = DATA / "auto_daily.log"
 STATE = DATA / "auto_daily.json"
 ET = ZoneInfo("America/New_York")
 PATHS = ["lol-site/public/board.json", "lol-site/public/nba_sims.json", "lol-site/public/nba_parlays.json",
-         "lol-site/public/nba_top20.json", "lol-site/public/nba_past.json", "lol-site/public/nba_past"]
+         "lol-site/public/nba_top20.json", "lol-site/public/nba_past.json", "lol-site/public/nba_past",
+         "lol-site/public/nba_shots.json"]
 SEALED = ["lol-site/public/nba_sims.json", "lol-site/public/nba_parlays.json", "lol-site/public/nba_top20.json",
           "lol-site/public/nba_past.json"]
 

@@ -142,6 +142,12 @@ def main():
         for mod in ("nbasim.past", "nbasim.run"):
             print(f"\npython -m {mod}...", flush=True)
             subprocess.run([sys.executable, "-m", mod], cwd=config.ROOT, env=env, check=True)
+    # shot chart / shot types / fouls for the player page (ESPN play-by-play; new games only).
+    # A failure here must not cost the board and sims above.
+    print("\npython -m nbaprops.espn_shots...", flush=True)
+    r = subprocess.run([sys.executable, "-m", "nbaprops.espn_shots"], cwd=config.ROOT, env=env)
+    if r.returncode:
+        print(f"  nbaprops.espn_shots failed (exit {r.returncode}); the board and sims are unaffected.")
     if not args.no_dfs:
         # DraftKings: grade earlier slates, then today's lineups from the salary file in dfs/.
         # A failure here must not cost the board and sims above.

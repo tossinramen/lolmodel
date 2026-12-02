@@ -2,7 +2,7 @@
 // with a hover card, splits / minutes / without-a-teammate filters, and tabs for projected minutes,
 // matchup, defensive rankings, injuries and same-position players against this opponent.
 // Everything is computed from the board's game logs (board.json); the sims add their chance per line.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fmt1, fmtOdds } from "../lib/format";
 import { GameInjuries } from "./InjuryPanel";
 import { DefenceTable } from "./MatchupPanel";
@@ -187,7 +187,7 @@ function SamePosition({ D, P, opp, cat }) {
   );
 }
 
-function BarChart({ D, pid, games, vals, line, side, cat, tot }) {
+function BarChart({ D, pid, games, vals, line, side, cat, tot, fouls }) {
   const [hover, setHover] = useState(null);
   const W = Math.max(games.length * 62, 940), H = 240, top = 22, bottom = 40;
   const maxV = Math.max(line * 1.4, ...vals, 1);
@@ -225,6 +225,7 @@ function BarChart({ D, pid, games, vals, line, side, cat, tot }) {
               <span className={g[5] === "W" ? "pos" : "neg"}> {g[5]}</span></div>
             <div className="pp-tip-row"><span>Minutes</span><b>{s("min")}</b></div>
             <div className="pp-tip-row"><span>Usage % (est.)</span><b>{u == null ? "—" : `${u.toFixed(1)}%`}</b></div>
+            <div className="pp-tip-row"><span>Fouls</span><b>{fouls?.[g[0]] ?? "—"}</b></div>
             <div className="pp-tip-row"><span>{CAT_LABEL[cat]}</span><b className={hit(x) ? "pos" : "neg"}>{x} <span className="dim">vs {line}</span></b></div>
             {(cat === "reb" || cat === "ra" || cat === "pr" || cat === "pra") &&
               <div className="pp-tip-row"><span>OREB / DREB</span><b>{s("oreb")} / {s("dreb")}</b></div>}
@@ -239,6 +240,126 @@ function BarChart({ D, pid, games, vals, line, side, cat, tot }) {
           </div>
         );
       })()}
+    </div>
+  );
+}
+
+
+// ---- shots (ESPN play-by-play, nba/nbaprops/espn_shots.py): x 0-50 ft across, hoop at (25, 1), baseline y ~ -4.25
+const HOOP_Y = 1.0;
+const ZONES = [["rim", "Restricted area"], ["paint", "In the paint (non-RA)"], ["mid", "Mid-range"], ["corner3", "Corner 3"], ["above3", "Above the break 3"]];
+function zoneOf(x, y, three) {
+  const d = Math.hypot(x - 25, y - HOOP_Y);
+  if (three) return y <= HOOP_Y - 5.25 + 14 ? "corner3" : "above3";
+  if (d <= 4) return "rim";
+  if (Math.abs(x - 25) <= 8 && y <= HOOP_Y - 5.25 + 19) return "paint";
+  return "mid";
+}
+const TYPE_GROUPS = [
+  ["Pull-ups & step-backs", /pullup|pull-up|step back|fade|turnaround jump/i],
+  ["Drives & floaters", /driving|running|floating/i],
+  ["Cuts", /cutting/i],
+  ["Lobs", /alley oop/i],
+  ["Putbacks & tips", /tip|putback/i],
+  ["Post & hooks", /hook|post/i],
+  ["Spot-up jumpers", /^jump shot$/i],
+];
+const groupOf = t => (TYPE_GROUPS.find(([, re]) => re.test(t)) || ["Other layups & dunks"])[0];
+
+function useShots() {
+  const [j, setJ] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/nba_shots.json", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(x => live && setJ(x)).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return j;
+}
+
+function Court({ shots }) {
+  // half court, 50 x 47 ft, baseline at the top; y runs down the court
+  const X = x => x * 10, Y = y => (y - HOOP_Y + 5.25) * 10;
+  const arc3 = (() => {
+    const r = 23.75, yc = Y(HOOP_Y), corner = Math.sqrt(r * r - 22 * 22);
+    return `M ${X(3)} ${Y(-4.25)} L ${X(3)} ${yc + corner * 10} A ${r * 10} ${r * 10} 0 0 0 ${X(47)} ${yc + corner * 10} L ${X(47)} ${Y(-4.25)}`;
+  })();
+  return (
+    <svg className="pp-court" viewBox={`0 0 500 ${10 * 37}`} role="img" aria-label="shot chart">
+      <rect x="0" y="0" width="500" height="370" className="c-floor" />
+      <rect x={X(17)} y="0" width="160" height="190" className="c-line" />
+      <circle cx={X(25)} cy={Y(HOOP_Y)} r="7.5" className="c-line" />
+      <path d={`M ${X(21)} ${Y(HOOP_Y)} A 40 40 0 0 0 ${X(29)} ${Y(HOOP_Y)}`} className="c-line" />
+      <path d={arc3} className="c-line" />
+      <circle cx={X(25)} cy="190" r="60" className="c-line" />
+      {shots.map((s, i) => (s[4]
+        ? <circle key={i} cx={X(s[2])} cy={Y(Math.min(s[3], 35))} r="5" className="c-make" />
+        : <g key={i} className="c-miss"><line x1={X(s[2]) - 4} y1={Y(Math.min(s[3], 35)) - 4} x2={X(s[2]) + 4} y2={Y(Math.min(s[3], 35)) + 4} />
+            <line x1={X(s[2]) - 4} y1={Y(Math.min(s[3], 35)) + 4} x2={X(s[2]) + 4} y2={Y(Math.min(s[3], 35)) - 4} /></g>))}
+    </svg>
+  );
+}
+
+function ShotsTab({ D, pid, opp, data }) {
+  const [range, setRange] = useState("season");
+  if (!data) return <p className="dim">Loading shots…</p>;
+  const all = data.players[String(pid)] || [];
+  if (!all.length) return <p className="dim">No shot data for him this season yet.</p>;
+  const dates = [...new Set(all.map(s => s[0]))].sort().reverse();
+  const last10 = new Set(dates.slice(0, 10));
+  const shots = all.filter(s => range === "season" || (range === "l10" ? last10.has(s[0]) : s[1] === opp));
+  const z = {};
+  for (const s of shots) { const k = zoneOf(s[2], s[3], s[5]); (z[k] ||= [0, 0]); z[k][0] += s[4]; z[k][1] += 1; }
+  // opponent zone defence: FG% allowed per zone, ranked (30 = allows the best shooting = weakest)
+  const defRank = {};
+  for (const [k] of ZONES) {
+    const order = Object.entries(data.defense).filter(([, v]) => v[k]?.[1]).map(([t, v]) => [t, v[k][0] / v[k][1]]).sort((a, b) => a[1] - b[1]);
+    order.forEach(([t], i) => { (defRank[t] ||= {})[k] = i + 1; });
+  }
+  const groups = {};
+  for (const s of shots) { const g = groupOf(data.types[s[6]] || ""); (groups[g] ||= [0, 0]); groups[g][0] += s[4]; groups[g][1] += 1; }
+  const n = shots.length || 1;
+  const rk = r => (r == null ? "" : r >= 21 ? "g" : r >= 11 ? "y" : "r");
+  return (
+    <div className="pp-shots">
+      <section className="panelbox">
+        <div className="sec-title">SHOT CHART · {shots.length} SHOTS · {shots.filter(s => s[4]).length} MADE
+          <span className="dim"> · ESPN play-by-play</span></div>
+        <div className="seg pp-seg">
+          {[["season", "Season"], ["l10", "Last 10 games"], ["opp", `vs ${opp}`]].map(([k, l]) =>
+            <button key={k} type="button" className={range === k ? "on" : ""} onClick={() => setRange(k)}>{l}</button>)}
+        </div>
+        <Court shots={shots} />
+      </section>
+      <section className="panelbox">
+        <div className="sec-title">ZONES VS <Logo t={opp} /> {opp} DEFENCE</div>
+        <table className="bets pp-def">
+          <thead><tr><th className="l">Zone</th><th>Share</th><th>His FG%</th><th>{opp} rank</th></tr></thead>
+          <tbody>
+            {ZONES.map(([k, label]) => {
+              const v = z[k], r = defRank[opp]?.[k];
+              return (
+                <tr key={k}>
+                  <td className="l">{label}<span className="pp-sharebar" style={{ width: `${Math.round(100 * (v ? v[1] : 0) / n)}%` }} /></td>
+                  <td>{v ? `${Math.round(100 * v[1] / n)}%` : "—"}</td>
+                  <td>{v ? `${Math.round(100 * v[0] / v[1])}%` : "—"}</td>
+                  <td><span className={`rk ${rk(r)}`}>{r ? `#${r}` : "—"}</span></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="dim sim-note">Rank = how well opponents shoot in that zone against {opp}: green #21-30 weak, yellow #11-20 mid, red #1-10 elite.</p>
+        <div className="sec-title" style={{ marginTop: 14 }}>SHOT TYPES</div>
+        <table className="bets">
+          <thead><tr><th className="l">Type</th><th>Share</th><th>FG%</th><th>Made / tried</th></tr></thead>
+          <tbody>
+            {Object.entries(groups).sort((a, b) => b[1][1] - a[1][1]).map(([g, [m, a]]) => (
+              <tr key={g}><td className="l">{g}</td><td>{Math.round(100 * a / n)}%</td><td>{Math.round(100 * m / a)}%</td><td className="dim">{m}/{a}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="dim sim-note">Grouped from ESPN's shot descriptions. Spot-up = a plain jump shot (no dribble move recorded), the closest stand-in for catch-and-shoot.</p>
+      </section>
     </div>
   );
 }
@@ -260,6 +381,7 @@ export function PlayerPage({ D, row, side: side0, sim, simMin, onClose }) {
   const [without, setWithout] = useState("");
   const [tab, setTab] = useState("minutes");
   const tot = useMemo(() => teamTotals(D), [D]);
+  const shotsData = useShots();
 
   const logs = D.logs[row.pid] || [], allVals = D.values(row.pid, cat);
   const mateKeys = useMemo(() => (without ? new Set((D.logs[without] || []).map(g => `${g[0]}|${g[1]}`)) : null), [D, without]);
@@ -350,15 +472,16 @@ export function PlayerPage({ D, row, side: side0, sim, simMin, onClose }) {
           <div className="sec-title">{WINDOWS.find(([, w]) => w === win)?.[0]} · {pct(hitOf(pick(win)))} {side} {line}
             <span className="dim"> · avg {fmt1(avgOf(pick(win)))} · hover a bar for the full game</span></div>
           {shown.length
-            ? <BarChart D={D} pid={row.pid} games={shown.map(([g]) => g)} vals={shown.map(([, v]) => v)} line={line} side={side} cat={cat} tot={tot} />
+            ? <BarChart D={D} pid={row.pid} games={shown.map(([g]) => g)} vals={shown.map(([, v]) => v)} line={line} side={side} cat={cat} tot={tot} fouls={shotsData?.fouls?.[String(row.pid)]} />
             : <p className="dim">No games match these filters.</p>}
         </section>
 
         <div className="pp-tabs seg">
-          {[["minutes", "Minutes"], ["matchup", "Matchup"], ["defense", "Defense"], ["injuries", "Injuries"], ["position", "Same position vs " + opp]].map(([k, l]) =>
+          {[["minutes", "Minutes"], ["shots", "Shots"], ["matchup", "Matchup"], ["defense", "Defense"], ["injuries", "Injuries"], ["position", "Same position vs " + opp]].map(([k, l]) =>
             <button key={k} type="button" className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
         </div>
         {tab === "minutes" && <MinutesTab D={D} teams={[P.t, opp]} simMin={simMin} />}
+        {tab === "shots" && <ShotsTab D={D} pid={row.pid} opp={opp} data={shotsData} />}
         {tab === "matchup" && (
           <section className="panelbox">
             <div className="sec-title"><Logo t={opp} /> {opp} DEFENCE VS {P.g === "G" ? "GUARDS" : P.g === "F" ? "FORWARDS" : "CENTERS"}</div>

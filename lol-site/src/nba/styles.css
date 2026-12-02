@@ -625,3 +625,12 @@
 .nba-root .pp-def .rk.y { color: #eda100; border-color: #eda10066; }
 .nba-root .pp-def .rk.r { color: #e34948; border-color: #e3494866; }
 @media (max-width: 640px) { .nba-root .pp-windows { grid-template-columns: repeat(3, minmax(0, 1fr)); } .nba-root .pp { padding: 14px 12px; } }
+
+.nba-root .pp-shots { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(300px, 1fr); gap: 12px; }
+@media (max-width: 760px) { .nba-root .pp-shots { grid-template-columns: 1fr; } }
+.nba-root .pp-court { width: 100%; max-width: 520px; display: block; margin: 0 auto; }
+.nba-root .pp-court .c-floor { fill: #11161d; }
+.nba-root .pp-court .c-line { fill: none; stroke: #3a414b; stroke-width: 2; }
+.nba-root .pp-court .c-make { fill: #1baf7a; fill-opacity: 0.75; stroke: #0b1016; stroke-width: 1; }
+.nba-root .pp-court .c-miss line { stroke: #d95926; stroke-width: 2; stroke-opacity: 0.75; }
+.nba-root .pp-sharebar { display: block; height: 3px; margin-top: 3px; background: #c8aa6e; border-radius: 2px; }
