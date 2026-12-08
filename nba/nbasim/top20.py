@@ -33,6 +33,10 @@ BIG_DOG = 10.0       # an over for a player whose team is a 10+ point underdog g
 # Ranking (Dec 2 2026): blended win chance = sims + the price's no-vig chance (weights in toppicks_blend.json, fit on the
 # replayed Oct 21 - Dec 1 boards), ranked by chance x decimal odds - 1. Walk-forward replay: Top 5 +9.3u -> +20.9u,
 # Top 10 +7.7u -> +19.9u vs ranking by the sims alone. The sims alone over-reach (overs' median 10.2 vs 8.5 actual).
+# v3 (Dec 8 2026), from the 818 graded Top 20 picks Oct 21 - Dec 7; each lost in both halves of the season:
+SKIP_CATS = {"ra"}                   # REB+AST: 54-54, -11.5u (55% then 44%)
+SKIP_OVER_CATS = {"pra"}             # PTS+REB+AST overs: 15-17, -4.1u (unders stay: 48-29, +8.5u)
+SHAKY_MIN = (0.0, 25.0)              # overs for players averaging under 25 min (last 10): 62-63, -13.7u, lost both halves (25+: 92-59, +11.0u)
 BLEND = json.loads((config.ROOT / "nbasim" / "toppicks_blend.json").read_text(encoding="utf-8"))
 
 
@@ -76,6 +80,14 @@ def _over_rate_vs(board, pid, cat, line, opp, date):
     return (sum(v > line for v in vals) / len(vals), len(vals)) if vals else (None, 0)
 
 
+def _avg_minutes(board, pid, date, n=10):
+    if not board:
+        return None
+    i = {f: k + 6 for k, f in enumerate(board["meta"]["stat_fields"])}["min"]
+    mins = [g[i] for g in board["logs"].get(str(pid), []) if g[0] < date][:n]
+    return sum(mins) / len(mins) if mins else None
+
+
 def picks_for(games, props, date, board=None):
     """Ranked picks for one date. games: sims "games" (players with props); props: board.json props;
     board: the whole board.json (for head-to-head logs) - without it the H2H rule is skipped."""
@@ -94,7 +106,7 @@ def picks_for(games, props, date, board=None):
                 sim[(str(p["pid"]), o["cat"], o["line"])] = o
     rows = []
     for r in props:
-        if not r["game"].startswith(date) or not r.get("main") or r["cat"] not in CATS:
+        if not r["game"].startswith(date) or not r.get("main") or r["cat"] not in CATS or r["cat"] in SKIP_CATS:
             continue
         o = sim.get((str(r["pid"]), r["cat"], r["line"]))
         if o is None:
@@ -118,6 +130,11 @@ def picks_for(games, props, date, board=None):
         h_rate, h_n = _over_rate_vs(board, pid, r["cat"], r["line"], r.get("opp"), date)
         if side == "over" and h_rate is not None and h_rate <= H2H_RED:
             continue                                  # he usually goes under vs this team: skip the over
+        if side == "over" and r["cat"] in SKIP_OVER_CATS:
+            continue
+        am = _avg_minutes(board, pid, date)
+        if side == "over" and am is not None and SHAKY_MIN[0] <= am < SHAKY_MIN[1]:
+            continue                                  # shaky role: one minutes cut and the over is dead
         spread = spreads.get(t)
         flags = ["big_dog"] if side == "over" and spread is not None and spread <= -BIG_DOG else []
         rows.append({"pid": pid, "n": n, "t": t, "gid": r["game"], "cat": r["cat"], "line": r["line"], "side": side,
@@ -166,7 +183,7 @@ def log_picks(games, props, tipoffs, made=None, board=None):
         picks = picks_for(games, props, d, board)
         if picks:
             j["days"][d] = {"made": made or datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET"), "picks": picks,
-                            "rules": "toppicks-v2-blend-ev"}
+                            "rules": "toppicks-v3"}
     _write(j)
     return j
 

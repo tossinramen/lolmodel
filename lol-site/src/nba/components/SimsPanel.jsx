@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { Fragment, createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useDraggable } from "../lib/useDraggable";
 import { dateLabel } from "../lib/format";
+import { calcRow } from "../lib/board";
 
 // Upcoming game sims (/<sport>_sims.json: python -m nflsim.run / nbasim.run)
 // and this season's past results (/<sport>_past.json). Each file is fetched
@@ -125,12 +126,16 @@ const CAT = { pyd: "Pass Yds", ptd: "Pass TD", cmp: "Cmp", att: "Att", int: "INT
   ra: "R+A", stocks: "Stl+Blk", fgm: "FGM", fga: "FGA", fg3a: "3PA", ftm: "FTM" };
 
 /** GAME SIMS (this week) or PAST SIMS (a finished week you pick), as a draggable popup. */
-export function SimsPanel({ mode = "week", sport = "nfl", onClose }) {
+// the board's row renderer, for the Top Picks name popover (set by NbaBoard)
+const BoardCtx = createContext(null);
+
+export function SimsPanel({ mode = "week", sport = "nfl", onClose, board = null }) {
   const drag = useDraggable();
   const past = mode === "past", top = mode === "top";
   const title = top ? "TOP PICKS" : past ? "PAST SIMS" : "GAME SIMS";
   return (
     <SportCtx.Provider value={sport}>
+    <BoardCtx.Provider value={board}>
     <aside className={`parlay modal simpop${past || top ? " pastpop" : ""}${top ? " toppop" : ""}`} ref={drag.ref} style={drag.style}
       role="dialog" aria-label={title}>
       <header onMouseDown={drag.onMouseDown}>
@@ -139,6 +144,7 @@ export function SimsPanel({ mode = "week", sport = "nfl", onClose }) {
       </header>
       <Gate>{top ? <Top20 /> : past ? <PastResults /> : <ThisWeek />}</Gate>
     </aside>
+    </BoardCtx.Provider>
     </SportCtx.Provider>
   );
 }
@@ -963,7 +969,7 @@ function Top20() {
             {upcoming.map(d => <button key={d} type="button" className={pickDay === d ? "on" : ""} onClick={() => setDay(d)}>{dateLabel(d)}</button>)}
           </span>
         )}
-        <span className="dim sim-weeknote">ranked by value (sims blended with the price) · one pick per player · main lines · overs skipped when he usually goes under vs this team · big-underdog overs moved down · locked at first tip-off</span>
+        <span className="dim sim-weeknote">ranked by value (sims blended with the price) · one pick per player · main lines · no REB+AST · no PTS+REB+AST overs · no overs on players under 25 min · overs skipped when he usually goes under vs this team · big-underdog overs moved down · locked at first tip-off</span>
       </div>
       <div className="sim-body">
         <div className="sim-detail">
@@ -977,6 +983,7 @@ function Top20() {
 }
 
 function TopDay({ d, rec }) {
+  const [peek, setPeek] = useState(null);
   const xs = rec.done ? counted(rec) : rec.picks.slice(0, TOP_N);
   const t = tally(xs);
   const any = xs.some(x => x.result);
@@ -988,27 +995,26 @@ function TopDay({ d, rec }) {
         <span className="dim"> · picked {rec.made}{rec.backfill ? " (rebuilt from that day's saved sims)" : ""}</span>
       </div>
       <table className="bets toplist">
-        <thead><tr><th>#</th><th className="l">Player</th><th className="l">Pick</th><th>Sims</th><th title="Blended chance: the sims pulled toward the price (what the ranking uses)">Model</th><th title="Expected return per 1u at the best price">EV</th><th>Sim median</th><th>H2H</th><th>Best price</th><th className="l">Game</th>{any && <><th>Actual</th><th>Result</th></>}</tr></thead>
+        <thead><tr><th>#</th><th className="l">Player</th><th className="l">Pick</th><th>Sims</th><th title="Blended chance: the sims pulled toward the price (what the ranking uses)">Model</th><th title="Expected return per 1u at the best price">EV</th><th>Sim median</th><th>Best price</th><th className="l">Game</th>{any && <><th>Actual</th><th>Result</th></>}</tr></thead>
         <tbody>
           {xs.flatMap((x, i) => [
             ...TIERS.filter(([, lo]) => lo === i).map(([name, lo, hi]) => {
               const tt = tally(xs.slice(lo, hi));
               return (
                 <tr key={`tier-${name}`} className="tierrow">
-                  <td colSpan={any ? 12 : 10} className="l"><b>{name}</b> <span className="dim">#{lo + 1}-{Math.min(hi, xs.length)}{any && tt.n ? ` · ${tt.w}-${tt.l} · ${units(tt.u)}` : ""}</span></td>
+                  <td colSpan={any ? 11 : 9} className="l"><b>{name}</b> <span className="dim">#{lo + 1}-{Math.min(hi, xs.length)}{any && tt.n ? ` · ${tt.w}-${tt.l} · ${units(tt.u)}` : ""}</span></td>
                 </tr>
               );
             }),
             <tr key={x.pid}>
               <td className="dim">{i + 1}</td>
-              <td className="l"><b>{x.n}</b> <span className="dim">{x.t}</span></td>
+              <td className="l"><button type="button" className="linkname" onClick={() => setPeek(x)}
+                title="Show his board row"><b>{x.n}</b></button> <span className="dim">{x.t}</span></td>
               <td className="l"><b>{x.side === "over" ? "Over" : "Under"} {x.line} {LEG_CAT[x.cat] || x.cat}</b></td>
               <td><b>{pct(x.p)}</b></td>
               <td>{x.pb != null ? pct(x.pb) : "—"}</td>
               <td className={x.ev > 0 ? "pos" : x.ev != null ? "neg" : "dim"}>{x.ev != null ? `${x.ev >= 0 ? "+" : ""}${(100 * x.ev).toFixed(0)}%` : "—"}</td>
               <td className="dim">{x.med ?? "—"}</td>
-              <td className="dim" title={x.h2h_n ? `went this way in ${pct(x.h2h)} of ${x.h2h_n} games vs this team` : "no games vs this team"}>
-                {x.h2h_n ? `${pct(x.h2h)} (${x.h2h_n})` : "—"}</td>
               <td>{odds(x.o)}</td>
               <td className="l dim">{gameOf(x.gid)}{(x.flags || []).includes("big_dog") &&
                 <span className="neg" title={`his team is a ${-x.spread}-point underdog: blowout risk for an over, so it is listed below the rest`}> ⚠ big underdog</span>}</td>
@@ -1017,8 +1023,40 @@ function TopDay({ d, rec }) {
           ])}
         </tbody>
       </table>
+      {peek && <PickPeek x={peek} onClose={() => setPeek(null)} />}
       {!rec.done && <p className="dim sim-note">If a player sits, his pick is void and the next one on the list (up to {rec.picks.length}) takes his place when the day is graded.</p>}
     </section>
+  );
+}
+
+/** The pick's row as it appears on the board (same columns); the portrait opens the full player page. */
+function PickPeek({ x, onClose }) {
+  const b = useContext(BoardCtx);
+  if (!b) return null;
+  const { D, columns, ctx, onOpenPlayer } = b;
+  const raw = D.bookRows.find(r => String(r.pid) === String(x.pid) && r.cat === x.cat && r.line === x.line && r.game === x.gid);
+  const row = raw ? { ...calcRow(D, raw, x.side), side: x.side } : null;
+  const P = D.players[x.pid] || {};
+  return (
+    <div className="peek" role="dialog" aria-label={`${x.n} board row`}>
+      <div className="peek-h">
+        <button type="button" className="peek-photo" onClick={() => raw && onOpenPlayer(raw.key, x.side)}
+          title="Open his full player page">
+          {P.img ? <img src={P.img} alt="" onError={e => (e.currentTarget.style.visibility = "hidden")} /> : <span>{x.n[0]}</span>}
+          <small>open page ›</small>
+        </button>
+        <b>{x.n}</b> <span className="dim">{x.side === "over" ? "Over" : "Under"} {x.line} {LEG_CAT[x.cat] || x.cat}</span>
+        <button type="button" className="x" onClick={onClose} aria-label="Close">✕</button>
+      </div>
+      {row ? (
+        <div className="wrap peek-wrap">
+          <table>
+            <thead><tr>{columns.filter(c => c.k !== "leg").map(c => <th key={c.k}>{c.l}</th>)}</tr></thead>
+            <tbody><tr className="row">{columns.filter(c => c.k !== "leg").map(c => <Fragment key={c.k}>{c.td(row, ctx)}</Fragment>)}</tr></tbody>
+          </table>
+        </div>
+      ) : <p className="dim">This line is no longer on the board.</p>}
+    </div>
   );
 }
 

@@ -648,3 +648,15 @@
 .nba-root .pp-odds small { color: var(--muted); font-size: 11px; }
 .nba-root .pp-who .tlogo { width: 34px; height: 34px; }
 .nba-root .pp-bar { cursor: pointer; }
+
+.nba-root .linkname { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-decoration: underline dotted #6b6a64; text-underline-offset: 3px; }
+.nba-root .peek { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); width: min(1400px, 96vw); z-index: 70;
+  background: var(--panel); border: 1px solid var(--gold, #c8aa6e); border-radius: 10px; padding: 10px 12px 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); }
+.nba-root .peek-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.nba-root .peek-h .x { margin-left: auto; }
+.nba-root .peek-photo { display: flex; flex-direction: column; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; cursor: pointer; color: inherit; }
+.nba-root .peek-photo img { width: 64px; height: 47px; object-fit: cover; }
+.nba-root .peek-photo small { color: var(--gold, #c8aa6e); font-size: 10px; }
+.nba-root .peek-photo:hover { border-color: var(--gold, #c8aa6e); }
+.nba-root .peek-wrap { overflow-x: auto; }
+.nba-root .pp-overlay { z-index: 80; }

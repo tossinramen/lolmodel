@@ -200,12 +200,17 @@ function Board({ D }) {
   // survives a filter change that drops the row off the table - it closes
   // only from its X.
   const lastOpen = useRef(null);
+  const [openSide, setOpenSide] = useState(null);       // side for a row opened from Top Picks
   const openRow = useMemo(() => {
     if (!openKey) return (lastOpen.current = null);
-    const r = rows.find(x => x.key === openKey);
+    let r = rows.find(x => x.key === openKey);
+    if (!r) {                                            // opened from Top Picks: may be filtered off the table
+      const raw = D.bookRows.find(x => x.key === openKey);
+      if (raw) r = { ...calcRow(D, raw, openSide || side), side: openSide || side };
+    }
     if (r) lastOpen.current = r;
     return lastOpen.current && lastOpen.current.key === openKey ? lastOpen.current : null;
-  }, [rows, openKey]);
+  }, [rows, openKey, D, openSide, side]);
 
   // Append the next chunk as the bottom comes into view, and close any open
   // markets popover - it is anchored to a row that has just moved.
@@ -283,7 +288,8 @@ function Board({ D }) {
       {markets && <MarketsPopover row={markets.row} rect={markets.rect} side={markets.row.side || side} onClose={closeMarkets} />}
       {scoreInfo && <ScoreInfo onClose={() => setScoreInfo(false)} />}
       {injOpen && <InjuryPanel D={D} onClose={() => setInjOpen(false)} />}
-      {simMode && <SimsPanel key={simMode} mode={simMode} sport={D.sp.sport} onClose={() => setSimMode(null)} />}
+      {simMode && <SimsPanel key={simMode} mode={simMode} sport={D.sp.sport} onClose={() => setSimMode(null)}
+        board={{ D, columns: shown, ctx, onOpenPlayer: (key, sd) => { setOpenSide(sd); setOpenKey(key); } }} />}
       {h2h && <H2HPanel D={D} row={h2h} onClose={() => setH2H(null)} />}
       {openRow && D.sp.sport === "nba" && (
         <PlayerPage key={openRow.key} D={D} row={openRow} side={openRow.side || side} sim={sim} simMin={simMin} simGames={simGames}
