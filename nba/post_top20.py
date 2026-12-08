@@ -1,4 +1,4 @@
-"""Post the day's NBA Top 20 sims (top 5 highlighted) to Discord as the bet-tracker bot.
+"""Post the day's NBA prop card (top 5 highlighted) to Discord as the bet-tracker bot.
 
     python nba/post_top20.py              # post today's list (edits the earlier post if the picks changed)
     python nba/post_top20.py --dry-run    # print the message instead of sending it
@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "nba"))
 from nbasim.seal import unseal  # noqa: E402
+from nbasim.top20 import counted  # noqa: E402
 
 CHANNEL_DEFAULT = "1571908193104302131"
 TOP20 = "lol-site/public/nba_top20.json"
@@ -66,24 +67,21 @@ def decimal(o):
     return None if not o else 1 + (o / 100 if o > 0 else 100 / -o)
 
 
-def counted(rec):
-    """The day's 20 as graded: voids drop out and the spares move up (same as nbasim.top20.counted)."""
-    return [x for x in rec["picks"] if x.get("result") != "V"][:20]
-
-
-def record(log, before):
-    """Top 5 / top 20 record and profit at $100 a pick over graded days before `before`."""
-    out = {5: [0, 0, 0.0], 20: [0, 0, 0.0]}
+def record(log, before, limit):
+    """Track the first five picks and the full published card at the posted odds."""
+    out = {n: [0, 0, 0.0] for n in (5, limit)}
     last = None
     for d, rec in sorted(log["days"].items()):
         if d >= before or rec.get("invalid"):
             continue
-        xs = [x for x in counted(rec) if x.get("result") in ("W", "L")]
-        if not xs:
+        xs = counted(rec)
+        if not xs or not all(x.get("result") for x in xs):
             continue
-        last = (d, {n: sum(x["result"] == "W" for x in xs[:n]) for n in (5, 20)}, {n: len(xs[:n]) for n in (5, 20)})
-        for n in (5, 20):
-            for x in xs[:n]:
+        settled = {n: [x for x in xs[:n] if x["result"] in ("W", "L")] for n in out}
+        last = (d, {n: (sum(x["result"] == "W" for x in bets), sum(x["result"] == "L" for x in bets))
+                    for n, bets in settled.items()})
+        for n, bets in settled.items():
+            for x in bets:
                 win = x["result"] == "W"
                 out[n][0 if win else 1] += 1
                 out[n][2] += 100 * (decimal(x["o"]) - 1) if win and x.get("o") else (0 if win else -100)
@@ -97,30 +95,33 @@ def line(i, x):
     away, home = x["gid"].split("_")[1:3]
     opp = home if team == away else away
     txt = (f"{i}. {x['n']} ({team} vs {opp}) | {side} {x['line']} {CAT.get(x['cat'], x['cat'])} | "
-           f"sims {100 * x['p']:.0f}%" + (f" | {d:.2f}" if d else ""))
+           f"sims {100 * x['p']:.0f}%" + (f" | {d:.2f}" if d else "") + (f" {x['book']}" if x.get("book") else ""))
     return f"**{txt}**" if i <= 5 else txt
 
 
 def build(log, day):
     rec = log["days"][day]
-    picks = [x for x in rec["picks"] if x.get("result") != "V"][:20]
+    picks = counted(rec)
+    limit = rec.get("limit", 20)
     when = datetime.strptime(day, "%Y-%m-%d").strftime("%a %b %d").replace(" 0", " ")
     top5 = "\n".join(line(i + 1, x) for i, x in enumerate(picks[:5]))
     rest = "\n".join(line(i + 6, x) for i, x in enumerate(picks[5:]))
-    tot, last = record(log, day)
+    tot, last = record(log, day, limit)
     rec_txt = "  |  ".join(
         f"Top {n}: {w}-{l} ({w / max(w + l, 1):.1%}), {'+' if p >= 0 else '-'}${abs(p):,.0f} at $100/pick"
         for n, (w, l, p) in tot.items() if w + l)
-    desc = (f"__**TOP 5**__\n{top5}\n\n__**6 to 20**__\n{rest}\n\n"
-            "Odds are decimal (payout per $1, stake included). One pick per player, main lines only.")
+    desc = f"__**TOP 5**__\n{top5}" if picks else "No picks cleared the model's expected-return cutoff."
+    if rest:
+        desc += f"\n\n__**6 to {len(picks)}**__\n{rest}"
+    desc += "\n\nDecimal odds include the stake. One pick per player, main lines only."
     fields = []
     if last:
-        d, w, n = last
+        d, by_limit = last
         fields.append({"name": f"Last slate ({datetime.strptime(d, '%Y-%m-%d'):%b %d})".replace(" 0", " "),
-                       "value": f"Top 5: {w[5]}-{n[5] - w[5]}  |  Top 20: {w[20]}-{n[20] - w[20]}", "inline": False})
+                       "value": "  |  ".join(f"Top {n}: {w}-{l}" for n, (w, l) in by_limit.items()), "inline": False})
     if rec_txt:
         fields.append({"name": "Season record", "value": rec_txt, "inline": False})
-    return {"embeds": [{"title": f"NBA Top 20 Sims | {when}", "description": desc[:4096], "color": 0xF0A030,
+    return {"embeds": [{"title": f"NBA Top {limit} Picks | {when}", "description": desc[:4096], "color": 0xF0A030,
                         "fields": fields, "footer": {"text": f"Picked {rec.get('made', '')} | 5,000 sims per game"}}]}
 
 

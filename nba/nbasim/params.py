@@ -12,11 +12,8 @@ SHRINK = {"fg2": (0.535, 80.0), "fg3": (0.360, 120.0), "ft": (0.780, 40.0)}   # 
 COLS = ["MIN", "PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "AST", "STL", "BLK", "TOV"]
 PRIOR_MIN, PRIOR_FADE = 120.0, 15
 # Minutes only: weight of games from before his last long layoff (an off-season, a long injury)
-# once he has played since. Roles reset over a summer; at 1.0 (the sims' setting so far) last
-# season's role still outweighs this one's ten games in. Scored on 2024-25 and 2025-26, 0.07
-# cuts the minutes miss 17% in a player's first five games back and 6% in games 6-15, and
-# changes nothing later (nbadfs sets 0.07; the prop sims keep 1.0 until re-fit with it).
-PREV_SEASON_W = 1.0
+# once he has played since. Cached 2024-27 games show lower minutes MAE with this decay.
+PREV_SEASON_W = 0.07
 LAYOFF_DAYS = 75
 
 
@@ -26,7 +23,9 @@ class PlayerBook:
     def __init__(self, P):
         p = P[P.MIN > 0].sort_values("GAME_DATE")
         p = p.assign(_day=pd.to_datetime(p.GAME_DATE).to_numpy().astype("datetime64[D]").astype(np.int64))
-        self.league = p[COLS].sum().to_numpy(dtype=float) / p.MIN.sum()     # per-minute, MIN -> 1
+        daily = p.groupby("GAME_DATE", sort=True)[COLS].sum()
+        self.league_dates = daily.index.to_numpy()
+        self.league_totals = np.vstack((np.zeros(len(COLS)), daily.cumsum().to_numpy(dtype=float)))
         self.h, self.stretch = {}, {}
         for pid, g in p.groupby("PLAYER_ID"):
             self.h[pid] = (g.GAME_DATE.to_numpy(), g[COLS].to_numpy(dtype=float), g.TEAM_ABBREVIATION.to_numpy())
@@ -45,7 +44,11 @@ class PlayerBook:
         age = np.arange(len(X))[::-1]
         w = 0.5 ** (age / GAME_HL)
         s = (X * w[:, None]).sum(axis=0)
-        s = s + self.league * PRIOR_MIN * max(0.0, 1 - len(X) / PRIOR_FADE)
+        if len(X) < PRIOR_FADE:
+            date_index = np.searchsorted(self.league_dates, d, side="left")
+            league_total = self.league_totals[date_index]
+            league_rate = league_total / max(league_total[0], 1)
+            s += league_rate * PRIOR_MIN * (1 - len(X) / PRIOR_FADE)
         c = dict(zip(COLS, s))
         mins = max(c["MIN"], 1.0)
         fta_trip = max(c["FTA"] - P_AND1 * c["FGM"], 0.0) / 2

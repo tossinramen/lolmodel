@@ -126,9 +126,11 @@ def summarize(g, scores, stats, meta, props, market, names, pos):
                 # the chance the board colours by: sims blended with the price (props_bt.py), P/R/A stats only
                 p = (PL.blend(over, PL.calibrate(pr["cat"], over), PL.dec(best), PL.BOOKS.get(best_b, "fanduel"), pr["cat"])
                      if best is not None and pr["cat"] in PL.LEG_CATS else None)
-                offers.append({"cat": pr["cat"], "line": pr["line"], "over": round(over, 4),
-                               "main": bool(pr.get("main")), "med": float(np.median(x)),
-                               "best_o": best, "p": None if p is None else round(p, 4)})
+                offer = {"cat": pr["cat"], "line": pr["line"], "over": round(over, 4), "main": bool(pr.get("main")),
+                         "med": float(np.median(x)), "best_o": best, "p": None if p is None else round(p, 4)}
+                if pr["line"] % 1 == 0:
+                    offer["push"] = round(float((x == pr["line"]).mean()), 4)
+                offers.append(offer)
             players.append({"pid": str(pid), "n": names.get(str(pid), str(pid)), "t": side.team, "p": pos.get(str(pid), ""),
                             "min": round(m_play, 1), "plays": round(plays, 3), "s": line, "props": offers})
         team[side.team] = {c: round(float(v.mean()), 1) for c, v in tot.items()}
@@ -187,7 +189,8 @@ def build_slate(board, P, T, L, book, only=None, p_force=None):
                 "roster": roster, "inj": inj, "starters": set(), "p_play": {}, "tag": {}}
     cur = P[(P.SEASON == data.CURRENT) & (P.MIN > 0)]
     played_in = cur.groupby("GAME_ID").PLAYER_ID.apply(set).to_dict()
-    season_games = {t: x.sort_values("GAME_DATE").GAME_ID.unique().tolist() for t, x in cur.groupby("TEAM_ABBREVIATION")}
+    team_games = cur[["TEAM_ABBREVIATION", "GAME_DATE", "GAME_ID"]].drop_duplicates().sort_values("GAME_DATE")
+    season_games = {t: list(zip(x.GAME_DATE, x.GAME_ID)) for t, x in team_games.groupby("TEAM_ABBREVIATION")}
     # Rotowire's expected lineups: the five starters play; listed players carry a play chance
     by_name = {(p["t"], norm_name(p["n"])): int(pid) for pid, p in board["players"].items()}
     starters, lineup_pct = set(), {}
@@ -202,14 +205,14 @@ def build_slate(board, P, T, L, book, only=None, p_force=None):
                 if k < 5 and (pl.get("pct") or 0) >= 50:
                     starters.add(pid)
 
-    def rotation_chance(pid, team, recent):
+    def rotation_chance(pid, date, recent):
         """How likely he gets into the game at all (coach's decision, not injury)."""
         if pid in starters:
             return 1.0
         if len(recent) >= 3:                       # this season's own record
             share = sum(pid in played_in.get(g_, ()) for g_ in recent) / len(recent)
             return max(share, 0.1)
-        r_ = book.rates(pid, games_meta[0]["date"])
+        r_ = book.rates(pid, date)
         if r_ is None:
             return 0.5                             # rookie / no NBA games yet
         m = r_["min"]
@@ -219,10 +222,10 @@ def build_slate(board, P, T, L, book, only=None, p_force=None):
         d = gm["date"]
         pp, mo, spot = {}, {}, set()
         for team in (gm["home"], gm["away"]):
-            recent = season_games.get(team, [])[-5:]
+            recent = [gid for played_date, gid in season_games.get(team, []) if played_date < d][-5:]
             for pid in roster.get(team, []):
                 tag[pid] = min(inj.get(pid, 1.0), lineup_pct.get(pid, 1.0))      # the report's chance alone
-                pp[pid] = tag[pid] * rotation_chance(pid, team, recent)
+                pp[pid] = tag[pid] * rotation_chance(pid, d, recent)
                 if pid in starters:
                     # a fill-in starter (usual role under 26 min) plays ~0.30 x his usual + 19.7 on
                     # average (2,000+ official starts, 2024-26), but it swings a lot - widen his spread

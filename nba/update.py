@@ -65,6 +65,20 @@ def load_bbref():
     return players, logs, positions
 
 
+def load_offers(today):
+    offers = books.fetch_all()
+    if not any(o["main"] and build.et_date(o["tipoff"]) == today.isoformat() for o in offers):
+        print("No main prop lines for today's slate. Retrying the books in 30 seconds.", flush=True)
+        time.sleep(30)
+        retry = books.fetch_all()
+        def book_game(offer):
+            return offer["book"], build.et_date(offer["tipoff"]), offer["away"], offer["home"]
+
+        refreshed = {book_game(o) for o in retry}
+        offers = [o for o in offers if book_game(o) not in refreshed] + retry
+    return offers
+
+
 def main():
     sys.stdout.reconfigure(errors="replace")  # Windows consoles choke on accented names
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -101,7 +115,7 @@ def main():
     offers = []
     if not args.no_props:
         print("Prop lines...")
-        offers = books.fetch_all()
+        offers = load_offers(today) if any(g["date"] == today.isoformat() for g in schedule) else books.fetch_all()
 
     # Today's lineups and the injury report. Best-effort: a Rotowire hiccup
     # must not cost us the whole refresh.

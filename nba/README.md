@@ -250,8 +250,8 @@ On the games with stored sportsbook prices, pulling the sims to the prop lines (
 from 7.85 to 7.75 (79 games, 2024-25, at full weight). Players the books leave unpriced run
 about 8% under a projection of 14+, so those are scaled down. One input came out of this
 work: the sims' minutes counted last season's games too heavily once a new season starts
-(`params.PREV_SEASON_W`, 0.07 here; the prop sims still use 1.0) - fixing it cut the minutes
-miss 17% in a player's first five games of a season and is most of why the sims beat 7.52.
+(`params.PREV_SEASON_W`, now 0.07 for both DFS and props). The lower weight cut early-season
+minutes error in the DFS backtest and in the prop minutes replay in `SIMS_REVIEW.md`.
 
 What it is not: a promise. "sim return" in the report is the model grading itself and is only
 good for ranking lineups; contests take ~15% off the top; and the field's ownership is modelled,

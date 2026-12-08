@@ -65,6 +65,16 @@ def all_sealed():
     return bad
 
 
+def capture_late_prices():
+    try:
+        from nbasim.prop_prices import capture
+        count = capture()
+        if count:
+            log(f"captured late pre-tip prop prices for {count} game/book boards")
+    except Exception as e:
+        log(f"late prop capture failed ({type(e).__name__}): {e}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--force", action="store_true")
@@ -74,7 +84,10 @@ def main():
     today = now.strftime("%Y-%m-%d")
     state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
     if state.get(today) in ("pushed", "manual", "no games") and not args.force:
-        return 0                     # the task fires every 15 min; stay quiet once the day is handled
+        if state[today] != "no games":
+            capture_late_prices()
+        return 0
+    first = None
     if not args.force:
         # run about LEAD before the day's first tip-off (bet-tracker posts 60 min before it)
         first = first_tip(today)
@@ -110,6 +123,11 @@ def main():
     bad = all_sealed()
     if bad:
         log(f"NOT committing: unsealed files {bad}")
+        return 1
+    board = json.loads((ROOT / PATHS[0]).read_text(encoding="utf-8"))
+    if (first is not None or any(g["date"] == today for g in board["games"])) and not any(
+            p["main"] and p["game"].startswith(today + "_") for p in board["props"]):
+        log("No main prices for today's games. The next scheduled run will retry.")
         return 1
 
     # pick up commits made on GitHub (e.g. the LoL patch bot) before adding ours; fast-forward only touches

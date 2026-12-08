@@ -1,5 +1,6 @@
 nba_api>=1.11
 pandas>=2.2,<3
+scipy>=1.10
 requests
 beautifulsoup4
 lxml

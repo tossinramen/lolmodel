@@ -3,8 +3,7 @@
     python nba/post_history.py --dry-run    # print what would be posted, save the chart, send nothing
     python nba/post_history.py              # post it
 
-Same numbers as bet-tracker's daily tracker: 1u flat per pick at the logged price, win = (decimal - 1)u,
-loss = -1u, push (player left before the 2nd half and the pick lost) = 0u; voids drop out and the next pick counts.
+Settled at 1u per posted pick using the logged prices and box scores.
 Token: DISCORD_TOKEN from ../bet-tracker/.env (never printed). Channel: the picks channel (post_top20.py default).
 """
 import argparse
@@ -24,7 +23,7 @@ from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from post_top20 import API, config, load_log  # noqa: E402
+from post_top20 import API, config, counted, load_log  # noqa: E402
 
 TOP = 5
 
@@ -38,8 +37,8 @@ def history(log, before=None):
     for day, rec in sorted(log["days"].items()):
         if rec.get("invalid") or (before and day >= before):
             continue
-        xs = [x for x in rec["picks"] if x.get("result") != "V"][:TOP]
-        if not xs or any(x.get("result") not in ("W", "L", "P") for x in xs):
+        xs = counted(rec)[:TOP]
+        if not xs or any(x.get("result") not in ("W", "L", "P", "V") for x in xs):
             continue
         u = sum(decimal(x.get("o")) - 1 if x["result"] == "W" else -1.0 if x["result"] == "L" else 0.0 for x in xs)
         total += u
@@ -106,8 +105,7 @@ def main():
                                                            f"**{rows[-1]['total']:+.2f}u** over {len(rows)} nights "
                                                            f"({sum(r['units'] > 0 for r in rows)} up)"}],
              "image": {"url": "attachment://nba_top5_history.png"},
-             "footer": {"text": "1u flat per pick at the posted price | record is W-L-push; a player who leaves "
-                                "before the 2nd half and would have lost is a push (0u)"}}
+             "footer": {"text": "1u per posted pick | record is W-L-push | DNPs are void"}}
     png = chart(rows)
     if args.dry_run:
         out = Path(__file__).resolve().parent / "data" / "nba_top5_history.png"

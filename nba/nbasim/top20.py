@@ -1,14 +1,8 @@
-"""The day's top 20 sims: the board's Sim column, one pick per player, points/rebounds/assists only.
+"""Rank the day's main-line NBA props by blended expected value, one per player.
 
-Rules (same as the hand-graded check in Oct 2026):
-  - main lines only, and only a side some book actually prices (alt ladders are over-only);
-  - pts, reb, ast and their combos (pr, pa, ra, pra) - no threes, steals, blocks;
-  - each prop on the side the sims favour, ranked by the sims' chance for that side;
-  - one pick per player (their highest-rated one).
-
-Logged to lol-site/public/nba_top20.json (sealed), a day's list frozen at its first tip-off,
-graded from the box scores. A player who sits is void and the next one up takes the spot, so
-a graded day still counts 20 - the log keeps SPARE extra picks for that.
+The site shows the v2 Top 20 and the first two v3 singles. The sealed log
+freezes at the first tip-off. Cards are graded from box scores at the listed
+prices. DNPs are void and exact ties push.
 
     python -m nbasim.top20 --grade       # grade finished days (past.py does this too)
     python -m nbasim.top20 --backfill    # rebuild earlier days from the committed sims + boards
@@ -25,7 +19,9 @@ from nbaprops import config
 from . import data
 
 LOG_JSON = config.ROOT.parent / "lol-site" / "public" / "nba_top20.json"
-TOP, SPARE = 20, 10
+TOP = 20
+CARD_SIZE = 10
+TOP_TWO = 2
 CATS = ("pts", "reb", "ast", "pr", "pa", "ra", "pra")
 # Top Picks rules (Dec 2026, from the Oct 21 - Nov 30 replay; Top 5 +18.9u -> about +26u):
 H2H_RED = 0.35       # skip an over when the player went over this line in <= 35% of his games vs this opponent
@@ -56,19 +52,6 @@ def blended(p_sim, p_price):
     return 1 / (1 + math.exp(-z))
 
 
-def _team_spreads(date):
-    """{team: spread for that team (+ = favoured)} for `date`, from the ESPN lines the update just pulled."""
-    import pandas as pd
-    path = data.CACHE / f"lines_{data.CURRENT}.parquet"
-    if not path.exists():
-        return {}
-    L = pd.read_parquet(path)
-    out = {}
-    for r in L[(L.date == date) & L.home_line.notna()].itertuples():
-        out[r.home], out[r.away] = -float(r.home_line), float(r.home_line)
-    return out
-
-
 def _over_rate_vs(board, pid, cat, line, opp, date):
     """(share of his earlier games vs `opp` that went over `line`, games), from the board's game logs."""
     if not board or not opp:
@@ -88,67 +71,88 @@ def _avg_minutes(board, pid, date, n=10):
     return sum(mins) / len(mins) if mins else None
 
 
-def picks_for(games, props, date, board=None):
+def picks_for(games, props, date, board=None, *, h2h_cutoff=H2H_RED, version="v3"):
+    return rank_picks(candidates_for(games, props, date, board, h2h_cutoff=h2h_cutoff, version=version))
+
+
+def candidates_for(games, props, date, board=None, *, h2h_cutoff=H2H_RED, version="v3"):
     """Ranked picks for one date. games: sims "games" (players with props); props: board.json props;
     board: the whole board.json (for head-to-head logs) - without it the H2H rule is skipped."""
-    spreads = _team_spreads(date)
-    sim, who = {}, {}
+    if version not in ("v2", "v3"):
+        raise ValueError(f"Unknown Top Picks version {version!r}")
+    v3 = version == "v3"
+    sim, who, spreads = {}, {}, {}
     for g in games:
         if g["date"] != date:
             continue
+        gid = g["id"]
+        spread = (g.get("market") or {}).get("spread")
+        if spread is not None:
+            spreads[gid, g["home"]] = spread
+            spreads[gid, g["away"]] = -spread
         for p in g["players"]:
             # a player the sims don't expect to play (out / doubtful / outside the rotation) has
             # meaningless lines - his sims are mostly zeros, so every under reads ~100% (11/14 Klay)
             if p.get("plays", 1.0) < 0.9:
                 continue
-            who[str(p["pid"])] = (p["n"], p["t"])
+            who[gid, str(p["pid"])] = (p["n"], p["t"])
             for o in p["props"]:
-                sim[(str(p["pid"]), o["cat"], o["line"])] = o
+                sim[gid, str(p["pid"]), o["cat"], o["line"]] = o
     rows = []
     for r in props:
-        if not r["game"].startswith(date) or not r.get("main") or r["cat"] not in CATS or r["cat"] in SKIP_CATS:
+        if not r["game"].startswith(date) or not r.get("main") or r["cat"] not in CATS or (v3 and r["cat"] in SKIP_CATS):
             continue
-        o = sim.get((str(r["pid"]), r["cat"], r["line"]))
+        gid, pid = r["game"], str(r["pid"])
+        o = sim.get((gid, pid, r["cat"], r["line"]))
         if o is None:
             continue
-        side = "over" if o["over"] >= 0.5 else "under"
+        push = o.get("push", 0)
+        if push >= 1:
+            continue
+        p_over = min(o["over"] / (1 - push), 1)
+        side = "over" if p_over >= 0.5 else "under"
         books = [b for b in r.get("books", []) if b.get("b") in ("FD", "DK")]
-        prices = [b[side[0]] for b in books if b.get(side[0]) is not None]
+        prices = [(b[side[0]], b["b"]) for b in books if b.get(side[0])]
         if not prices:
             continue
-        bo = max([b["o"] for b in books if b.get("o") is not None], default=None)
-        bu = max([b["u"] for b in books if b.get("u") is not None], default=None)
+        price, book = max(prices)
+        bo = max([b["o"] for b in books if b.get("o")], default=None)
+        bu = max([b["u"] for b in books if b.get("u")], default=None)
         if bo is not None and bu is not None:
             imp_over = (1 / _dec(bo)) / (1 / _dec(bo) + 1 / _dec(bu))      # no-vig
         else:
             imp_over = (1 / _dec(bo)) * 0.955 if bo is not None else 1 - (1 / _dec(bu)) * 0.955
-        p_side = o["over"] if side == "over" else 1 - o["over"]
+        p_side = p_over if side == "over" else 1 - p_over
         pb = blended(p_side, imp_over if side == "over" else 1 - imp_over)
-        ev = pb * _dec(max(prices)) - 1
-        pid = str(r["pid"])
-        n, t = who.get(pid, (pid, ""))
+        ev = (1 - push) * (pb * _dec(price) - 1)
+        n, t = who[gid, pid]
         h_rate, h_n = _over_rate_vs(board, pid, r["cat"], r["line"], r.get("opp"), date)
-        if side == "over" and h_rate is not None and h_rate <= H2H_RED:
+        if side == "over" and h2h_cutoff is not None and h_rate is not None and h_rate <= h2h_cutoff:
             continue                                  # he usually goes under vs this team: skip the over
-        if side == "over" and r["cat"] in SKIP_OVER_CATS:
-            continue
-        am = _avg_minutes(board, pid, date)
-        if side == "over" and am is not None and SHAKY_MIN[0] <= am < SHAKY_MIN[1]:
-            continue                                  # shaky role: one minutes cut and the over is dead
-        spread = spreads.get(t)
+        if side == "over" and v3:
+            if r["cat"] in SKIP_OVER_CATS:
+                continue
+            am = _avg_minutes(board, pid, date)
+            if am is not None and SHAKY_MIN[0] <= am < SHAKY_MIN[1]:
+                continue
+        spread = spreads.get((gid, t))
         flags = ["big_dog"] if side == "over" and spread is not None and spread <= -BIG_DOG else []
         rows.append({"pid": pid, "n": n, "t": t, "gid": r["game"], "cat": r["cat"], "line": r["line"], "side": side,
-                     "p": round(o["over"] if side == "over" else 1 - o["over"], 4), "med": o.get("med"),
-                     "o": max(prices), "spread": spread,
+                     "p": round(p_side, 4), "med": o.get("med"),
+                     "o": price, "book": book, "spread": spread,
                      "h2h": None if h_rate is None else round(h_rate if side == "over" else 1 - h_rate, 3), "h2h_n": h_n,
                      "flags": flags, "pb": round(pb, 4), "ev": round(ev, 4)})
-    rows.sort(key=lambda x: (bool(x["flags"]), -x["ev"]))   # best blended value first; flagged picks go last
+    return rows
+
+
+def rank_picks(rows):
+    rows = sorted(rows, key=lambda x: (bool(x["flags"]), -x["ev"]))
     seen, out = set(), []
     for x in rows:
         if x["pid"] not in seen:
             seen.add(x["pid"])
             out.append(x)
-        if len(out) == TOP + SPARE:
+        if len(out) == TOP:
             break
     return out
 
@@ -165,62 +169,41 @@ def _read():
 
 
 def _write(j):
+    from .seal import password, seal_bytes
+
     j["days"] = dict(sorted(j["days"].items()))
     tmp = LOG_JSON.with_suffix(".tmp")
-    tmp.write_text(json.dumps(j, separators=(",", ":")), encoding="utf-8")
+    raw = json.dumps(j, separators=(",", ":")).encode()
+    tmp.write_text(json.dumps(seal_bytes(raw, password()), separators=(",", ":")), encoding="utf-8")
     tmp.replace(LOG_JSON)
-    from .seal import seal_file
-    seal_file(LOG_JSON)
 
 
 def log_picks(games, props, tipoffs, made=None, board=None):
     """Record each date's picks; a date already under way keeps the list it had at its first tip-off."""
     now = datetime.now(timezone.utc)
     j = _read()
+    priced = {p["game"].split("_", 1)[0] for p in props if p.get("main")}
     for d in sorted({g["date"] for g in games}):
-        if any(t <= now for gid, t in tipoffs.items() if gid.startswith(d)):
+        tips = [t for gid, t in tipoffs.items() if gid.startswith(d + "_")]
+        if d not in priced or not tips or min(tips) <= now:
             continue
-        picks = picks_for(games, props, d, board)
-        if picks:
-            j["days"][d] = {"made": made or datetime.now(config.ET).strftime("%Y-%m-%d %I:%M %p ET"), "picks": picks,
-                            "rules": "toppicks-v3"}
+        ranked = picks_for(games, props, d, board)
+        v2 = picks_for(games, props, d, board, version="v2")
+        picks = [p for p in ranked if p["ev"] > 0][:CARD_SIZE]
+        j["days"][d] = {"made": made or now.astimezone(config.ET).strftime("%Y-%m-%d %I:%M %p ET"),
+                        "asof": now.isoformat(), "picks": picks, "shadow": ranked, "v2": v2,
+                        "rules": "toppicks-v3", "limit": CARD_SIZE}
     _write(j)
     return j
 
 
-EARLY_MAX_MIN = 20          # only picks with this many minutes or fewer are checked for an early exit
-_ESPN_ABBR = {"GSW": "GS", "NOP": "NO", "SAS": "SA", "NYK": "NY", "UTA": "UTAH", "WAS": "WSH"}
-_espn_cache = {}
-
-
-def _espn(url):
-    import urllib.request
-    if url not in _espn_cache:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        _espn_cache[url] = json.loads(urllib.request.urlopen(req, timeout=30).read())
-    return _espn_cache[url]
-
-
-def _name_key(n):
-    import unicodedata
-    n = unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode().lower().replace(".", "")
-    return " ".join(w for w in n.split() if w not in ("jr", "sr", "ii", "iii", "iv"))
-
-
-def _played_second_half(gid, name):
-    """True/False from ESPN play-by-play (any play after halftime naming the player), None if unknown."""
-    d, away, home = gid.split("_")
-    sb = _espn(f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={d.replace('-', '')}")
-    want = {_ESPN_ABBR.get(away, away), _ESPN_ABBR.get(home, home)}
-    ev = next((e for e in sb.get("events", [])
-               if {c["team"]["abbreviation"] for c in e["competitions"][0]["competitors"]} == want), None)
-    if ev is None:
-        return None
-    plays = _espn(f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={ev['id']}").get("plays")
-    if not plays:
-        return None
-    key = _name_key(name)
-    return any(p.get("period", {}).get("number", 0) >= 3 and key in _name_key(p.get("text", "")) for p in plays)
+def box_result(actual, line, side):
+    """Comparable box-score settlement without sportsbook-specific injury exceptions."""
+    if actual is None:
+        return "V"
+    if actual == line:
+        return "P"
+    return "W" if (actual > line) == (side == "over") else "L"
 
 
 def grade(P):
@@ -238,56 +221,51 @@ def grade(P):
     final = set(zip(dates, P.TEAM_ABBREVIATION))
     changed = False
     for rec in j["days"].values():
-        for x in rec["picks"]:
-            if x.get("result"):
-                if x["result"] in ("W", "L") and not x.get("early_checked"):
-                    changed |= _early_exit(x, box)
-                continue
+        for x in rec["picks"] + rec.get("shadow", []) + rec.get("v2", []):
             d, away, home = x["gid"].split("_")
             if (d, away) not in final or (d, home) not in final:
                 continue
             b = box.get((d, x["pid"]))
-            if b is None or not b["min"]:
-                x["result"] = "V"
-            else:
-                x["actual"] = int(b[x["cat"]])
-                x["result"] = "W" if (b[x["cat"]] > x["line"] if x["side"] == "over" else b[x["cat"]] < x["line"]) else "L"
-                _early_exit(x, box)
+            actual = int(b[x["cat"]]) if b is not None and b["min"] > 0 else None
+            result = box_result(actual, x["line"], x["side"])
+            if x.get("result") != result or x.get("actual") != actual:
+                if x.get("result") and x["result"] != result:
+                    x.setdefault("legacy_result", x["result"])
+                if x.get("note", "").startswith("left before the 2nd half"):
+                    x.pop("note")
+                if actual is None:
+                    x.pop("actual", None)
+                else:
+                    x["actual"] = actual
+                x["result"] = result
+                changed = True
+        done = all(x.get("result") for x in counted(rec))
+        if rec.get("done") != done:
+            rec["done"] = done
             changed = True
-        rec["done"] = all(x.get("result") for x in rec["picks"])
     if changed:
         _write(j)
     return j
 
 
-def _early_exit(x, box):
-    """Left before the second half (injury) and the pick lost -> PUSH. Returns True if x changed."""
-    d = x["gid"].split("_")[0]
-    b = box.get((d, x["pid"]))
-    if b is None or not b["min"] or b["min"] > EARLY_MAX_MIN:
-        x["early_checked"] = True
-        return True
-    try:
-        second = _played_second_half(x["gid"], x["n"])
-    except Exception:
-        return False                        # ESPN unreachable: try again next run
-    if second is None:
-        return False
-    x["early_checked"] = True
-    if not second and x["result"] == "L":       # a pick that won stays a win; only a loss becomes a push
-        x["result"] = "P"
-        x["note"] = f"left before the 2nd half ({int(b['min'])} min) - push"
-    return True
-
-
 def counted(rec):
-    """The day's top 20 as graded: voids drop out and the spares move up."""
-    return [x for x in rec["picks"] if x.get("result") != "V"][:TOP]
+    """The exact published card, including any picks that later voided."""
+    return rec["picks"][:rec.get("limit", TOP)]
+
+
+def site_cards(rec):
+    """Ranked singles shown on the site for a slate captured with both versions."""
+    if "v2" not in rec:
+        return {}
+    return {"v2 Top 20": rec["v2"], "v3 Top 2": rec["shadow"][:TOP_TWO]}
 
 
 # ------------------------------------------------------------------ backfill from git
 def _git(*a):
-    return subprocess.run(["git", "-C", str(config.ROOT.parent), *a], capture_output=True, check=True).stdout
+    root = config.ROOT.parent
+    git_dir = root / ".git"
+    repo = [f"--git-dir={git_dir}", f"--work-tree={root}"] if git_dir.is_dir() else ["-C", str(root)]
+    return subprocess.check_output(["git", *repo, *a])
 
 
 def _snap(h, path):
@@ -320,7 +298,7 @@ def backfill():
     j = _read()
     today = datetime.now(config.ET).strftime("%Y-%m-%d")
     for d, (when, h) in sorted(best.items()):
-        if d >= today:
+        if d >= today or (d in j["days"] and not j["days"][d].get("backfill")):
             continue
         sims, board = snaps[h]
         picks = picks_for(sims["games"], board["props"], d, board)
