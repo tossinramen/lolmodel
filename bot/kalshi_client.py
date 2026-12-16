@@ -36,7 +36,6 @@ LOL_SERIES = "KXLOLGAME"
 _MONTHS = {m: i for i, m in enumerate(
     ["JAN", "FEB", "MAR", "APR", "MAY", "JUN",
      "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], start=1)}
-# KXLOLGAME-<YY><MON><DD><HH><MM><teamcode>, e.g. KXLOLGAME-26JUL230500ALJDG
 _EVENT_RE = re.compile(r"KXLOLGAME-(\d{2})([A-Z]{3})(\d{2})(\d{2})(\d{2})(.+)")
 
 
@@ -71,12 +70,11 @@ class KalshiClient:
         if not self.key_id:
             raise ValueError("KALSHI_API_KEY_ID is not set (see .env.example)")
         self.base_url = (base_url or os.environ.get("KALSHI_API_BASE", DEMO_BASE)).rstrip("/")
-        self._base_path = urlsplit(self.base_url).path  # e.g. "/trade-api/v2"
+        self._base_path = urlsplit(self.base_url).path
         self._pk = self._load_key(private_key_pem)
         self.timeout = timeout
         self.session = requests.Session()
 
-    # ---- auth ---------------------------------------------------------------
     @staticmethod
     def _load_key(inline_pem=None):
         pem = inline_pem or os.environ.get("KALSHI_PRIVATE_KEY")
@@ -108,7 +106,6 @@ class KalshiClient:
             "Content-Type": "application/json",
         }
 
-    # ---- transport ----------------------------------------------------------
     @staticmethod
     def _clean_params(params):
         """Kalshi expects lowercase 'true'/'false' and no None values; requests
@@ -124,7 +121,7 @@ class KalshiClient:
 
     def _request(self, method, endpoint, params=None, body=None):
         """endpoint is the path AFTER the base, e.g. '/portfolio/balance'."""
-        sign_path = self._base_path + endpoint          # what the server signs
+        sign_path = self._base_path + endpoint
         headers = self._auth_headers(method, sign_path)
         url = self.base_url + endpoint
         r = self.session.request(method, url, headers=headers,
@@ -134,7 +131,6 @@ class KalshiClient:
             raise KalshiError(r.status_code, r.text)
         return r.json() if r.content else {}
 
-    # ---- portfolio (authed) -------------------------------------------------
     def get_balance(self):
         return self._request("GET", "/portfolio/balance")
 
@@ -171,7 +167,6 @@ class KalshiClient:
     def cancel_order(self, order_id):
         return self._request("DELETE", f"/portfolio/orders/{order_id}")
 
-    # ---- market data (public, but signed requests are fine) -----------------
     def get_exchange_status(self):
         return self._request("GET", "/exchange/status")
 
@@ -200,7 +195,6 @@ class KalshiClient:
         d = self.get_event(event_ticker, with_nested_markets=True)
         return d.get("markets") or d.get("event", {}).get("markets") or []
 
-    # ---- LoL convenience ----------------------------------------------------
     def list_lol_events(self, status=None, limit=100, cursor=None):
         """League of Legends game events (all statuses by default)."""
         return self.list_events(series_ticker=LOL_SERIES, status=status,

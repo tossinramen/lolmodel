@@ -31,10 +31,6 @@ span.mini-current-health {
     font-weight: 400;
 }
 
-/*
- HEADER IMAGES
-*/
-
 .live-game-stats-header-team-images {
     display: flex;
     align-items: center;
@@ -84,10 +80,6 @@ span.mini-current-health {
     padding: 0.30rem;
     filter: drop-shadow(0px 0px 0px #222);
 }
-
-/*
- HEADER STATUS
-*/
 
 .live-game-stats-header-status {
     margin-top: 1.5rem;
@@ -243,10 +235,6 @@ span.mini-current-health {
     }
 }
 
-/*
-Gold bar
-*/
-
 .live-game-stats-header-gold {
     margin: 1rem 0;
     display: flex;
@@ -260,9 +248,6 @@ Gold bar
     border-bottom: 4px solid var(--red);
 }
 
-/*
-Status dragons
-*/
 .live-game-stats-header-dragons {
     display: flex;
     min-height: 24px;
@@ -284,10 +269,6 @@ Status dragons
 .red-team>.dragon {
     margin-left: 0.75rem;
 }
-
-/*
- PLAYER
-*/
 
 .status-live-game-card {
     background: var(--card-color);
@@ -407,7 +388,6 @@ svg.player-champion {
 
 .player-stats,
 .footer-notes {
-    /*width: 64px;*/
     height: 28px;
     line-height: 28px;
     font-size: 12px;
@@ -451,10 +431,6 @@ svg.player-champion {
     width: 28px;
 }
 
-/*
-
- */
-
 .player-stats-items {
     height: 28px;
 
@@ -479,10 +455,6 @@ svg.player-champion {
     height: 26px;
     border-radius: 4px;
 }
-
-/*
-
- */
 
 .player-gold-positive {
     color: var(--green-positive);
@@ -514,10 +486,6 @@ svg.player-champion {
 .loading-game-image {
     width: 20%;
 }
-
-/*
-    Toast LiveAPIWatcher
-*/
 
 .toast-watcher {
     display: flex;
@@ -561,12 +529,7 @@ svg.player-champion {
     box-shadow: inset 0 1px 3px 1px rgb(0 0 0 / 50%);
 }
 
-/* .game-selector-item.completed {
-    background-color: var(--green);
-}*/
-
 .game-selector-item.unneeded {
-    /* background-color: var(--red); */
     pointer-events: none;
     opacity: 0.5;
 }

@@ -13,10 +13,8 @@ DFS_DIR = config.ROOT.parent / "dfs"
 OUT_DIR = DFS_DIR / "out"
 SLOTS = ["PG", "SG", "SF", "PF", "C", "G", "F", "UTIL"]
 CAP = 50_000
-# DraftKings' abbreviations where they differ from the board's
 DK_TEAM = {"NY": "NYK", "GS": "GSW", "SA": "SAS", "NO": "NOP", "PHO": "PHX", "UTAH": "UTA", "WSH": "WAS",
            "BRK": "BKN", "BK": "BKN", "CHO": "CHA"}
-# chance he plays, from the tag in DraftKings' Status column
 P_STATUS = {"O": 0.0, "OUT": 0.0, "IR": 0.0, "INJ": 0.0, "SUSP": 0.0, "D": 0.15, "DOUBTFUL": 0.15,
             "Q": 0.5, "GTD": 0.5, "DTD": 0.6, "P": 0.9, "PROBABLE": 0.9}
 GAME_RE = re.compile(r"^\s*(\w+)\s*@\s*(\w+)\s+(\d{1,2}/\d{1,2}/\d{4})\s+(\d{1,2}:\d{2}\s*[AP]M)", re.I)
@@ -93,7 +91,6 @@ def match(sl, board):
             pid = c[0] if len(c) == 1 else None
         pids.append(-1 if pid is None else pid)
     sl = sl.assign(pid=pids)
-    # two salary rows on one board player: keep the first (the better name match), unmatch the rest
     dup = sl.pid.ge(0) & sl.duplicated("pid", keep="first")
     sl.loc[dup, "pid"] = -1
     return sl

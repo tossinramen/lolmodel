@@ -27,24 +27,18 @@ import pandas as pd
 
 from .margin_data import load_epa, load_schedule
 
-# Rating settings (picked on 2019-2022 walk-forward, then frozen).
-HALF_LIFE = 10.0        # weeks: how fast old games fade
-CARRY = 0.55            # weight on last season's games relative to a same-age current one
-RIDGE = 6.0             # pull toward average, in "games" of evidence
-QB_K = 250.0            # dropbacks of evidence before a QB's own EPA counts fully
-QB_DECAY = 0.985        # per dropback-game, career QB rating fade
+HALF_LIFE = 10.0
+CARRY = 0.55
+RIDGE = 6.0
+QB_K = 250.0
+QB_DECAY = 0.985
 PLAYS_PER_GAME = 62.0
 DROPBACKS = 36.0
 FEATURES = ["f_pass", "f_rush", "f_pts", "f_qb", "f_rest", "hfa"]
-# The projection the picks use: the model's margin pulled 40% toward a
-# pick'em. Chosen on 2019-24 (ATS vs closing lines: 1.0 -> 49.9%, 0.8 -> 51.0%,
-# 0.6 -> 51.5%, 0.4 -> 51.4%); held out, 2025 went 52.5% and 2026 wks 1-6 60.9%.
-# It leans to underdogs, which cover a little over half the time long-run.
 SHRINK = 0.6
-SD_MARGIN = 13.5        # spread of real margins around a projection (for win odds)
+SD_MARGIN = 13.5
 
 
-# ------------------------------------------------------------------ team games
 def team_games(epa, sched):
     """One row per team per game: offensive EPA/play (pass, rush), points, starter QB."""
     p = epa[epa.play_type.isin(["pass", "run"]) & epa.epa.notna() & (epa.qb_kneel != 1) & (epa.qb_spike != 1)]
@@ -54,7 +48,6 @@ def team_games(epa, sched):
     off = g.groupby(["game_id", "posteam"]).agg(
         pass_epa=("pass_epa", "mean"), rush_epa=("rush_epa", "mean"),
         n_pass=("pass_epa", "count"), n_rush=("rush_epa", "count")).reset_index()
-    # starter = most dropbacks; his EPA per dropback over the whole game (all plays)
     qb = p[(p.qb_dropback == 1) & p.passer_player_id.notna()]
     qbg = qb.groupby(["game_id", "posteam", "passer_player_id"]).agg(n=("epa", "size"), e=("epa", "sum")).reset_index()
     starters = qbg.sort_values("n").groupby(["game_id", "posteam"]).tail(1)
@@ -71,7 +64,6 @@ def team_games(epa, sched):
     return tg.sort_values(["gameday", "game_id", "home"]).reset_index(drop=True)
 
 
-# ------------------------------------------------------------------ ratings
 def _weights(prior, season, week_index):
     ago = week_index - prior.widx.to_numpy()
     w = 0.5 ** (np.maximum(ago, 0) / HALF_LIFE)
@@ -100,14 +92,14 @@ def _ridge(rows_team, rows_opp, home, y, w, teams, lam):
 def qb_ratings(tg):
     """Career EPA per dropback for every QB, as of each game (only earlier games), shrunk."""
     league = (tg.qb_e.sum() / tg.qb_n.sum())
-    rating = {}          # qb -> (eff_n, eff_sum)
+    rating = {}
     out = np.full(len(tg), np.nan)
     order = tg.sort_values(["gameday", "game_id"]).index
     last_day = None
     pending = []
     for i in order:
         r = tg.loc[i]
-        if r.gameday != last_day:       # apply everything from earlier days first
+        if r.gameday != last_day:
             for q, n, e in pending:
                 cn, ce = rating.get(q, (0.0, 0.0))
                 rating[q] = (cn * QB_DECAY + n, ce * QB_DECAY + e)
@@ -116,7 +108,7 @@ def qb_ratings(tg):
         q = r.qb
         if isinstance(q, str):
             cn, ce = rating.get(q, (0.0, 0.0))
-            out[i] = (ce + QB_K * (league - 0.05)) / (cn + QB_K)   # unknown QBs start a bit below average
+            out[i] = (ce + QB_K * (league - 0.05)) / (cn + QB_K)
             pending.append((q, r.qb_n, r.qb_e))
     return out, rating, league
 
@@ -147,7 +139,6 @@ def build_features(tg, sched, upcoming_qb=None):
         orr, drr, _, _ = _ridge(prior.team[okr], prior.opp[okr], hom[okr], prior.rush_epa[okr].to_numpy(), wr[okr], teams, RIDGE)
         pts = (prior.pf - prior.pa).to_numpy() / 2.0
         om, dm, _, _ = _ridge(prior.team, prior.opp, hom, pts, w, teams, RIDGE)
-        # the QB each team's pass rating was built on: weighted average of its starters' ratings
         built = {}
         for t, gq in prior.groupby("team"):
             ww = w[prior.team.to_numpy() == t]
@@ -172,7 +163,7 @@ def build_features(tg, sched, upcoming_qb=None):
             qh, qa = starter_rating(h, "home_qb_id"), starter_rating(a, "away_qb_id")
             feats.append({
                 "game_id": r.game_id, "season": season, "week": week, "home": h, "away": a,
-                "f_pass": (op[h] + dp[a] - op[a] - dp[h]) * 35.0,      # EPA/dropback edge x dropbacks
+                "f_pass": (op[h] + dp[a] - op[a] - dp[h]) * 35.0,
                 "f_rush": (orr[h] + drr[a] - orr[a] - drr[h]) * 25.0,
                 "f_pts": (om[h] + dm[a] - om[a] - dm[h]),
                 "f_qb": ((qh - built.get(h, league)) - (qa - built.get(a, league))) * DROPBACKS,
@@ -182,7 +173,6 @@ def build_features(tg, sched, upcoming_qb=None):
     return pd.DataFrame(feats)
 
 
-# ------------------------------------------------------------------ fitting
 def fit_linear(X, y, lam=1.0):
     A = np.c_[X, np.ones(len(X))]
     reg = np.full(A.shape[1], lam)

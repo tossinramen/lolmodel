@@ -18,7 +18,7 @@ interface Hero {
   name: string;
   img: string;
   icon: string;
-  attr: string;   // 'str' | 'agi' | 'int' | 'all'
+  attr: string;
   roles: string;
 }
 
@@ -177,7 +177,6 @@ export default function DotaPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAttr, setSelectedAttr] = useState<string>('ALL');
   const [selectedHero, setSelectedHero] = useState<Hero | null>(null);
-  // Slot the user manually targeted (lets you fill the draft out of order)
   const [targetSlot, setTargetSlot] = useState<{ side: 'radiant' | 'dire'; idx: number } | null>(null);
 
   const [radPicks, setRadPicks] = useState<(Hero | null)[]>([null, null, null, null, null]);
@@ -317,7 +316,6 @@ export default function DotaPage() {
       setSelectedHero(null);
       return;
     }
-    // Out-of-order fill: if the user clicked a slot first, the hero goes there
     if (targetSlot) {
       placeInSlot(hero, targetSlot.side, targetSlot.idx);
       setTargetSlot(null);
@@ -351,7 +349,6 @@ export default function DotaPage() {
       setTargetSlot(null);
       return;
     }
-    // Empty slot with nothing selected: toggle it as the target for the next hero click
     setTargetSlot((cur) =>
       cur && cur.side === side && cur.idx === index ? null : { side, idx: index },
     );
@@ -503,14 +500,12 @@ export default function DotaPage() {
 
       <div style={{ display: 'flex', flex: 1, padding: '16px 32px 28px', gap: '28px', overflow: 'hidden', minHeight: 0 }}>
 
-        {/* Radiant */}
         <div style={{ width: '330px', display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0 }}>
           <h2 style={{ fontSize: '13px', color: D.radiantBright, margin: 0, textAlign: 'center', letterSpacing: '4px', fontFamily: 'Georgia, serif', fontWeight: 600 }}>RADIANT</h2>
           <TeamSelect side="radiant" value={radTeam} teams={teamList} onSelect={(t) => selectTeam('radiant', t)} online={modelOnline} />
           {radPicks.map((h, idx) => pickSlot('radiant', h, idx))}
         </div>
 
-        {/* Hero grid */}
         <div style={{ flex: 1, maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', backgroundColor: C.bgPanel, borderRadius: '4px', border: `1px solid ${C.border}`, overflow: 'hidden', minHeight: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 20px', borderBottom: `1px solid ${C.border}`, gap: '14px' }}>
             <input

@@ -3,10 +3,6 @@ import { useDraggable } from "../lib/useDraggable";
 import { dateLabel } from "../lib/format";
 import { calcRow } from "../lib/board";
 
-// Upcoming game sims (/<sport>_sims.json: python -m nflsim.run / nbasim.run)
-// and this season's past results (/<sport>_past.json). Each file is fetched
-// once, the first time it is needed. One panel serves both sports; the bits
-// that differ (box scores, team stats, wording) switch on SportCtx.
 const SportCtx = createContext("nfl");
 const RUN = { nfl: "nfl/ → python -m nflsim", nba: "nba/ → python -m nbasim" };
 const cache = {};
@@ -25,10 +21,6 @@ function useJson(url, enabled = true) {
   return [data, err];
 }
 
-// The NBA sim files are sealed (AES-GCM, key from the password by PBKDF2 -
-// see nba/nbasim/seal.py), so they're unreadable without it. Typing the
-// password decrypts them here; it's remembered in this browser only. NFL files
-// are plain.
 const PW_KEY = "nba_sims_pw_v1";
 const getPw = () => { try { return localStorage.getItem(PW_KEY); } catch { return null; } };
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -57,8 +49,8 @@ function Lock() {
     setBusy(true);
     try {
       const j = await (await fetch("/nba_sims.json", { cache: "no-store" })).json();
-      if (j.sealed) await unseal(j, v);           // throws on a wrong password
-      try { localStorage.setItem(PW_KEY, v); } catch { /* storage blocked */ }
+      if (j.sealed) await unseal(j, v);
+      try { localStorage.setItem(PW_KEY, v); } catch {  }
       window.dispatchEvent(new Event("sims-unlock"));
     } catch { setBad(true); }
     setBusy(false);
@@ -73,8 +65,6 @@ function Lock() {
   );
 }
 
-/** prop (pid, cat, line) -> simulated P(over), for the board's SIM % column. */
-/** {pid: {min, plays}} from the sims: projected minutes and chance he plays (player page). */
 export function useSimMinutes(enabled, sport = "nba") {
   const [sims] = useJson(`/${sport}_sims.json`, enabled);
   return useMemo(() => {
@@ -85,7 +75,6 @@ export function useSimMinutes(enabled, sport = "nba") {
   }, [sims]);
 }
 
-/** {game id: {win, market, score}} from the sims, for the player page's game card. */
 export function useSimGames(enabled, sport = "nba") {
   const [sims] = useJson(`/${sport}_sims.json`, enabled);
   return useMemo(() => {
@@ -99,7 +88,6 @@ export function useSimIndex(enabled, sport = "nfl") {
   return useMemo(() => {
     const idx = new Map();
     for (const g of sims?.games || []) {
-      // keyed by game too, so a stale sims file never lends last week's numbers to this week's props
       for (const p of g.players) for (const o of p.props) idx.set(`${g.id}|${p.pid}|${o.cat}|${o.line}`, { over: o.over, med: o.med });
     }
     return idx;
@@ -109,15 +97,11 @@ export function useSimIndex(enabled, sport = "nfl") {
 const pct = p => `${Math.round(p * 100)}%`;
 const pct1 = p => `${(p * 100).toFixed(1)}%`;
 const signed = x => (x > 0 ? `+${x}` : `${x}`);
-// decimal odds (payout per 1 staked, incl. stake): -110 -> 1.91, +150 -> 2.50
 const odds = o => (o == null || o === 0 ? "—" : (1 + (o > 0 ? o / 100 : 100 / -o)).toFixed(2));
 const decimal = o => (o == null ? null : 1 + (o > 0 ? o / 100 : 100 / -o));
-// Colour means value, not likelihood: green when the sim's chance beats the
-// price by 3%+ of the stake, red when it trails it by 3%+, plain in between.
 const evTone = ev => (ev == null ? "" : ev >= 0.03 ? "g" : ev <= -0.03 ? "r" : "");
 const evText = ev => (ev == null ? "—" : `${ev >= 0 ? "+" : ""}${(ev * 100).toFixed(1)}%`);
 const teamBy = (g, m) => (Math.abs(m) < 0.05 ? "even" : m > 0 ? `${g.home} by ${m.toFixed(1)}` : `${g.away} by ${(-m).toFixed(1)}`);
-// nflverse spread: positive = home favoured by that many
 const favLine = (g, sp) => (sp == null ? "no line" : sp === 0 ? "pick'em" : sp > 0 ? `${g.home} −${sp}` : `${g.away} −${-sp}`);
 
 const CAT = { pyd: "Pass Yds", ptd: "Pass TD", cmp: "Cmp", att: "Att", int: "INT", ryd: "Rush Yds", car: "Car",
@@ -125,8 +109,6 @@ const CAT = { pyd: "Pass Yds", ptd: "Pass TD", cmp: "Cmp", att: "Att", int: "INT
   pts: "Pts", reb: "Reb", ast: "Ast", fg3m: "3PM", stl: "Stl", blk: "Blk", tov: "TO", pra: "PRA", pr: "P+R", pa: "P+A",
   ra: "R+A", stocks: "Stl+Blk", fgm: "FGM", fga: "FGA", fg3a: "3PA", ftm: "FTM" };
 
-/** GAME SIMS (this week) or PAST SIMS (a finished week you pick), as a draggable popup. */
-// the board's row renderer, for the Top Picks name popover (set by NbaBoard)
 const BoardCtx = createContext(null);
 
 export function SimsPanel({ mode = "week", sport = "nfl", onClose, board = null }) {
@@ -201,7 +183,6 @@ function GameCard({ x, on, onClick }) {
   );
 }
 
-/** The spread pick: the side of the market line the projected margin favours. */
 function PickBox({ g, rule }) {
   const sport = useContext(SportCtx);
   const m = g.market || {};
@@ -314,7 +295,6 @@ const TEAM_ROWS = [["Total yards", "yds"], ["Passing yards", "pyd"], ["Rushing y
   ["Completions", "cmp"], ["Carries", "car"], ["Passing TDs", "ptd"], ["Rushing TDs", "rtd"], ["Interceptions thrown", "int"],
   ["Sacks taken", "sacks"], ["Fumbles lost", "fum"]];
 
-/** Team stat lines: the sims' average for each side, and the real one for past games. */
 function TeamStats({ g }) {
   const nba = useContext(SportCtx) === "nba";
   const ROWS = nba ? NBA_TEAM_ROWS : TEAM_ROWS;
@@ -352,7 +332,6 @@ function TeamStats({ g }) {
   );
 }
 
-/** The real box score of a finished game: every skill player who touched the ball. */
 function ActualBox({ g }) {
   const Box = useContext(SportCtx) === "nba" ? NbaBox : BoxScore;
   return (
@@ -365,7 +344,6 @@ function ActualBox({ g }) {
   );
 }
 
-/** Basketball box score: everyone who played, by minutes. */
 function NbaBox({ team, rows }) {
   return (
     <div className="box">
@@ -393,8 +371,6 @@ function Kpi({ label, v, sub, t }) {
   );
 }
 
-/** Single-series histogram: gold bars, a dashed marker at the market number
- *  (and a solid one at the real result, for past games); hover any bar. */
 function Hist({ counts, lo, mark, markLabel, actual, fmt, n, clip, ticks, tickFmt }) {
   const [hover, setHover] = useState(null);
   let xs = counts.map((c, i) => ({ x: lo + i, c }));
@@ -546,7 +522,6 @@ function PlayerSims({ g }) {
               {!past && (
                 <td className="l">
                   {p.props.some(o => o.main) ? p.props.filter(o => o.main).map(o => {
-                    // NBA P/R/A lines carry `p`: the sims blended with the price (what the backtest says to trust)
                     const pc = o.p ?? o.over;
                     const ev = o.best_o != null ? pc * decimal(o.best_o) - 1 : null;
                     return (
@@ -572,16 +547,14 @@ function PastResults() {
   const nba = sport === "nba";
   const [past, err] = useJson(`/${sport}_past.json`);
   const [plog] = useJson(`/${sport}_parlays.json`);
-  // "season" shows the season record; otherwise a week's games
   const [week, setWeek] = useState(null);
   const [season, setSeason] = useState(null);
   const [sel, setSel] = useState(null);
   const seasons = past?.meta?.seasons?.filter(x => past.weeks.some(w => w.season === x)) || [];
   const curSeason = season ?? seasons.at(-1) ?? null;
   const shown = (past?.weeks || []).filter(w => !curSeason || !w.season || w.season === curSeason);
-  const wk = week ?? shown[0]?.week;              // newest finished week first
+  const wk = week ?? shown[0]?.week;
   const wkObj = shown.find(w => w.week === wk);
-  // big seasons ship a file per week, fetched when the week is opened
   const [wkData, wkErr] = useJson(wkObj?.file ? `/${wkObj.file}` : "", !!wkObj?.file && !wkObj?.games);
   if (err) return <p className="dim sim-empty">No past sims yet. Run <code>{RUN[sport]}.past</code>.</p>;
   if (!past) return <p className="dim sim-empty">Loading past sims…</p>;
@@ -700,14 +673,12 @@ function PastSummary({ past, season, plog }) {
   );
 }
 
-// ---- prop parlays: book overs, three players (nba/nbasim/parlay.py, nfl/nflsim/parlay.py)
 const LEG_CAT = { pts: "PTS", reb: "REB", ast: "AST", pr: "PTS+REB", pa: "PTS+AST", ra: "REB+AST", pra: "PTS+REB+AST",
   pyd: "pass yds", ryd: "rush yds", reyd: "rec yds", rec: "receptions", ptd: "pass TDs", td: "TD", rry: "rush+rec yds" };
 const legLine = lg => (lg.cat === "td" && lg.line === 0.5 ? "anytime TD"
   : `${Number.isInteger(lg.line) ? `o${lg.line}` : `${lg.line + 0.5}+`} ${LEG_CAT[lg.cat] || lg.cat}`);
 const gameOf = gid => { const [, a, h] = gid.split("_"); return `${a} @ ${h}`; };
 const KIND = { safe: "SAFE · 2.00 to 2.50", big: "BIGGER · 3.50 to 5.50" };
-// past games: the parlays logged for this game before it started
 const loggedParlays = (plog, g) => {
   const gid = `${g.date}_${g.away}_${g.home}`;
   for (const rec of Object.values(plog?.days || plog?.weeks || {})) if (rec.games?.[gid]) return rec.games[gid];
@@ -743,14 +714,13 @@ function ParlayCard({ par, kind, games }) {
   );
 }
 
-// parlays come per book: {FD: {safe, big}, DK: {safe, big}}
 const PBOOKS = { FD: "FanDuel", DK: "DraftKings" };
 const hasParlays = sets => !!sets && Object.values(sets).some(x => x && (x.safe || x.big));
 const cardParlay = x => x.parlays?.FD?.safe || x.parlays?.DK?.safe || null;
 const PB_KEY = "parlay_book_v1";
 function useParlayBook(sets) {
   const [b, setB] = useState(() => { try { return localStorage.getItem(PB_KEY) || "FD"; } catch { return "FD"; } });
-  const choose = v => { setB(v); try { localStorage.setItem(PB_KEY, v); } catch { /* storage blocked */ } };
+  const choose = v => { setB(v); try { localStorage.setItem(PB_KEY, v); } catch {  } };
   const have = Object.keys(PBOOKS).filter(k => sets?.[k]);
   return [have.includes(b) ? b : have[0] || "FD", choose, have];
 }
@@ -759,7 +729,6 @@ function BookSeg({ book, setBook, have }) {
   return <span className="seg">{have.map(k => <button key={k} type="button" className={k === book ? "on" : ""} onClick={() => setBook(k)}>{PBOOKS[k]}</button>)}</span>;
 }
 
-// the backtest behind the parlays (meta.parlay_bt[book], from props_bt on real prices)
 const signedPct = x => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(0)}%`;
 function BtNote({ bt, scope = "game" }) {
   if (!bt) return null;
@@ -828,7 +797,6 @@ function ParlayBox({ sets, value, bt }) {
   );
 }
 
-// The day's (NFL: week's) parlays: the top pick, then a tab per game with its own.
 function SlateParlays({ slates, games, bt }) {
   const keys = Object.keys(slates);
   const [k, setK] = useState(keys[0]);
@@ -929,7 +897,6 @@ const wl = r => `${r.w}-${r.l}${r.p ? `-${r.p}` : ""}`;
 const rate = r => (r.w + r.l ? `${Math.round((r.w / (r.w + r.l)) * 100)}%` : "");
 const rate1 = r => (r.w + r.l ? `${((r.w / (r.w + r.l)) * 100).toFixed(1)}%` : "");
 
-// ---- NBA prop cards (nba/nbasim/top20.py), frozen at the day's first tip-off.
 const TOP_N = 20;
 const counted = rec => rec.picks.slice(0, rec.limit ?? TOP_N);
 const TIERS = [[0, 5], [5, 10], [10, TOP_N]];
@@ -1050,7 +1017,6 @@ function TopDay({ d, rec, label, tiers }) {
   );
 }
 
-/** The pick's row as it appears on the board (same columns); the portrait opens the full player page. */
 function PickPeek({ x, onClose }) {
   const b = useContext(BoardCtx);
   if (!b) return null;
@@ -1083,7 +1049,6 @@ function PickPeek({ x, onClose }) {
 
 function TopHistory({ records, graded, sel, onPick, label, tiers, view, archive }) {
   if (!graded.length) return <p className="dim">No graded results for {label} yet.</p>;
-  // a day settled as invalid (e.g. picked before the injury report) is listed but not counted
   const valid = graded.filter(d => !records[d].invalid);
   const all = valid.flatMap(d => counted(records[d]));
   const t = tally(all);

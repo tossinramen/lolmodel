@@ -86,10 +86,8 @@ def main():
     buckets_ml = np.array([bucket(l) for l in leagues[te]])
 
     draft_cols = list(range(N_DRAFT))
-    # draft+team
     sc, lr, gb = fit_models(X[tr], y[tr], yrs[tr])
     _, _, p_full = predict_ens(sc, lr, gb, X[te])
-    # draft only
     scd, lrd, gbd = fit_models(X[tr], y[tr], yrs[tr], cols=draft_cols)
     _, _, p_draft = predict_ens(scd, lrd, gbd, X[te], cols=draft_cols)
 
@@ -152,7 +150,6 @@ def main():
     json.dump(report, open(out, "w"), indent=2)
     print(f"\nWrote {out}")
 
-    # quick console summary
     def line(tag, d):
         for split in ("all", "major", "minor"):
             if split in d:

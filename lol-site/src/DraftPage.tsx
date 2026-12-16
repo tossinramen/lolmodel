@@ -16,7 +16,6 @@ type SlotStats = {
   laneSource?: { patch?: string | null; tier?: string | null; scraped_at?: string | null };
 };
 
-// What a drag started from: an already-placed champ (rearrange) or the pool.
 type DragSrc =
   | { from: 'slot'; type: SlotType; idx: number; champ: Champion }
   | { from: 'pool'; champ: Champion };
@@ -174,12 +173,10 @@ export default function DraftPage({ active }: { active: boolean }) {
   const [bluePlayers, setBluePlayers] = useState<string[]>(['', '', '', '', '']);
   const [redPlayers, setRedPlayers] = useState<string[]>(['', '', '', '', '']);
 
-  // series state before this game (the draft model uses it); swapped with the sides
   const [gameNum, setGameNum] = useState<number>(1);
   const [blueWins, setBlueWins] = useState<number>(0);
   const [redWins, setRedWins] = useState<number>(0);
-  const [probDraft, setProbDraft] = useState<number | null>(null);   // LightGBM, draft only
-  // Regression extras: expected game duration (minutes) and expected kills
+  const [probDraft, setProbDraft] = useState<number | null>(null);
   const [expDuration, setExpDuration] = useState<number | null>(null);
   const [expKills, setExpKills] = useState<{ total: number; blue?: number | null; red?: number | null } | null>(null);
   const [slotStats, setSlotStats] = useState<SlotStats>({ blue: EMPTY_SLOTS, red: EMPTY_SLOTS });
@@ -188,8 +185,6 @@ export default function DraftPage({ active }: { active: boolean }) {
   const debounceRef = useRef<number | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
-  // Drag-to-rearrange state. `dragSrc` is what is in flight; `dragOver` is the
-  // slot under the cursor, kept separately so it can be highlighted.
   const [dragSrc, setDragSrc] = useState<DragSrc | null>(null);
   const [dragOver, setDragOver] = useState<SlotRef | null>(null);
 
@@ -203,8 +198,6 @@ export default function DraftPage({ active }: { active: boolean }) {
       })
       .then((res) => res.json())
       .then((data) => {
-        // Data Dragon ships "Jade_*" classic duplicates (e.g. Jade_Ahri) that
-        // share a name with the current champion - drop them so no dupes show.
         const champList = (Object.values(data.data) as Champion[])
           .filter((c) => !c.id.startsWith('Jade_'));
         champList.sort((a, b) => a.name.localeCompare(b.name));
@@ -239,11 +232,6 @@ export default function DraftPage({ active }: { active: boolean }) {
       .catch(() => setPlayers(['', '', '', '', '']));
   };
 
-  // Mirror the two sides. Rosters are swapped from state rather than re-fetched
-  // through selectTeam, which would cost two round trips to say what we already
-  // know. Picks and bans move with their team on purpose: swapping the labels
-  // but leaving the board would attribute one team's draft to the other and
-  // quietly make the win probability describe a game nobody is playing.
   const swapSides = () => {
     setBlueWins(redWins);
     setRedWins(blueWins);
@@ -275,7 +263,6 @@ export default function DraftPage({ active }: { active: boolean }) {
         body: JSON.stringify({
           blue, red, blueTeam: blueTeam || null, redTeam: redTeam || null,
           gameNum, seriesScore: blueWins - redWins,
-          // previous winner is only certain when one team has every win so far
           prevWinner: blueWins + redWins === 0 ? null : redWins === 0 ? 'blue' : blueWins === 0 ? 'red' : null,
         }),
       })
@@ -306,9 +293,6 @@ export default function DraftPage({ active }: { active: boolean }) {
     }, 350);
   }, [bluePicks, redPicks, blueTeam, redTeam, gameNum, blueWins, redWins]);
 
-  // Type anywhere to search. App.tsx keeps every page mounted and only toggles
-  // `display`, so this has to stay inert unless the draft tab is the visible
-  // one - otherwise typing on the Live/Dota tabs would drive this input.
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
@@ -326,8 +310,6 @@ export default function DraftPage({ active }: { active: boolean }) {
         }
         return;
       }
-      // Once the box has focus the browser types into it natively, so this only
-      // ever has to catch the FIRST keystroke.
       if (inField) return;
 
       if (e.key === 'Backspace') {
@@ -336,8 +318,6 @@ export default function DraftPage({ active }: { active: boolean }) {
         setSearchQuery((q) => q.slice(0, -1));
         return;
       }
-      // Printable single characters only. Space is left alone so it still
-      // scrolls the grid; multi-word names work once the box has focus.
       if (e.key.length === 1 && e.key !== ' ') {
         e.preventDefault();
         searchRef.current?.focus();
@@ -389,8 +369,6 @@ export default function DraftPage({ active }: { active: boolean }) {
     const n = [...arr];
     n[index] = champ;
     set(n);
-    // Clear the query once a champ actually lands, so the next name can be
-    // typed straight away instead of backspacing the old one first.
     setSearchQuery('');
   };
 
@@ -402,10 +380,6 @@ export default function DraftPage({ active }: { active: boolean }) {
     set(n);
   };
 
-  // Swap two slots' contents. Deliberately bypasses the usedChampIds guard in
-  // placeInSlot: both champs are already on the board, so a swap can never
-  // introduce a duplicate. A cross-array swap sets each array from its own
-  // snapshot, which is why this cannot be two placeInSlot calls.
   const swapSlots = (from: SlotRef, to: SlotRef) => {
     if (from.type === to.type && from.idx === to.idx) return;
     const src = setters[from.type][0][from.idx];
@@ -447,7 +421,6 @@ export default function DraftPage({ active }: { active: boolean }) {
     setSearchQuery('');
   };
 
-  // Spread onto anything a champ can be dropped into.
   const dropProps = (to: SlotRef) => ({
     onDragOver: (e: React.DragEvent) => {
       if (!dragSrc) return;
@@ -458,14 +431,12 @@ export default function DraftPage({ active }: { active: boolean }) {
     onDrop: (e: React.DragEvent) => { e.preventDefault(); dropOnSlot(to); },
   });
 
-  // Spread onto a slot to make an occupied one draggable.
   const slotDragProps = (type: SlotType, idx: number, champ: Champion | null) => (
     champ ? {
       draggable: true,
       onDragStart: (e: React.DragEvent) => {
         setDragSrc({ from: 'slot', type, idx, champ });
         e.dataTransfer.effectAllowed = 'move';
-        // Firefox will not start a drag unless some payload is set.
         e.dataTransfer.setData('text/plain', champ.id);
       },
       onDragEnd: () => { setDragSrc(null); setDragOver(null); },
@@ -511,9 +482,6 @@ export default function DraftPage({ active }: { active: boolean }) {
       setTargetSlot(null);
       return;
     }
-    // A filled slot is no longer cleared by left click - drag it to rearrange,
-    // right click to remove. Clearing on left click would delete the pick on
-    // any drag that happened to end where it started.
     const [arr] = setters[type];
     if (arr[index]) {
       setTargetSlot(null);
@@ -742,7 +710,6 @@ const filteredChampions = useMemo(() => {
     || blueBans.some(Boolean) || redBans.some(Boolean),
   );
 
-  // Rendered under both TeamSelects; either copy performs the same mirror.
   const swapButton = (
     <div
       onClick={() => { if (canSwap) swapSides(); }}

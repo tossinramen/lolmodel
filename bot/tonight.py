@@ -223,7 +223,6 @@ def main():
                 score += 2
             if score > best_score:
                 best, best_score = (et, mk), score
-        # need both sides identified, not just one
         hit = best if best_score >= 3 else None
 
         when = st.strftime("%m-%d %H:%M") + "UTC"

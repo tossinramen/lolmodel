@@ -26,9 +26,6 @@ synergy = load("synergy.json")
 counters = load("counters.json")
 counters_full = load("counters_full.json")
 
-# Same-lane Master+ matchups from the lolalytics scrape. Display only - this
-# source was measured against counter_score on the 2025 dev year and did not
-# beat data/champion_counters.csv, so the model still trains on that one.
 try:
     _lola = load("lola_matchups.json")
 except FileNotFoundError:
@@ -46,7 +43,7 @@ roles_map = load("roles.json")
 try:
     last_played = load("last_played.json")
 except (OSError, ValueError):
-    last_played = {}          # older artifact set; roster staleness unknown
+    last_played = {}
 lr = load("lr_model.json")
 N_DRAFT = lr.get("n_draft", 3)
 ELO_BASE = lr.get("elo_base", 1500.0)
@@ -123,10 +120,9 @@ class DraftIn(BaseModel):
     blueTeam: Optional[str] = None
     redTeam: Optional[str] = None
     patch: Optional[str] = None
-    # series state before this game (optional; defaults = game 1 of the series)
-    gameNum: Optional[int] = None          # 1..5
-    seriesScore: Optional[int] = None      # blue team's wins minus red team's wins so far in the series
-    prevWinner: Optional[str] = None       # "blue" / "red": which side's team won the previous game
+    gameNum: Optional[int] = None
+    seriesScore: Optional[int] = None
+    prevWinner: Optional[str] = None
 
 class SlotsIn(BaseModel):
     blue: list[Optional[str]] = [None] * 5
@@ -350,8 +346,6 @@ def predict(d: DraftIn):
     p_draft = ensemble_prob(x, draft_only=True)
     p_full = ensemble_prob(x, draft_only=False)
 
-    # recommended bet from the draft-only model once the draft is complete (same tiers as lol-site shared.ts
-    # draftUnits): 50-55% 1u, 55-60% 2u, 60-65% 3u, 65-70% 4u, 70%+ 5u; 1u = $1,000
     units = None
     if len(blue) == 5 and len(red) == 5:
         conf = max(p_draft, 1 - p_draft)
@@ -385,8 +379,6 @@ def slotstats(d: SlotsIn):
                 if pro is None:
                     pro = counters_full.get(f"{o}|{c}")
                     pro_flip = pro is not None
-                # Gold diff @15 only exists in the pro table, so carry it over
-                # even when the win rate comes from the Master+ source.
                 gd = None if pro is None else pro[1]
                 if gd is not None and pro_flip:
                     gd = -gd

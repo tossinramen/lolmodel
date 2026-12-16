@@ -68,7 +68,6 @@ def main():
     line("draft+team (every game)", np.ones(tot, bool), full_blue)
     line("draft-only (every game)", np.ones(tot, bool), draft_blue)
 
-    # does agreement + confidence help further?
     print("\n  agreement split by draft+team confidence:")
     conf = np.abs(p_full - 0.5)
     for lo, hi, lab in ((0.0, 0.05, "coin-flip  (50-55%)"),

@@ -1,6 +1,5 @@
 .vercel
 
-# ---- secrets: NEVER commit these ----
 .env
 .env.*
 !.env.example
@@ -17,7 +16,6 @@ bot/execution_ledger.json
 data/player_champions.partial.csv
 
 
-# be dropped too (see README).
 unprocessed_data/lol_data_2014_unprocessed.csv
 unprocessed_data/lol_data_2015_unprocessed.csv
 unprocessed_data/lol_data_2016_unprocessed.csv
@@ -47,18 +45,8 @@ data/player_champions.csv
 *.tmp
 .*.tmp
 
-# ---- NBA board (nba/) ----
-# Scraper caches and the full game-log dump are derived + large.
 nba/data/
-# NOTE: lol-site/public/board.json is deliberately NOT ignored. Vercel builds
-# from the repo and never runs nba/update.py, so the board has to be committed
-# or the live NBA tab has no data.
 
-# The standalone NBA app has been merged into lol-site/src/nba + nba/.
-# Kept on disk only as a reference copy; it is a nested git repo, so leaving it
-# unignored means `git add -A` would commit it as a gitlink. Safe to delete.
 nba-player-stats/
 
-# ---- NFL board (nfl/) ----
-# nflverse downloads for past seasons. lol-site/public/nfl_board.json IS committed.
 nfl/data/

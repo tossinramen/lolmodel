@@ -37,7 +37,6 @@ OUT = config.DATA_DIR / "props_bt"
 PROPS = config.DATA_DIR / "odds_api"
 
 
-# the books' spelling -> nflverse's
 ALIASES = {"cameron ward": "cam ward", "chigoziem okonkwo": "chig okonkwo", "kenneth gainwell": "kenny gainwell",
            "joshua palmer": "josh palmer", "zonovan knight": "bam knight"}
 
@@ -59,7 +58,6 @@ def prices(season):
     return D
 
 
-# ------------------------------------------------------------------ sims
 def sim_weeks(season, weeks, n_sims, workers):
     """{game_id: {"names": {pid: name}, "teams": {pid: team}, pid: {"on": ..., cat: ...}}}, cached per game."""
     OUT.mkdir(parents=True, exist_ok=True)
@@ -116,7 +114,6 @@ def load_game(meta, gid):
     return g
 
 
-# ------------------------------------------------------------------ legs
 def leg_table(D, S, sched, season):
     """Every priced over with the sims' chance and whether it hit (void if he didn't take a snap)."""
     weekly = props_source.weekly_stats()
@@ -142,7 +139,7 @@ def leg_table(D, S, sched, season):
             unmatched[name] = unmatched.get(name, 0) + 1
             continue
         if (gid, pid) not in snapped:
-            continue                                   # didn't play: the book voids it
+            continue
         y = float(stat.get((gid, pid), {}).get(cat, 0) or 0)
         on = g[pid]["on"]
         v = np.sort(g[pid][cat][on]) if on.sum() >= 100 else np.sort(g[pid][cat])
@@ -152,7 +149,6 @@ def leg_table(D, S, sched, season):
     return pd.concat(rows, ignore_index=True), unmatched
 
 
-# ------------------------------------------------------------------ fit + replay (as in the NBA version)
 def lg(p):
     p = np.clip(p, 1e-4, 1 - 1e-4)
     return np.log(p / (1 - p))
@@ -181,7 +177,6 @@ def scores(p, y):
     return {"logloss": float(-(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()), "brier": float(((p - y) ** 2).mean())}
 
 
-# candidate blends: (logit inputs, one fit per stat?)
 VARIANTS = {"price": (["l_impl"], False), "sims": (["l_sim"], False), "blend": (["l_impl", "l_sim"], True)}
 
 
@@ -269,7 +264,6 @@ def replay(L, S, prob, book):
             par = PL.choose(pruned, w, same_game=True)
             if par:
                 out.append(grade_par(par, legs, "game", kind, xg.week.iloc[0]))
-    # the week's pick: its most likely same-game parlay of each kind
     G_ = pd.DataFrame(out)
     if len(G_):
         for (wk, kind), x in G_[G_.scope == "game"].groupby(["week", "kind"]):

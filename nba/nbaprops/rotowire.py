@@ -41,7 +41,6 @@ PLAYER_RE = re.compile(
     r'<a title="([^"]+)"[^>]*>.*?</a>\s*'
     r'(?:<span class="lineup__inj">([^<]*)</span>)?', re.S)
 
-# Rotowire uses a few codes the NBA feed spells differently.
 TEAM_FIX = {"GS": "GSW", "NO": "NOP", "NY": "NYK", "SA": "SAS", "PHO": "PHX",
             "WSH": "WAS", "BKN": "BKN", "CHA": "CHA"}
 
@@ -70,8 +69,6 @@ def lineups():
                     "pct": int(pct), "inj": (inj or "").strip() or None,
                 })
             sides["away" if which == "visit" else "home"] = {
-                # "confirmed" once Rotowire has it from the team, "expected"
-                # while it is still their projection.
                 "status": (st.group(1) if st else "expected"),
                 "players": players,
             }

@@ -31,7 +31,7 @@ from .past import settings
 BOOKS = ("fanduel", "draftkings")
 CATS = ("pts", "reb", "ast", "pra")
 OUT = data.CACHE / "props_bt"
-STARTERS = data.CACHE / "starters.parquet"      # official starting lineups, fetched by parlay_lab
+STARTERS = data.CACHE / "starters.parquet"
 
 
 def add_starters(L):
@@ -41,11 +41,9 @@ def add_starters(L):
     return L.assign(starter=[st.get((g, int(p))) for g, p in zip(L.game_id, L.pid)])
 
 
-# ------------------------------------------------------------------ prices + ids
 def prices(season):
     D = pd.read_parquet(odds_api.CACHE / f"props_{season}.parquet")
     D = D[D.book.isin(BOOKS) & D.cat.isin(CATS)]
-    # one price per book / game / player / stat / side / line (a ladder can repeat the main line)
     D = D.groupby(["book", "date", "home", "away", "name", "cat", "side", "line"], as_index=False).price.median()
     D["d"] = np.where(D.price > 0, 1 + D.price / 100, 1 + 100 / -D.price)
     D["p_impl"] = 1 / D.d
@@ -80,7 +78,6 @@ def attach_ids(D, G, P):
     return D, unknown
 
 
-# ------------------------------------------------------------------ sims
 def sim_games(D, G, P, T, n_sims, workers):
     """{game_id: {pid: {"on": bool[n], cat: int16[n]}}}, cached per game."""
     OUT.mkdir(parents=True, exist_ok=True)
@@ -132,7 +129,6 @@ def unpack(z):
     return g
 
 
-# ------------------------------------------------------------------ legs
 def leg_table(D, S, P):
     """Every priced line with the sims' chance (raw, recalibrated) and whether it hit."""
     act = P[P.MIN > 0].drop_duplicates(["GAME_ID", "PLAYER_ID"]).set_index(["GAME_ID", "PLAYER_ID"])
@@ -141,7 +137,7 @@ def leg_table(D, S, P):
         pid = int(pid)
         arr = S.get(g, {}).get(pid)
         if arr is None or (g, pid) not in act.index:
-            continue                                         # not simmed / sat out (books void it)
+            continue
         y = act.loc[(g, pid)]
         yv = {"pts": y.PTS, "reb": y.REB, "ast": y.AST, "pra": y.PTS + y.REB + y.AST}[cat]
         on = arr["on"]
@@ -157,7 +153,6 @@ def leg_table(D, S, P):
     return pd.concat(rows, ignore_index=True)
 
 
-# ------------------------------------------------------------------ the blend
 def lg(p):
     p = np.clip(p, 1e-4, 1 - 1e-4)
     return np.log(p / (1 - p))
@@ -186,7 +181,6 @@ def scores(p, y):
     return {"logloss": float(-(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()), "brier": float(((p - y) ** 2).mean())}
 
 
-# candidate blends: (logit inputs, one fit per stat?)
 VARIANTS = {"price": (["l_impl"], False), "sims": (["l_sim"], False),
             "blend": (["l_impl", "l_sim"], True), "blend_cal": (["l_impl", "l_cal"], True)}
 
@@ -249,7 +243,6 @@ def crossfit(L):
     return L, choice
 
 
-# ------------------------------------------------------------------ parlays replayed
 def replay(L, S, prob, book):
     """Per game and per day: the picker's safe/big parlays on this book's overs, graded."""
     x = L[(L.book == book) & (L.side == "Over") & (L.play >= PL.MIN_PLAY) & L.d.between(*PL.LEG_ODDS)
@@ -272,7 +265,6 @@ def replay(L, S, prob, book):
             par = PL.choose(pruned, w, same_game=True)
             if par:
                 out.append(grade_par(par, legs, "game", kind, xg.date.iloc[0]))
-    # the day's pick: its most likely same-game parlay of each kind
     G_ = pd.DataFrame(out)
     if len(G_):
         for (d, kind), x in G_[G_.scope == "game"].groupby(["date", "kind"]):
@@ -308,7 +300,6 @@ def evaluate(L, S, season):
         s = {"live blend": scores(x.p_live.to_numpy(), x.hit.to_numpy()),
              "raw price": scores(x.p_impl.to_numpy(), x.hit.to_numpy()),
              "raw sims": scores(x.p_sim.to_numpy(), x.hit.to_numpy())}
-        # the price alone, refit on this season (a generous baseline: it sees this season's results)
         w = logit_fit(lg(x.p_impl.to_numpy())[:, None], x.hit.to_numpy())
         s["price refit in-season"] = scores(predict(w, lg(x.p_impl.to_numpy())[:, None]), x.hit.to_numpy())
         rep["scores"][book] = s
@@ -317,7 +308,7 @@ def evaluate(L, S, season):
     bins = [0, .3, .5, .6, .7, .8, .85, .9, .95, 1]
     b = ov.groupby(pd.cut(ov.p_live, bins), observed=True).agg(p=("p_live", "mean"), hit=("hit", "mean"), n=("hit", "size"))
     print("  calibration, overs: " + "  ".join(f"{r.p:.2f}->{r.hit:.2f}" for r in b.itertuples()))
-    L["p_price"] = L.p_impl                                 # the book's own chance, margin included
+    L["p_price"] = L.p_impl
     for book in BOOKS:
         for prob in ("p_live", "p_price"):
             R = replay(L, S, prob, book)
@@ -329,7 +320,6 @@ def evaluate(L, S, season):
                 print(f"  {book:<10} {prob:<8} {r['scope']:<5} {r['kind']:<4} n={r['n']:>3}  won {r['won']:>3} "
                       f"({r['hit']:.0%}; expected {r['expected']:.0%}, book {r['book_says']:.0%})  avg odds {r['odds']:.2f}  "
                       f"ROI {r['roi']:+.1%} (+/- {r['roi_se']:.0%})", flush=True)
-    # single overs the blend rates 3%+ above the price
     rep["value"] = {}
     for book in BOOKS:
         x = ov[(ov.book == book) & ov.d.between(*PL.LEG_ODDS)]
@@ -339,7 +329,6 @@ def evaluate(L, S, season):
                               "hit": float(sel.hit.mean()), "roi": float(u.mean())}
         print(f"  {book:<10} single overs EV>=3%: {len(sel)} bets  hit {sel.hit.mean():.1%}  ROI {u.mean():+.1%}")
     (OUT / f"report_eval_{season}.json").write_text(json.dumps(rep, indent=1, default=float))
-    # the page shows this check next to the in-season backtest
     blend = json.loads(PL.BLEND_PATH.read_text())
     for code, book in (("FD", "fanduel"), ("DK", "draftkings")):
         par = {f"game_{r['kind']}": {k: r[k] for k in ("n", "won", "hit", "expected", "roi")}
@@ -349,7 +338,6 @@ def evaluate(L, S, season):
     PL.BLEND_PATH.write_text(json.dumps(blend, indent=1))
 
 
-# ------------------------------------------------------------------ main
 def main():
     sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -433,7 +421,6 @@ def main():
             if prob == "p_final":
                 R.to_csv(OUT / f"parlays_{book}.csv", index=False)
 
-    # the live blend, per book: refit on every day
     blend = {}
     for book in BOOKS:
         x = L[L.book == book]

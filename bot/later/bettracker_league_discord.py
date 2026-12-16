@@ -1,14 +1,9 @@
-# ---------------------------------------------------------------- League ML (lolmodel draft model)
-# /draft: anyone in LOL_CHANNEL_ID types a draft and gets the model's read + recommended units.
-# lol_live_draft_loop: when a live pro game's draft is done (lolesports feed), the same read is posted there.
-# The model runs on the lolmodel site (serve.py behind /api); this bot only makes HTTP calls.
-
 LOL_CHANNEL_ID = int(os.getenv("LOL_CHANNEL_ID", "1573034191254331412"))
 LOL_API_BASE = os.getenv("LOL_API_BASE", "https://lolmodel.vercel.app/api").rstrip("/")
 LOL_LIVE_POSTS_FILE = "lol_live_posts.json"
 LOLESPORTS_API = "https://esports-api.lolesports.com/persisted/gw"
 LOLESPORTS_FEED = "https://feed.lolesports.com/livestats/v1"
-LOLESPORTS_KEY = os.getenv("LOLESPORTS_KEY", "0TvQnueqKa5mxJntVWt0w4LpLfEkrV1Ta8rQBb9Z")   # public site key
+LOLESPORTS_KEY = os.getenv("LOLESPORTS_KEY", "0TvQnueqKa5mxJntVWt0w4LpLfEkrV1Ta8rQBb9Z")
 LOL_UNIT_USD = 1000
 
 _lol_cache: dict = {"teams": ([], 0.0), "champs": ({}, 0.0)}

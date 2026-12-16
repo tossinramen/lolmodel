@@ -48,18 +48,18 @@ def _key(name):
     return " ".join(w for w in n.split() if w not in ("jr", "sr", "ii", "iii", "iv"))
 
 
-HOOP_Y = 1.0     # fitted on ESPN's "N-foot" play text: mean distance error 0.38 ft (baseline is ~5.25 ft behind)
+HOOP_Y = 1.0
 
 
 def zone(x, y, pts3):
     """Court zone from ESPN coordinates: x 0-50 across, hoop at (25, 1.0), baseline at y ~ -4.25."""
     d = ((x - 25) ** 2 + (y - HOOP_Y) ** 2) ** 0.5
     if pts3:
-        return "corner3" if y <= HOOP_Y - 5.25 + 14 else "above3"     # corner three: within 14 ft of the baseline
+        return "corner3" if y <= HOOP_Y - 5.25 + 14 else "above3"
     if d <= 4:
-        return "rim"                                               # restricted area
+        return "rim"
     if abs(x - 25) <= 8 and y <= HOOP_Y - 5.25 + 19:
-        return "paint"                                             # the lane: 16 ft wide, 19 ft deep
+        return "paint"
     return "mid"
 
 
@@ -131,7 +131,7 @@ def main():
                 return None
             pid = by_name.get((_key(name), tm))
             if pid is None and len(by_name_only.get(_key(name), [])) == 1:
-                pid = by_name_only[_key(name)][0]          # traded since: same name, one match
+                pid = by_name_only[_key(name)][0]
             if pid is None:
                 unmatched.add(name)
             else:

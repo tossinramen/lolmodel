@@ -2,7 +2,6 @@ import {useEffect, useState} from "react";
 import './styles/navbarStyle.css'
 import TagManager from 'react-gtm-module'
 
-// Anti ESA na live do Baiano
 export function StreamToggler() {
     const [toggled, setToggled] = useState(false);
 
@@ -25,11 +24,6 @@ export function StreamToggler() {
             localStorage.setItem("stream", "unmute");
             TagManager.dataLayer({ dataLayer: { event: 'stream_toggled', action: 'unmuted' } })
         }
-
-        // let videoPlayer = document.querySelector(`#video-player`)
-        // if (videoPlayer) {
-        //     videoPlayer.removeAttribute(`added`)
-        // }
 
         setToggled((s) => !s);
     }

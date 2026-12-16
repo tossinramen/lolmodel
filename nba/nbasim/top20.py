@@ -23,16 +23,11 @@ TOP = 20
 CARD_SIZE = 10
 TOP_TWO = 2
 CATS = ("pts", "reb", "ast", "pr", "pa", "ra", "pra")
-# Top Picks rules (Dec 2026, from the Oct 21 - Nov 30 replay; Top 5 +18.9u -> about +26u):
-H2H_RED = 0.35       # skip an over when the player went over this line in <= 35% of his games vs this opponent
-BIG_DOG = 10.0       # an over for a player whose team is a 10+ point underdog goes to the bottom (blowout risk)
-# Ranking (Dec 2 2026): blended win chance = sims + the price's no-vig chance (weights in toppicks_blend.json, fit on the
-# replayed Oct 21 - Dec 1 boards), ranked by chance x decimal odds - 1. Walk-forward replay: Top 5 +9.3u -> +20.9u,
-# Top 10 +7.7u -> +19.9u vs ranking by the sims alone. The sims alone over-reach (overs' median 10.2 vs 8.5 actual).
-# v3 (Dec 8 2026), from the 818 graded Top 20 picks Oct 21 - Dec 7; each lost in both halves of the season:
-SKIP_CATS = {"ra"}                   # REB+AST: 54-54, -11.5u (55% then 44%)
-SKIP_OVER_CATS = {"pra"}             # PTS+REB+AST overs: 15-17, -4.1u (unders stay: 48-29, +8.5u)
-SHAKY_MIN = (0.0, 25.0)              # overs for players averaging under 25 min (last 10): 62-63, -13.7u, lost both halves (25+: 92-59, +11.0u)
+H2H_RED = 0.35
+BIG_DOG = 10.0
+SKIP_CATS = {"ra"}
+SKIP_OVER_CATS = {"pra"}
+SHAKY_MIN = (0.0, 25.0)
 BLEND = json.loads((config.ROOT / "nbasim" / "toppicks_blend.json").read_text(encoding="utf-8"))
 
 
@@ -91,8 +86,6 @@ def candidates_for(games, props, date, board=None, *, h2h_cutoff=H2H_RED, versio
             spreads[gid, g["home"]] = spread
             spreads[gid, g["away"]] = -spread
         for p in g["players"]:
-            # a player the sims don't expect to play (out / doubtful / outside the rotation) has
-            # meaningless lines - his sims are mostly zeros, so every under reads ~100% (11/14 Klay)
             if p.get("plays", 1.0) < 0.9:
                 continue
             who[gid, str(p["pid"])] = (p["n"], p["t"])
@@ -119,7 +112,7 @@ def candidates_for(games, props, date, board=None, *, h2h_cutoff=H2H_RED, versio
         bo = max([b["o"] for b in books if b.get("o")], default=None)
         bu = max([b["u"] for b in books if b.get("u")], default=None)
         if bo is not None and bu is not None:
-            imp_over = (1 / _dec(bo)) / (1 / _dec(bo) + 1 / _dec(bu))      # no-vig
+            imp_over = (1 / _dec(bo)) / (1 / _dec(bo) + 1 / _dec(bu))
         else:
             imp_over = (1 / _dec(bo)) * 0.955 if bo is not None else 1 - (1 / _dec(bu)) * 0.955
         p_side = p_over if side == "over" else 1 - p_over
@@ -128,7 +121,7 @@ def candidates_for(games, props, date, board=None, *, h2h_cutoff=H2H_RED, versio
         n, t = who[gid, pid]
         h_rate, h_n = _over_rate_vs(board, pid, r["cat"], r["line"], r.get("opp"), date)
         if side == "over" and h2h_cutoff is not None and h_rate is not None and h_rate <= h2h_cutoff:
-            continue                                  # he usually goes under vs this team: skip the over
+            continue
         if side == "over" and v3:
             if r["cat"] in SKIP_OVER_CATS:
                 continue
@@ -157,7 +150,6 @@ def rank_picks(rows):
     return out
 
 
-# ------------------------------------------------------------------ log + grading
 def _read():
     if not LOG_JSON.exists():
         return {"days": {}}
@@ -260,7 +252,6 @@ def site_cards(rec):
     return {"v2 Top 20": rec["v2"], "v3 Top 2": rec["shadow"][:TOP_TWO]}
 
 
-# ------------------------------------------------------------------ backfill from git
 def _git(*a):
     root = config.ROOT.parent
     git_dir = root / ".git"

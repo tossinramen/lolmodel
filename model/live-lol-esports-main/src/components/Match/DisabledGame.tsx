@@ -57,13 +57,9 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
 
     const auxBlueTeam = blueTeam
 
-    /*
-        As vezes os times continuam errados mesmo apos verificar o ultimo frame,
-        em ligas como TCL, por isso fazemos essa verificação pelo nome
-    */
     const summonerName = gameMetadata.blueTeamMetadata.participantMetadata[0].summonerName.split(" ");
 
-    if ((summonerName[0] && summonerName[0].startsWith(redTeam.code)) || gameMetadata.blueTeamMetadata.esportsTeamId !== blueTeam.id) { // Temos que verificar apenas os primeiros caracteres pois os times academy usam o A, a mais na tag mas não nos nomes
+    if ((summonerName[0] && summonerName[0].startsWith(redTeam.code)) || gameMetadata.blueTeamMetadata.esportsTeamId !== blueTeam.id) {
         blueTeam = redTeam;
         redTeam = auxBlueTeam;
     }
@@ -318,7 +314,6 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
         <div className="status-live-game-card">
             <GameDetails eventDetails={eventDetails} gameIndex={gameIndex} />
             <div className="status-live-game-card-content">
-                {/* {eventDetails ? (<h3>{eventDetails?.league.name}</h3>) : null} */}
                 <div className="live-game-stats-header">
                     <div className="live-game-stats-header-team-images">
                         <div className="live-game-card-team">
@@ -329,9 +324,6 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
                                 </h4>
                             </span>
                             <span className='outcome'>
-                                {/* {outcome ? (<p className={outcome[0].outcome}>
-                                    {outcome[0].outcome}
-                                </p>) : null} */}
                             </span>
                         </div>
                         <h1>
@@ -346,9 +338,6 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
                                 </h4>
                             </span>
                             <span className='outcome'>
-                                {/* {outcome ? (<p className={outcome[1].outcome}>
-                                    {outcome[1].outcome}
-                                </p>) : null} */}
                             </span>
                         </div>
                     </div>
@@ -410,7 +399,6 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
                         <tbody>
                             {firstWindowFrame.blueTeam.participants.map((player: WindowParticipant, index) => {
                                 let goldDifference = getGoldDifference(player, "blue", gameMetadata, firstWindowFrame);
-                                // let championDetails = lastDetailsFrame.participants[index]
                                 return [(
                                     <tr className="player-stats-row" key={`${gameIndex}_${championsUrlWithPatchVersion}${gameMetadata.blueTeamMetadata.participantMetadata[player.participantId - 1].championId}`}>
                                         <th>
@@ -432,7 +420,6 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
                                             <MiniHealthBar currentHealth={player.currentHealth} maxHealth={player.maxHealth} />
                                         </td>
                                         <td>
-                                            {/* <ItemsDisplay participantId={player.participantId - 1} lastFrame={lastDetailsFrame} items={items} patchVersion={formattedPatchVersion} /> */}
                                         </td>
                                         <td>
                                             <div className=" player-stats">{player.creepScore}</div>
@@ -458,7 +445,6 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
                                     <tr key={`${gameIndex}_${championsUrlWithPatchVersion}${gameMetadata.blueTeamMetadata.participantMetadata[player.participantId - 1].championId}_stats`} className='champion-stats-row'>
                                         <td colSpan={9}>
                                             <span>
-                                                {/* {getFormattedChampionStats(championDetails, runes)} */}
                                             </span>
                                         </td>
                                     </tr>
@@ -502,7 +488,6 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
                         <tbody>
                             {firstWindowFrame.redTeam.participants.map((player: WindowParticipant, index) => {
                                 let goldDifference = getGoldDifference(player, "red", gameMetadata, firstWindowFrame);
-                                // let championDetails = lastDetailsFrame.participants[index + 5]
 
                                 return [(
                                     <tr className="player-stats-row" key={`${gameIndex}_${championsUrlWithPatchVersion}${gameMetadata.redTeamMetadata.participantMetadata[player.participantId - 6].championId}`}>
@@ -524,7 +509,6 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
                                             <MiniHealthBar currentHealth={player.currentHealth} maxHealth={player.maxHealth} />
                                         </td>
                                         <td>
-                                            {/* <ItemsDisplay participantId={player.participantId - 1} lastFrame={lastDetailsFrame} items={items} patchVersion={formattedPatchVersion} /> */}
                                         </td>
                                         <td>
                                             <div className=" player-stats">{player.creepScore}</div>
@@ -549,7 +533,6 @@ export function DisabledGame({ firstWindowFrame, gameMetadata, gameIndex, eventD
                                     <tr key={`${gameIndex}_${championsUrlWithPatchVersion}${gameMetadata.redTeamMetadata.participantMetadata[player.participantId - 6].championId}_stats`} className='champion-stats-row'>
                                         <td colSpan={9}>
                                             <span>
-                                                {/* {getFormattedChampionStats(championDetails, runes)} */}
                                             </span>
                                         </td>
                                     </tr>
@@ -698,7 +681,7 @@ function getInGameTime(startTime: string, currentTime: string) {
 }
 
 function getGoldDifference(player: WindowParticipant, side: string, gameMetadata: GameMetadata, frame: WindowFrame) {
-    if (6 > player.participantId) { // blue side
+    if (6 > player.participantId) {
         const redPlayer = frame.redTeam.participants[player.participantId - 1];
         const goldResult = player.totalGold - redPlayer.totalGold;
 

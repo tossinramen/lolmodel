@@ -22,28 +22,25 @@ import random
 from bisect import bisect_left
 from itertools import accumulate
 
-# stats per player, in this order
 MIN, PTS, REB, AST, STL, BLK, TOV, FGM, FGA, FG3M, FG3A, FTM, FTA, OREB, DREB, ACT = range(16)
 NSTAT = 16
 STAT_NAMES = ["min", "pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta",
               "oreb", "dreb", "active"]
 
-MIN_SD = 0.16            # minutes spread as a share of a player's projection (on top of his own history)
-PACE_SD = 4.0            # possessions per team
-FORM_SD = 0.025          # per-game shooting form (multiplier sd) per side
-BLOWOUT = 18             # margin entering the 4th that empties the benches
-BLOWOUT_STARTER = 0.45   # starters' share of their usual floor time once it's out of hand
+MIN_SD = 0.16
+PACE_SD = 4.0
+FORM_SD = 0.025
+BLOWOUT = 18
+BLOWOUT_STARTER = 0.45
 AST_2, AST_3 = 0.538, 0.848
-P_STEAL = 0.60           # turnovers that are steals
-P_BLOCK = 0.20           # missed twos that were blocked
-P_AND1 = 0.022           # made shots with a free throw added
-P_TEAM_REB = 0.10        # missed shots no player is credited with rebounding (team rebounds)
-P_EXIT = 0.02            # a player who plays leaves early (injury, fouls, illness)...
-EXIT_KEEP = (0.1, 0.6)   # ...keeping this share of his minutes
-ROTATION = 11            # most players a side uses in a game (the drawn minutes' top 11 play)
-# (the box-score rates above are matched to 2025-26 team totals: python -m nbasim.backtest)
+P_STEAL = 0.60
+P_BLOCK = 0.20
+P_AND1 = 0.022
+P_TEAM_REB = 0.10
+P_EXIT = 0.02
+EXIT_KEEP = (0.1, 0.6)
+ROTATION = 11
 
-# dev hook: NBASIM_ENGINE='{"P_BLOCK": 0.2}' overrides constants in every worker process
 globals().update(json.loads(os.environ.get("NBASIM_ENGINE") or "{}"))
 
 
@@ -61,7 +58,7 @@ class Game:
         self.sides = (home, away)
         self.players = [p["pid"] for s in self.sides for p in s.players]
         self.pidx = {p: i for i, p in enumerate(self.players)}
-        self.adj = [1.0, 1.0]        # offence make-probability multipliers (market anchoring)
+        self.adj = [1.0, 1.0]
         self.neutral = neutral
 
     def _minutes(self, R, side):
@@ -80,11 +77,10 @@ class Game:
                 m *= R.uniform(*EXIT_KEEP)
             out.append(m)
         starter = [p.get("starter", False) for p in P]
-        if not any(starter):                     # no lineup: the five biggest projected roles start
+        if not any(starter):
             for j in sorted(range(len(P)), key=lambda j: -P[j]["min"])[:5]:
                 starter[j] = True
         starter = [st and out[j] > 0 for j, st in enumerate(starter)]
-        # a coach plays about ten or eleven: beyond that, the smallest roles sit
         if sum(m > 0 for m in out) > ROTATION:
             order = sorted(range(len(out)), key=lambda j: (not starter[j], -out[j]))
             keep = set(order[:ROTATION])
@@ -92,7 +88,7 @@ class Game:
         s_tot = sum(m for m, st in zip(out, starter) if st)
         b_tot = sum(m for m, st in zip(out, starter) if not st)
         if b_tot > 0 and s_tot < 240 and s_tot + b_tot > 240:
-            f = (240.0 - s_tot) / b_tot              # too many minutes: the bench gives them up
+            f = (240.0 - s_tot) / b_tot
             out = [m if st else m * f for m, st in zip(out, starter)]
         else:
             tot = s_tot + b_tot
@@ -125,8 +121,6 @@ class Game:
                 ms = [m * 240.0 / tot for m in ms]
             P = sides[si].players
             share = [m / 48.0 for m in ms]
-            # a passer can't assist his own basket, so a scorer's assist weight is scaled
-            # up by the share of the team's shots he doesn't take (else stars come out low)
             fg = [sh * p["use"] * max(1.0 - p["p_tov"] - p["p_ft"], 0.0) for sh, p in zip(share, P)]
             fg_tot = sum(fg) or 1.0
             return {
@@ -153,7 +147,7 @@ class Game:
             w, wd = W[off], W[de]
             tm = sides[off].tm
             pts = 0
-            for _ in range(6):                     # offensive rebounds can extend it
+            for _ in range(6):
                 j = pick(w["use"])
                 if j is None:
                     return 0
@@ -204,7 +198,6 @@ class Game:
                     k = pick(wd["blk"])
                     if k is not None:
                         stats[self.pidx[D[k]["pid"]] * NSTAT + BLK] += 1
-                # rebound (a team rebound changes nothing but whose name goes in the box)
                 credit = R.random() >= P_TEAM_REB
                 if R.random() < tm["oreb_pct"]:
                     k = pick(w["oreb"]) if credit else None
@@ -234,7 +227,6 @@ class Game:
             ot += 1
             for t in range(max(int(round(n_poss * 5 / 48)), 8)):
                 score[t % 2] += possession(t % 2)
-        # minutes played (garbage time took some from the starters)
         for si, s in enumerate(sides):
             ms = W[si]["min"] if not garbage else [0.75 * a + 0.25 * b for a, b in zip(mins[si], W[si]["min"])]
             for j, p in enumerate(s.players):

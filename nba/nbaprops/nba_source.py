@@ -14,7 +14,7 @@ def _call(fn, tries=3):
     for attempt in range(tries):
         try:
             return fn()
-        except Exception as e:  # stats.nba.com times out / resets fairly often
+        except Exception as e:
             if attempt == tries - 1:
                 raise
             wait = 5 * (attempt + 1)
@@ -102,9 +102,9 @@ def get_schedule(season, today, days=config.LOOKAHEAD_DAYS):
         if not (today <= et.date() <= end):
             continue
         if not g.homeTeam_teamTricode or not g.awayTeam_teamTricode:
-            continue  # TBD playoff / cup slots
+            continue
         if g.homeTeam_teamTricode not in config.NBA_TEAMS:
-            continue  # preseason games vs. international clubs
+            continue
         games.append({
             "date": et.date().isoformat(),
             "time": et.strftime("%I:%M %p").lstrip("0"),

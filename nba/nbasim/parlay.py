@@ -40,15 +40,13 @@ from . import engine as E
 from . import sim
 
 LEG_CATS = ("pts", "reb", "ast", "pr", "pa", "ra", "pra")
-BOOKS = {"FD": "fanduel", "DK": "draftkings"}      # board code -> blend.json key
-MIN_PLAY = 0.9           # legs only from players this likely to play...
-MIN_MIN = 18.0           # ...and to play this many minutes
-# starters only: bench players' legs hit less often than their chances said in both priced seasons, and
-# three-starter parlays did best (python -m nbasim.parlay_lab / parlay_rules)
+BOOKS = {"FD": "fanduel", "DK": "draftkings"}
+MIN_PLAY = 0.9
+MIN_MIN = 18.0
 STARTERS_ONLY = True
-LEG_ODDS = (1.10, 3.0)   # decimal odds a single leg may have (no leg shorter than -1000)
-WINDOWS = {"safe": (2.001, 2.499), "big": (3.5, 5.5)}   # safe: over +100, under +150 (a daily boost)
-CORR = (0.6, 1.6)        # bounds on the sims' together-vs-apart factor
+LEG_ODDS = (1.10, 3.0)
+WINDOWS = {"safe": (2.001, 2.499), "big": (3.5, 5.5)}
+CORR = (0.6, 1.6)
 CAL_PATH = Path(__file__).with_name("leg_cal.json")
 BLEND_PATH = Path(__file__).with_name("blend.json")
 DEFAULT_BLEND = {"a": 0.0, "b_price": 0.8, "b_sims": 0.2}
@@ -56,7 +54,6 @@ LOG_JSON = config.ROOT.parent / "lol-site" / "public" / "nba_parlays.json"
 LEG_LOG = data.CACHE / "legs_log"
 
 
-# ------------------------------------------------------------------ odds
 def dec(american):
     return 1 + american / 100 if american > 0 else 1 + 100 / -american
 
@@ -89,7 +86,6 @@ def blend(p_sim, p_cal, d, book="fanduel", cat="_all"):
     return float(np.interp(p, w["iso"]["x"], w["iso"]["y"])) if w.get("iso") else p
 
 
-# ------------------------------------------------------------------ calibration
 _CAL = None
 
 
@@ -132,7 +128,6 @@ def fit(paths):
     return cal
 
 
-# ------------------------------------------------------------------ legs
 def game_legs(g, stats, props, names, gid, book="FD"):
     """Every over this book offers in the game that a parlay could use, with its chances
     (props: the board's for this game; book: "FD" or "DK")."""
@@ -140,7 +135,7 @@ def game_legs(g, stats, props, names, gid, book="FD"):
     act = {pid: stats[:, pi * E.NSTAT + E.ACT] == 1 for pid, pi in g.pidx.items()}
     team = {p["pid"]: s.team for s in g.sides for p in s.players}
     first5 = set()
-    for s in g.sides:            # the expected starters (Rotowire), else the five biggest projected roles
+    for s in g.sides:
         st = [p["pid"] for p in s.players if p.get("starter")]
         first5 |= set(st if len(st) >= 5 else [p["pid"] for p in sorted(s.players, key=lambda p: -p["min"])[:5]])
     for pr in props:
@@ -164,7 +159,7 @@ def game_legs(g, stats, props, names, gid, book="FD"):
         hit = (x > pr["line"]) & on
         p_sim = float(hit.sum() / on.sum())
         p_cal = calibrate(pr["cat"], p_sim)
-        p_fd = 1 / d                                   # the price's chance, margin included
+        p_fd = 1 / d
         legs.append({"gid": gid, "book": book, "pid": pid, "n": names.get(str(pid), str(pid)), "t": team[pid], "cat": pr["cat"],
                      "line": float(pr["line"]), "main": bool(pr.get("main")), "o": int(fd["o"]), "d": d,
                      "p_sim": round(p_sim, 4), "p_cal": round(p_cal, 4), "p_fd": round(p_fd, 4),
@@ -226,8 +221,6 @@ def choose(legs, window, same_game, top=300):
     for k in np.argsort(-P)[:top]:
         trio = tuple(legs[i] for i in idx[k])
         f = together(trio) if same_game else 1.0
-        # the book prices same-game correlation into its parlay odds, so a
-        # together-bonus isn't counted when choosing (a together-penalty is)
         scored.append((P[k] * min(f, 1.0), P[k] * f, D[k], trio, f))
     _, p, d, trio, f = max(scored, key=lambda t: (t[0], -t[2]))
     p, d = float(p), float(d)
@@ -266,7 +259,6 @@ def daily_parlays(game_par):
     return out
 
 
-# ------------------------------------------------------------------ log + grading
 def _read_log():
     if not LOG_JSON.exists():
         return {"days": {}}
@@ -304,7 +296,6 @@ def log_picks(games, daily, tipoffs, all_legs):
                     continue
                 rec["daily"].setdefault(book, {})[k] = par
     _write_log(j)
-    # every candidate leg with its chances, for refitting the blend once results are in
     LEG_LOG.mkdir(parents=True, exist_ok=True)
     for d in sorted({lg["gid"][:10] for lg in all_legs}):
         rows = [public(lg) for lg in all_legs if lg["gid"][:10] == d and not started(lg["gid"])]
@@ -338,7 +329,7 @@ def grade(P):
         v.update(pr=v["pts"] + v["reb"], pa=v["pts"] + v["ast"], ra=v["reb"] + v["ast"],
                  pra=v["pts"] + v["reb"] + v["ast"])
         box[(d, int(r.PLAYER_ID))] = v
-    final = set(zip(dates, P.TEAM_ABBREVIATION))          # (date, team) with a box score
+    final = set(zip(dates, P.TEAM_ABBREVIATION))
     changed = False
     for rec in j["days"].values():
         for _, _, _, one in parlays_in(rec):
@@ -352,7 +343,7 @@ def grade(P):
                     continue
                 b = box.get((d, lg["pid"]))
                 if b is None or not b["min"]:
-                    lg["result"] = "V"                     # didn't play: the leg is void
+                    lg["result"] = "V"
                 else:
                     lg["actual"] = int(b[lg["cat"]])
                     lg["result"] = "W" if b[lg["cat"]] > lg["line"] else "L"

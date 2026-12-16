@@ -37,10 +37,9 @@ KELLY_FRACTION = float(os.environ.get("BOT_KELLY_FRACTION", 0.5))
 MAX_UNITS = float(os.environ.get("BOT_MAX_UNITS", 5))
 UNSHRINK = os.environ.get("BOT_UNSHRINK", "").strip() in ("1", "true", "yes")
 
-PREDRAFT_SHRINK = 0.35  # serve.py: 0.35 + 0.65 * completeness, completeness = 0
+PREDRAFT_SHRINK = 0.35
 
 
-# ---- team-name matching (ported from serve.py resolve_team) -----------------
 def _tkey(s):
     return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 
@@ -76,7 +75,6 @@ class TeamResolver:
         return None
 
 
-# ---- model API --------------------------------------------------------------
 class ModelAPI:
     """Thin HTTP client for the deployed serve.py."""
 
@@ -121,7 +119,6 @@ class ModelAPI:
         return p
 
 
-# ---- sizing -----------------------------------------------------------------
 def kelly_from_price(p, price, fraction=KELLY_FRACTION, cap=MAX_UNITS):
     """Kelly stake for buying a binary outcome at `price` believing `p`.
 

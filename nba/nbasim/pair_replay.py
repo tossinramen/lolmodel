@@ -45,7 +45,6 @@ def absent_teammates(date, board, history):
         for pid, played in past.groupby("pid"):
             if pid == primary:
                 continue
-            # Restrict comparisons to games after that teammate first appeared with this club.
             played = played[played.GAME_DATE >= earliest]
             off = played[~played.GAME_ID.isin(primary_games)]
             on = played[played.GAME_ID.isin(primary_games)]
@@ -119,7 +118,6 @@ def card(picks, predicted, model):
             if model == "calibration in v3":
                 p = top20.blended(side_prob(pick, row["calibrated"]), side_prob(pick, row["market"]))
             else:
-                # Transfer the learnt probability adjustment onto the same production baseline.
                 shift = logit(side_prob(pick, row[model])) - logit(side_prob(pick, row["v3"]))
                 p = expit(logit(pick["pb"]) + shift)
             updated.update(pb=p, ev=p * top20._dec(pick["o"]) - 1)
@@ -139,7 +137,6 @@ def pair(picks, distinct_games=False):
 
 
 def confidence_pair(day, model):
-    # Main lines close to a coin flip at a no-vig sportsbook consensus.
     picks = []
     for row in day[day.market.between(.45, .55)].to_dict("records"):
         p = row[model]

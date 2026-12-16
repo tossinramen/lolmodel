@@ -2,7 +2,6 @@ import {useEffect, useState} from "react";
 import './styles/navbarStyle.css'
 import TagManager from 'react-gtm-module'
 
-// Anti ESA na live do Baiano
 export function SoundToggler() {
     const [toggled, setToggled] = useState(false);
 

@@ -30,10 +30,9 @@ from .parlay_test import SAFE, load_sims, walk_forward
 EXPORT = data.CACHE.parent / "exports"
 STARTERS = data.CACHE / "starters.parquet"
 LEG_ODDS = (1.10, 3.0)
-PER_GAME = 400            # parlays sampled per game and book (all of them when fewer)
+PER_GAME = 400
 
 
-# ------------------------------------------------------------------ inputs
 def starters(gids):
     """(game_id, player_id) -> started, from the official box scores (lineups are out ~30 min before tip)."""
     from nba_api.stats.endpoints import boxscoretraditionalv3
@@ -47,7 +46,7 @@ def starters(gids):
                 rows += [{"game_id": g, "pid": int(r.personId), "starter": bool(str(r.position or "").strip())}
                          for r in df.itertuples()]
                 break
-            except Exception as e:                      # stats.nba.com is flaky: wait and retry
+            except Exception as e:
                 time.sleep(3 + 5 * attempt)
                 if attempt == 2:
                     print(f"  box score {g}: {e}")
@@ -78,7 +77,7 @@ def features(L, season):
     home = L.game_id.map(G.home)
     hl = L.game_id.map(G.home_line)
     L["home_side"] = L.team == home
-    L["team_line"] = np.where(L.home_side, hl, -hl)              # - = his team favoured
+    L["team_line"] = np.where(L.home_side, hl, -hl)
     L["game_total"] = L.game_id.map(G.total)
     return L
 
@@ -102,29 +101,26 @@ def legs_of(season):
     if season == "2025-26":
         L = walk_forward(pd.read_parquet(B.OUT / "legs_raw_2025-26.parquet"),
                          pd.read_parquet(B.OUT / "legs_raw_2024-25.parquet")).rename(columns={"p_wf": "p"})
-    else:                                     # the live blend, fit on 2025-26: out of sample for 2024-25
+    else:
         L = pd.read_parquet(B.OUT / f"legs_raw_{season}.parquet")
         L["p"] = [PL.blend(r.p_sim, r.p_cal, r.d, r.book, r.cat) for r in L.itertuples()]
     L = L[(L.side == "Over") & L.d.between(*LEG_ODDS) & (L.play >= PL.MIN_PLAY)].copy()
     return bands(features(L, season))
 
 
-# ------------------------------------------------------------------ legs
 def leg_table(L, by):
     rows = []
     for k, x in L.groupby(by, observed=True):
         u = np.where(x.hit == 1, x.d - 1, -1.0)
-        g = x.assign(e=x.hit - x.p).groupby("game_id").e.mean()      # gap per game
+        g = x.assign(e=x.hit - x.p).groupby("game_id").e.mean()
         rows.append({by: k, "legs": len(x), "games": x.game_id.nunique(), "chance": x.p.mean(), "hit": x.hit.mean(),
                      "gap": x.hit.mean() - x.p.mean(), "gap_se": g.std() / max(len(g), 1) ** 0.5, "return": u.mean()})
     return pd.DataFrame(rows)
 
 
-# ------------------------------------------------------------------ the parlay universe
 def universe(L, S, rng):
     """Every same-game 3-leg parlay (3 players) in the safe window, sampled to PER_GAME per game and book."""
     out = []
-    # the picker's own pool: per player and price band, the two legs with the best p x price
     band = pd.cut(L.d, [1.0, 1.2, 1.4, 1.7, 2.2, 9.9], right=False, labels=False)
     pool = L[L.p >= 0.3].assign(band=band, val=L.p * L.d).sort_values("val", ascending=False)
     pool = pool.groupby(["game_id", "book", "pid", "band"]).head(2)

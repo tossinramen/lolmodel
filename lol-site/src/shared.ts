@@ -1,7 +1,5 @@
 
 
-// Local dev talks to serve.py directly; deployed builds hit the same-origin
-// /api functions (override either with VITE_API_URL).
 export const API = import.meta.env.VITE_API_URL
   || (import.meta.env.DEV ? 'http://localhost:8000' : '/api');
 export const PLACEHOLDER = '/assets/roles/ChampionSquare.png';
@@ -23,8 +21,6 @@ export interface SlotInfo {
   muWr?: number;
   muGd15?: number | null;
   muGames?: number;
-  // true when muWr came from the lolalytics Master+ same-lane table rather
-  // than the role-agnostic pro counter table.
   muLane?: boolean;
 }
 
@@ -46,8 +42,6 @@ export const C = {
   redDeep: '#3c1214',
 };
 
-// Bet sizing from the draft-only model's confidence in its pick (backtest Nov 2026, model/IMPROVEMENT_PLAN.md):
-// 50-55% 1u, 55-60% 2u, 60-65% 3u, 65-70% 4u, 70%+ 5u.  1u = $1,000 (1% of a $100k bankroll).
 export const UNIT_USD = 1000;
 export function draftUnits(pBlue: number): { side: 'blue' | 'red'; conf: number; units: number } {
   const side = pBlue >= 0.5 ? 'blue' : 'red';

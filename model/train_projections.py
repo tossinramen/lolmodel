@@ -18,10 +18,10 @@ except ImportError:
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-HL_CHAMP = 90       # champion pace half-life (days)
-HL_TEAM = 60        # team pace
-HL_LEAGUE = 180     # league pace
-K_SMOOTH = 10       # pseudo-games pulling a sparse mean toward its prior
+HL_CHAMP = 90
+HL_TEAM = 60
+HL_LEAGUE = 180
+K_SMOOTH = 10
 
 KILL_FEATURES = ["own_champ_k", "opp_champ_k", "own_team_kf", "own_team_ka",
                  "opp_team_kf", "opp_team_ka", "league_k", "is_blue"]
@@ -122,14 +122,14 @@ def load_pace_games():
 
 
 def build(games):
-    champ_k = DecayedMean(HL_CHAMP)    # own-side kills when champ is picked
+    champ_k = DecayedMean(HL_CHAMP)
     champ_len = DecayedMean(HL_CHAMP)
-    team_kf = DecayedMean(HL_TEAM)     # kills for
-    team_ka = DecayedMean(HL_TEAM)     # kills against
+    team_kf = DecayedMean(HL_TEAM)
+    team_ka = DecayedMean(HL_TEAM)
     team_len = DecayedMean(HL_TEAM)
-    lg_k = DecayedMean(HL_LEAGUE)      # total kills per game in league
+    lg_k = DecayedMean(HL_LEAGUE)
     lg_len = DecayedMean(HL_LEAGUE)
-    g_k, g_len, g_n = 24.0, 32.0, 0.0  # global running means as priors
+    g_k, g_len, g_n = 24.0, 32.0, 0.0
 
     Xk, yk, Xl, yl, years = [], [], [], [], []
     for g in games:

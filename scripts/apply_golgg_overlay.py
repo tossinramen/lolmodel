@@ -48,7 +48,6 @@ CURRENT_CSV = os.path.join(DATA, "lol_data_2026_cleaned.csv")
 JSON_OUT = os.path.join(ARTIFACTS, "player_stats.json")
 CSV_OUT = os.path.join(DATA, "player_champions_final.csv")
 
-# Must match model/serve.py exactly or the site's lookups miss.
 ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking", "renataglasc": "renata"}
 
 
@@ -67,7 +66,7 @@ def load_golgg():
     with open(GOLGG_NAMES, encoding="utf-8") as fh:
         names = json.load(fh)
     scraped_at = blob.get("scraped_at")
-    pools = defaultdict(dict)          # player -> champ -> [games, wins, kda]
+    pools = defaultdict(dict)
     for pid, champs in blob.get("players", {}).items():
         player = norm_player(names.get(pid))
         if not player or not champs:
@@ -80,8 +79,6 @@ def load_golgg():
             wins = c.get("wins")
             if wins is None:
                 wins = int(round((c.get("winrate") or 0.0) * games))
-            # A player can appear twice under names that differ only by case;
-            # keep the larger sample rather than letting the later one win.
             prev = pools[player].get(champ)
             if prev and prev[0] >= games:
                 continue
@@ -91,7 +88,7 @@ def load_golgg():
 
 def post_scrape_delta(scraped_at):
     """Games in the current-season CSV played strictly after the scrape."""
-    delta = defaultdict(lambda: [0, 0])          # (player, champ) -> [games, wins]
+    delta = defaultdict(lambda: [0, 0])
     if not scraped_at or not os.path.exists(CURRENT_CSV):
         return delta, 0
     df = pd.read_csv(CURRENT_CSV, low_memory=False)
@@ -127,16 +124,13 @@ def main():
     print(f"current-season games after the scrape: {n_recent}")
 
     rows = []
-    # 1) every player gol.gg knows -> gol.gg numbers, plus anything since.
     for player, champs in gg.items():
         for champ, (games, wins, kda) in champs.items():
             dg, dw = delta.get((player, champ), (0, 0))
             rows.append((player, champ, games + dg, wins + dw, kda, "golgg"))
-    # 2) new champions a gol.gg player has only picked since the scrape.
     for (player, champ), (dg, dw) in delta.items():
         if player in gg and champ not in gg[player]:
             rows.append((player, champ, dg, dw, None, "golgg+new"))
-    # 3) everyone gol.gg has no page for -> match-data pools, untouched.
     fallback = 0
     for r in base.itertuples(index=False):
         player, champ = norm_player(r.Player), norm_champ(r.Champion)

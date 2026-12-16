@@ -20,7 +20,7 @@ def _init():
     P, T, L = data.player_logs(data.SEASONS[:-1]), data.team_logs(data.SEASONS[:-1]), data.all_lines(data.SEASONS[:-1])
     _G = M.build_games(P, T, L)
     _PG = M.player_games(P)
-    M.prep_for(_G, _PG)          # from the disk cache built before the pool starts
+    M.prep_for(_G, _PG)
 
 
 def score(D, seasons):
@@ -45,7 +45,7 @@ def run(cfg):
 def main():
     sys.stdout.reconfigure(errors="replace")
     cfgs = [dict(zip(GRID, v)) for v in itertools.product(*GRID.values())]
-    _init()                      # build (or load) the shared regression rows once, here
+    _init()
     with ProcessPoolExecutor(max_workers=9, initializer=_init) as ex:
         out = list(ex.map(run, cfgs))
     out.sort(key=lambda r: r[1]["mae"])

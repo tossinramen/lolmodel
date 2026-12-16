@@ -40,15 +40,13 @@ STATE = os.path.join(DATA, "player_champion_index.json")
 CSV_OUT = os.path.join(DATA, "player_champions.csv")
 JSON_OUT = os.path.join(ARTIFACTS, "player_stats.json")
 
-# Must match model/serve.py exactly or the site's lookups miss.
 ALIASES = {"nunuwillump": "nunu", "wukong": "monkeyking",
            "renataglasc": "renata"}
 
-# --- IGN-change detection thresholds -------------------------------------
-NAME_SIM = 0.75        # difflib ratio, for pairs that are NOT tag variants
-MAX_GAP_DAYS = 400     # old name's last game -> new name's first game
-MIN_GAMES = 5          # ignore rare spellings below this on both sides
-OVERLAP_GRACE = 21     # days the two names may overlap and still be one player
+NAME_SIM = 0.75
+MAX_GAP_DAYS = 400
+MIN_GAMES = 5
+OVERLAP_GRACE = 21
 
 PLAYER_FIELDS = ("playername", "champion", "result", "teamname",
                  "position", "kills", "deaths", "assists")
@@ -76,7 +74,7 @@ def load_state(rebuild=False):
         return blank_state()
     with open(STATE, encoding="utf-8") as f:
         st = json.load(f)
-    if st.get("version") != 2:          # v1 tracked gameids; base is now frozen
+    if st.get("version") != 2:
         return blank_state()
     st.setdefault("frozen_years", [])
     st.setdefault("stats", {})
@@ -156,7 +154,7 @@ def ingest(files, stats, players):
                 s[0] += 1
                 s[1] += 1 if res[r] == 1 else 0
                 for idx, v in ((2, kk[r]), (3, dd[r]), (4, aa[r])):
-                    if v is not None and v == v:          # not None / NaN
+                    if v is not None and v == v:
                         s[idx] += int(v)
 
                 t = "" if tm[r] is None else str(tm[r]).strip()
@@ -168,8 +166,6 @@ def ingest(files, stats, players):
 
                 pr = players.get(p)
                 if pr is None:
-                    # seed first/last team here: the creating row is the only
-                    # one the < / > date comparisons below can never fire on.
                     pr = players[p] = {"g": 0, "teams": {}, "pos": {},
                                        "first": d, "last": d,
                                        "first_team": t or None,
@@ -266,7 +262,7 @@ def detect_aliases(players, verbose=False):
             for j in range(i + 1, len(names)):
                 a, b = names[i], names[j]
                 pa, pb = players[a], players[b]
-                if pa["last"] > pb["last"]:        # order old -> new
+                if pa["last"] > pb["last"]:
                     a, b, pa, pb = b, a, pb, pa
                 gap = _days(pa["last"], pb["first"])
                 if gap < -OVERLAP_GRACE or gap > MAX_GAP_DAYS:
@@ -275,7 +271,6 @@ def detect_aliases(players, verbose=False):
                 rb = max(pb["pos"], key=pb["pos"].get) if pb["pos"] else ""
                 if ra and rb and ra != rb:
                     continue
-                # the handoff must happen on this team
                 if tkey(pa["last_team"]) != team or tkey(pb["first_team"]) != team:
                     continue
                 ok, sim = same_person(a, b)
@@ -355,7 +350,6 @@ def main():
         print(f"frozen base: {need[0]}-{need[-1]}, "
               f"{len(state['players'])} players, {len(state['stats'])} pools")
 
-    # Layer the current season on a copy so the frozen base on disk stays put.
     stats = {k: list(v) for k, v in state["stats"].items()}
     players = {k: {**v, "teams": dict(v["teams"]), "pos": dict(v["pos"])}
                for k, v in state["players"].items()}

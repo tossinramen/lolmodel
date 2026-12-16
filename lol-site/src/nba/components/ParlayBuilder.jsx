@@ -4,7 +4,6 @@ import { useDraggable } from "../lib/useDraggable";
 
 const sideChar = side => (side === "over" ? "o" : "u");
 
-/** One leg's stat line: whatever the board already knows about that player. */
 function LegStats({ D, l }) {
   const g = D.gamesById[l.game];
   const at = g && g.home === l.opp ? "@ " : "vs ";
@@ -23,9 +22,6 @@ function LegStats({ D, l }) {
 
 export function ParlayBuilder({ D, legs, onRemove, onClear, onClose }) {
   const drag = useDraggable();
-  // A leg with no book price (MODEL rows, or a side the book does not offer)
-  // cannot be priced, so it is shown but left out of the multiplication - and
-  // called out, so the total is never read as covering more than it does.
   const priced = legs.filter(l => decimalOdds(l.american) != null);
   const total = priced.reduce((acc, l) => acc * decimalOdds(l.american), 1);
   const unpriced = legs.length - priced.length;

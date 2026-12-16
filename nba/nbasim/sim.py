@@ -9,7 +9,7 @@ from . import engine as E
 from . import params as PR
 
 CHUNK = 500
-PTS_PER_MULT = 95.0      # a side's points per unit of shooting multiplier (measured on the engine)
+PTS_PER_MULT = 95.0
 CATS = {"pts": (E.PTS,), "reb": (E.REB,), "ast": (E.AST,), "fg3m": (E.FG3M,), "stl": (E.STL,), "blk": (E.BLK,),
         "tov": (E.TOV,), "fgm": (E.FGM,), "fga": (E.FGA,), "fg3a": (E.FG3A,), "ftm": (E.FTM,),
         "pra": (E.PTS, E.REB, E.AST), "pr": (E.PTS, E.REB), "pa": (E.PTS, E.AST), "ra": (E.REB, E.AST),

@@ -32,8 +32,8 @@ RESULTS_TXT = SL.OUT_DIR / "results.txt"
 OWN_HIST = SL.OUT_DIR / "ownership_history.csv"
 
 
-FULL_GAME = 235          # a team's player-minutes once its game is over (240, give or take rounding; more with overtime)
-SETTLE_HOURS = 3.5       # after the last tip-off before a slate is graded: the game logs list games still being played
+FULL_GAME = 235
+SETTLE_HOURS = 3.5
 
 
 def box_scores(day):
@@ -47,7 +47,7 @@ def box_scores(day):
 
 def settled(log):
     """True once the slate's last game has had time to finish."""
-    last = log.get("last_tip") or f"{log['date']}T22:30:00"            # logs from before last_tip was saved
+    last = log.get("last_tip") or f"{log['date']}T22:30:00"
     return datetime.now(config.ET).replace(tzinfo=None) >= datetime.fromisoformat(last) + timedelta(hours=SETTLE_HOURS)
 
 
@@ -106,7 +106,7 @@ def grade(path, standings, redo, out):
     act, teams = box_scores(log["date"])
     slate_teams = {p["team"] for p in log["players"]}
     if not slate_teams <= teams and not _PULLED[0]:
-        _PULLED[0] = True                                  # the saved game logs may predate these games: pull once
+        _PULLED[0] = True
         data.REUSE = 0
         act, teams = box_scores(log["date"])
         data.REUSE = 10 ** 9
@@ -118,11 +118,10 @@ def grade(path, standings, redo, out):
     real = np.array([act.get(p["pid"], 0.0) for p in P])
     played = np.array([p["pid"] in act for p in P])
     ok = np.array([[s in p["slots"] for s in SL.SLOTS] for p in P])
-    game = pd.Series([p["team"] for p in P]).astype("category").cat.codes.to_numpy()   # a team is enough for the 2-game rule
+    game = pd.Series([p["team"] for p in P]).astype("category").cat.codes.to_numpy()
     best = O.Solver(ok & (real > 0)[:, None], [p["salary"] for p in P], game, max_game=8).solve(real)
     perfect = float(real[best].sum()) if best is not None else float("nan")
     out(f"\n{log['date']}  ({log['file']}, built {log.get('generated', '?')})")
-    # the field simulated that day, scored on what really happened (the case that matches who played)
     fs = None
     fpath = path.with_name(path.stem + "_field.npz")
     if fpath.exists():
@@ -159,7 +158,6 @@ def grade(path, standings, redo, out):
     for sp, (ent, pl) in standings.items():
         k = pl.name.map(norm_name)
         hit = k.isin(scored).to_numpy()
-        # the same slate: its players are ours, and they scored what our box scores say
         if hit.mean() >= 0.8 and np.abs(pl.fpts.to_numpy(dtype=float)[hit] - np.array([scored[x] for x in k[hit]])).mean() < 1.0:
             contest_report(log, ent, pl, act, out)
             summ["contest"] = sp.name

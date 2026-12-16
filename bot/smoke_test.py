@@ -11,7 +11,6 @@ No orders are placed. Read-only.
 import os
 import sys
 
-# load .env if python-dotenv is available; harmless if not
 try:
     from dotenv import load_dotenv
     load_dotenv()
@@ -34,7 +33,6 @@ def main():
     print(f"Using base URL: {base}")
     print(f"Key id: {client.key_id[:8]}… (private key loaded from env/file)\n")
 
-    # 1) public status
     try:
         st = client.get_exchange_status()
         print(f"[ OK ] exchange status: {st}")
@@ -42,7 +40,6 @@ def main():
         print(f"[FAIL] exchange status: {e}")
         return 1
 
-    # 2) authenticated call — the real signing test
     try:
         bal = client.get_balance()
         cents = bal.get("balance", bal)
@@ -60,7 +57,6 @@ def main():
         print(f"[FAIL] balance: {e}")
         return 1
 
-    # 3) LoL markets visible? (today's slate)
     try:
         slate = client.lol_slate(within_hours=48)
         print(f"\n[ OK ] {len(slate)} League of Legends games in the next 48h "

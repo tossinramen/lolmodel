@@ -1,10 +1,5 @@
 import { useRef, useState } from "react";
 
-/** Drag a fixed-position panel by its header.
- *  Until it is first dragged the panel keeps its CSS placement (centred or
- *  docked); after that it sits wherever it was dropped, clamped so the header
- *  can never be pushed off-screen and lost. Presses on buttons and inputs inside
- *  the header are left alone so the close button and line editor still work. */
 export function useDraggable() {
   const ref = useRef(null);
   const [pos, setPos] = useState(null);

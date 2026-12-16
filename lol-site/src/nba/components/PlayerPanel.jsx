@@ -1,7 +1,3 @@
-// Everything about one prop in a single draggable popup: the chart, season
-// averages, today's injuries for the game (with how this player does with and
-// without each injured teammate), the opponent's defence vs a slot, recent
-// games, the player opposite, both lineups and both rotations.
 import { useEffect, useMemo, useState } from "react";
 import { normalize } from "../lib/board";
 import { fmt1 } from "../lib/format";
@@ -12,12 +8,6 @@ import { DefenceTable, Depth, History, Lineup } from "./MatchupPanel";
 
 const keyOf = g => `${g[0]}|${g[1]}`;
 
-/** How this player has done in games with vs without a teammate.
- *  Two players were teammates in a game exactly when they share its date AND
- *  opponent (an opponent plays once a day, and opponents of each other would
- *  list different opponents). "Without" only counts games from their first
- *  shared game on, so seasons before they were teammates are not mistaken for
- *  games the teammate missed. */
 function withWithout(D, pid, cat, line, matePid) {
   const me = D.logs[pid] || [], mate = D.logs[matePid] || [];
   const mateKeys = new Set(mate.map(keyOf));
@@ -58,7 +48,6 @@ export function PlayerPanel({ D, row, side, hasCustom, onLine, onClose }) {
   const P = D.players[row.pid] || {};
   const myTeam = P.t, opp = row.opp, line = row.c.L, cat = row.cat;
   const POS = D.sp.positions;
-  // The player's own slot, else his position group, else the first position.
   const ownSlot = POS.includes(P.p) ? P.p : POS.includes(P.g) ? P.g : POS[0];
   const [slot, setSlot] = useState(ownSlot);
   const [restrict, setRestrict] = useState(null);
@@ -81,7 +70,6 @@ export function PlayerPanel({ D, row, side, hasCustom, onLine, onClose }) {
   const outNames = useMemo(() => new Set(Object.values((injGame && injGame.teams) || {})
     .flat().filter(r => /out|doubt/i.test(r.status)).map(r => r.n)), [injGame]);
 
-  // with/without for each injured teammate we can match to a game log
   const mates = useMemo(() => ((injGame && injGame.teams[myTeam]) || [])
     .filter(r => r.pid && r.pid !== row.pid)
     .map(r => ({ ...r, ww: withWithout(D, row.pid, cat, line, r.pid) })),

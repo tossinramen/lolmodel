@@ -193,7 +193,6 @@ export default function LivePage({ active }: { active: boolean }) {
       .then((r) => r.json())
       .then((data) => {
         const names: Record<string, string> = {};
-        // skip Data Dragon's "Jade_*" classic duplicates
         (Object.values(data.data) as Champion[])
           .filter((c) => !c.id.startsWith('Jade_'))
           .forEach((c) => { names[c.id] = c.name; });
@@ -345,7 +344,6 @@ export default function LivePage({ active }: { active: boolean }) {
         setDraft(ld);
         setGameId(game.id);
 
-        // series state before this game, for the model's series features
         const winsOf = (id: string) => {
           const t: any = evTeams.find((x: any) => String(x.id) === String(id));
           const w = Number(t?.result?.gameWins);
@@ -354,7 +352,6 @@ export default function LivePage({ active }: { active: boolean }) {
         const bw = winsOf(meta.blueTeamMetadata.esportsTeamId);
         const rw = winsOf(meta.redTeamMetadata.esportsTeamId);
         const gameNum = Number(game.number) || bw + rw + 1;
-        // the previous game's winner is only certain when one team has every win so far
         const prevWinner = bw + rw === 0 ? undefined : rw === 0 ? 'blue' : bw === 0 ? 'red' : undefined;
         setSeries({ gameNum, bw, rw });
 
@@ -499,7 +496,6 @@ export default function LivePage({ active }: { active: boolean }) {
     const prior = prob?.withTeam ?? prob?.draftOnly ?? 0.5;
     const liveP = stats ? liveWinProb(prior, stats) * 100 : null;
 
-    /* ---- team objectives strip ---- */
     const objCell = (label: string, value: string | number, title?: string) => (
       <div key={label} title={title} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px', minWidth: '52px' }}>
         <span style={{ fontSize: '14px', fontWeight: 700, color: C.goldBright }}>{value}</span>
@@ -650,7 +646,6 @@ export default function LivePage({ active }: { active: boolean }) {
           {selected.league.name} — LIVE DRAFT
         </div>
 
-        {/* Live win probability — pregame model prior blended with the game state */}
         {liveP !== null && draft && (
           <div style={{ maxWidth: '1200px', width: '100%', margin: '0 auto' }}>
             <WinBar
@@ -710,7 +705,6 @@ export default function LivePage({ active }: { active: boolean }) {
           </div>
         )}
 
-        {/* Team objectives */}
         {stats && draft && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px', maxWidth: '1200px', width: '100%', margin: '0 auto', backgroundColor: C.bgPanel, border: `1px solid ${C.border}`, borderLeft: `3px solid ${C.blueBright}`, borderRight: `3px solid ${C.redBright}`, borderRadius: '3px', padding: '10px 18px' }}>
             {objSide(stats.blue, 'blue')}
@@ -746,7 +740,6 @@ export default function LivePage({ active }: { active: boolean }) {
 
   return (
     <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-      {/* League sidebar */}
       <div style={{ width: '190px', borderRight: `1px solid ${C.border}`, padding: '18px 14px', display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
         <div style={{ fontSize: '10px', letterSpacing: '3px', color: C.textDim, fontWeight: 700, marginBottom: '8px' }}>LEAGUE</div>
         <div className="no-scrollbar" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
@@ -774,7 +767,6 @@ export default function LivePage({ active }: { active: boolean }) {
         </div>
       </div>
 
-      {/* Match list */}
       <div className="no-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '18px 28px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
         <div className="no-scrollbar" style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px' }}>
           {days.map((d) => chip(d === 'ALL' ? 'All' : d, dayFilter === d, () => setDayFilter(d)))}

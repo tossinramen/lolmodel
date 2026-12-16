@@ -1,7 +1,3 @@
-// Full-page player view (NBA): every line for the player, hit rates by window, a game-by-game bar chart
-// with a hover card, splits / minutes / without-a-teammate filters, and tabs for projected minutes,
-// matchup, defensive rankings, injuries and same-position players against this opponent.
-// Everything is computed from the board's game logs (board.json); the sims add their chance per line.
 import { useEffect, useMemo, useState } from "react";
 import { fmt1, fmtOdds } from "../lib/format";
 import { GameInjuries } from "./InjuryPanel";
@@ -19,7 +15,6 @@ const WINDOWS = [["L5", 5], ["L10", 10], ["L15", 15], ["Season", "season"], ["H2
 const shortDate = d => { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; };
 const pct = p => (p == null ? "—" : `${Math.round(p * 100)}%`);
 
-/** Team totals for every game, keyed by date|opponent (teammates in one game share both). */
 function teamTotals(D) {
   const tot = new Map();
   for (const logs of Object.values(D.logs)) {
@@ -33,7 +28,6 @@ function teamTotals(D) {
   return tot;
 }
 
-/** Usage % estimate: share of the team's possessions he used while on the floor. */
 function usage(D, g, tot) {
   const t = tot.get(`${g[0]}|${g[1]}`);
   const m = g[D.I.min] || 0;
@@ -43,9 +37,8 @@ function usage(D, g, tot) {
   return team ? (100 * mine * (Math.max(t.min, 200) / 5)) / (m * team) : null;
 }
 
-/** Opponent stats allowed per game for every team, and their ranks (30 = allows the most), over a window. */
 function defenseRanks(D, window) {
-  const games = new Map();                        // team -> date -> totals its opponents put up
+  const games = new Map();
   for (const logs of Object.values(D.logs)) {
     for (const g of logs) {
       if (g[3] !== D.cur) continue;
@@ -70,12 +63,12 @@ function defenseRanks(D, window) {
   const ranks = {};
   for (const stat of ["pts", "reb", "ast", "stl", "blk", "fg3m", "tov", "fgp", "ftp"]) {
     const order = Object.keys(per).filter(t => per[t][stat] != null).sort((a, b) => per[a][stat] - per[b][stat]);
-    order.forEach((t, i) => { (ranks[t] ||= {})[stat] = i + 1; });    // 1 = allows the least
+    order.forEach((t, i) => { (ranks[t] ||= {})[stat] = i + 1; });
   }
   return { per, ranks };
 }
 
-const rankTone = r => (r == null ? "" : r >= 21 ? "g" : r >= 11 ? "y" : "r");    // 21-30 weak defence (good for overs)
+const rankTone = r => (r == null ? "" : r >= 21 ? "g" : r >= 11 ? "y" : "r");
 
 function DefenseRankings({ D, team }) {
   const [win, setWin] = useState("season");
@@ -211,7 +204,6 @@ function BarChart({ games, vals, line, side, hover, setHover }) {
 }
 
 
-// ---- shots (ESPN play-by-play, nba/nbaprops/espn_shots.py): x 0-50 ft across, hoop at (25, 1), baseline y ~ -4.25
 const HOOP_Y = 1.0;
 const ZONES = [["rim", "Restricted area"], ["paint", "In the paint (non-RA)"], ["mid", "Mid-range"], ["corner3", "Corner 3"], ["above3", "Above the break 3"]];
 function zoneOf(x, y, three) {
@@ -243,7 +235,6 @@ function useShots() {
 }
 
 function Court({ shots }) {
-  // half court, 50 x 47 ft, baseline at the top; y runs down the court
   const X = x => x * 10, Y = y => (y - HOOP_Y + 5.25) * 10;
   const arc3 = (() => {
     const r = 23.75, yc = Y(HOOP_Y), corner = Math.sqrt(r * r - 22 * 22);
@@ -304,7 +295,6 @@ function ShotsTab({ D, pid, opp, data }) {
   const shots = all.filter(s => range === "season" || (range === "l10" ? last10.has(s[0]) : s[1] === opp));
   const z = {};
   for (const s of shots) { const k = zoneOf(s[2], s[3], s[5]); (z[k] ||= [0, 0]); z[k][0] += s[4]; z[k][1] += 1; }
-  // opponent zone defence: FG% allowed per zone, ranked (30 = allows the best shooting = weakest)
   const defRank = {};
   for (const [k] of ZONES) {
     const order = Object.entries(data.defense).filter(([, v]) => v[k]?.[1]).map(([t, v]) => [t, v[k][0] / v[k][1]]).sort((a, b) => a[1] - b[1]);
@@ -408,7 +398,6 @@ export function PlayerPage({ D, row, side: side0, sim, simMin, simGames, onClose
   const tot = useMemo(() => teamTotals(D), [D]);
   const shotsData = useShots();
   const [hover, setHover] = useState(null);
-  // lock the board behind while the page is open (no double scroll / rubber-banding)
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -429,7 +418,7 @@ export function PlayerPage({ D, row, side: side0, sim, simMin, simGames, onClose
     : w === "season" ? filtered.filter(([g]) => g[3] === D.cur) : filtered.slice(0, w));
   const hitOf = xs => (xs.length ? xs.filter(([, v]) => (side === "over" ? v > line : v < line)).length / xs.length : null);
   const avgOf = xs => (xs.length ? xs.reduce((a, [, v]) => a + v, 0) / xs.length : null);
-  const shown = pick(win).slice().reverse();                // oldest -> newest, left to right
+  const shown = pick(win).slice().reverse();
   const cur = catLines.find(r => r.line === line);
   const s = sim?.get(`${row.game}|${row.pid}|${cat}|${line}`);
   const mates = Object.entries(D.players).filter(([pid, p]) => p.t === P.t && pid !== String(row.pid))
@@ -444,7 +433,6 @@ export function PlayerPage({ D, row, side: side0, sim, simMin, simGames, onClose
           <button type="button" className="linkbtn" onClick={onClose}>‹ Back to props</button>
           <div className="pp-who">
             {(() => {
-              // ESPN's headshot (cdn.nba.com refuses this connection); NBA's as a fallback
               const eid = shotsData?.espn_id?.[String(row.pid)];
               const src = eid ? `https://a.espncdn.com/i/headshots/nba/players/full/${eid}.png` : P.img;
               return src ? <img className="pp-photo" src={src} alt="" onError={e => { if (P.img && e.currentTarget.src !== P.img) e.currentTarget.src = P.img; }} /> : null;

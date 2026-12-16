@@ -1,8 +1,5 @@
 import axios from "axios";
 
-//export const ITEMS_URL = "https://ddragon.leagueoflegends.com/cdn/14.3.1/img/item/"
-// export const CHAMPIONS_URL = "https://ddragon.bangingheads.net/cdn/14.3.1/img/champion/"
-// const ITEMS_JSON_URL = `https://ddragon.leagueoflegends.com/cdn/14.3.1/data/en_US/item.json`
 export const ITEMS_URL = "https://ddragon.leagueoflegends.com/cdn/PATCH_VERSION/img/item/"
 export const CHAMPIONS_URL = "https://ddragon.leagueoflegends.com/cdn/PATCH_VERSION/img/champion/"
 export const RUNES_JSON_URL = "https://ddragon.leagueoflegends.com/cdn/PATCH_VERSION/data/en_US/runesReforged.json"
@@ -33,14 +30,10 @@ export function getWindowResponse(gameId: string, date?: string) {
         },
     }).catch(function (error) {
         if (error.response) {
-            // Request made and server responded
             console.error(error.response.data);
-            //   console.error(error.response.headers);
         } else if (error.request) {
-            // The request was made but no response was received
             console.error(error.request);
         } else {
-            // Something happened in setting up the request that triggered an Error
             console.error('Error', error.message);
         }
     })
@@ -64,17 +57,14 @@ export function getGameDetailsResponse(gameId: string, date: string, lastFrameSu
         },
     }).catch(function (error) {
         if (error.response) {
-            // Request made and server responded
             console.error(error.response.data);
             if (!error.response.data.message.includes(`window with end time less than`) || failureCount < 6) return
             count = 1
             failureCount = 0
             secondDelay += 10
         } else if (error.request) {
-            // The request was made but no response was received
             console.error(error.request);
         } else {
-            // Something happened in setting up the request that triggered an Error
             console.error('Error', error.message);
         }
     })

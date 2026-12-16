@@ -38,7 +38,6 @@ def season_legs(season):
         L["p"] = [PL.blend(r.p_sim, r.p_cal, r.d, r.book, r.cat) for r in L.itertuples()]
     st = pd.read_parquet(STARTERS).drop_duplicates(["game_id", "pid"]).set_index(["game_id", "pid"]).starter
     L["starter"] = [st.get((g, int(p))) for g, p in zip(L.game_id, L.pid)]
-    # his average minutes over his last 10 games before the day, and the game's spread
     i = data.SEASONS.index(season)
     P = data.player_logs(data.SEASONS[max(0, i - 1):i + 1])
     p = P[P.MIN > 0].sort_values("GAME_DATE")
@@ -54,7 +53,7 @@ def season_legs(season):
 def main():
     sys.stdout.reconfigure(errors="replace")
     PL.WINDOWS = {"safe": SAFE}
-    PL.STARTERS_ONLY = False                 # the rules below do the filtering
+    PL.STARTERS_ONLY = False
     for season in ("2025-26", "2024-25"):
         L = season_legs(season)
         S = load_sims(L.game_id.unique())

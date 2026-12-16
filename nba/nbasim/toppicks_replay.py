@@ -121,7 +121,6 @@ def predictions(rows):
     rows["recent"] = np.nan
     market, x = design(rows)
     y = rows.won.to_numpy(float)
-    # Repeated quotes and deeply populated alt ladders should not dominate the fit.
     keys = ["date", "gid", "pid", "stat", "paired"]
     weight = 1 / rows.groupby(keys).book.transform("size").to_numpy()
     for date in rows.date.unique():
@@ -166,7 +165,6 @@ def parlay(day, model, edge=None):
         rows = rows.dropna(subset=[model]).copy()
         if len(rows) < 2:
             continue
-        # Any leg with a given price and game can be replaced by its highest-probability peer.
         rows = rows.sort_values(model, ascending=False).drop_duplicates(["gid", "over"])
         odds, p = rows.over.to_numpy(), rows[model].to_numpy()
         price = odds[:, None] * odds

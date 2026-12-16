@@ -17,12 +17,10 @@
 """
 import numpy as np
 
-# the field: (share of entries, projection error per player (lognormal sd), weight on DraftKings' season average)
-# - a sharp third on projections like ours, the rest noisier and leaning on the average shown on the draft page
 FIELD_MIX = [(0.35, 0.07, 0.10), (0.65, 0.17, 0.35)]
-NEG = -1000.0            # value of a player a lineup may not use
-CASH_LINE = 0.45         # share of a 50/50 or double-up field that gets paid
-RHO = 0.5                # portfolio: credit for money won in sims where another of our lineups already won more
+NEG = -1000.0
+CASH_LINE = 0.45
+RHO = 0.5
 PAID, RAKE, MIN_CASH = 0.22, 0.15, 1.6
 
 
@@ -99,7 +97,7 @@ def candidate_values(mean, floor, X, own, n, rng):
     n3 = n - n1 - n2 - n4
     C1 = mean[None, :] * rng.lognormal(0.0, 0.08, size=(n1, len(mean)))
     k = rng.integers(0, len(X), size=n2 + n3)
-    lam = rng.uniform(0.25, 1.0, size=(n2 + n3, 1))                      # 1 = the best lineup of that one sim
+    lam = rng.uniform(0.25, 1.0, size=(n2 + n3, 1))
     C2 = mean[None, :] + lam * (X[k] - mean[None, :])
     theta = rng.uniform(0.15, 0.6, size=(n3, 1))
     C2[n2:] *= 1.0 - theta * own[None, :]
@@ -155,7 +153,7 @@ def metrics(B, S, n_field, entrants, dup, first):
         pay += T[B[s:s + 1000]].sum(axis=0)
     q = np.zeros((3, S.shape[1]))
     rate = {k: np.zeros(S.shape[1]) for k in ("cash", "top10", "top1", "win")}
-    for c in range(0, S.shape[1], 400):                                  # S is float16, B uint16: work in slices
+    for c in range(0, S.shape[1], 400):
         q[:, c:c + 400] = np.percentile(S[:, c:c + 400].astype(np.float32), [10, 25, 90], axis=0)
         b = B[:, c:c + 400]
         rate["cash"][c:c + 400] = (b < CASH_LINE * n_field).mean(axis=0)

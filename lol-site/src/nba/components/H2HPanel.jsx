@@ -3,11 +3,9 @@ import { fmt1 } from "../lib/format";
 import { useDraggable } from "../lib/useDraggable";
 
 const FILTERS = [["all", "All"], ["home", "Home"], ["away", "Away"], ["win", "Win"], ["loss", "Loss"]];
-/** A box-score cell: made-attempted, a decimal, or a plain count. */
 const boxCell = (c, g, I) =>
   c.ma ? `${g[I[c.ma[0]]]}-${g[I[c.ma[1]]]}` : c.dec ? fmt1(g[I[c.f]]) : g[I[c.f]];
 
-/** Every game this player has logged against tonight's opponent, full box score. */
 export function H2HPanel({ D, row, onClose }) {
   const drag = useDraggable();
   const [f, setF] = useState("all");

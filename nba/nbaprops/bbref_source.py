@@ -35,7 +35,6 @@ def _find_table(soup, ids):
         t = soup.find("table", id=tid)
         if t is not None:
             return t
-    # Some tables ship inside HTML comments until JS un-hides them.
     for c in soup.find_all(string=lambda s: isinstance(s, Comment) and "<table" in s):
         inner = BeautifulSoup(c, "lxml")
         for tid in ids:
@@ -101,7 +100,7 @@ def parse_gamelog(html, season):
                 continue
             c = _cells(tr)
             if "mp" not in c or not c["mp"].get_text(strip=True):
-                continue  # inactive / DNP
+                continue
             get = lambda *keys: next((c[k].get_text(strip=True) for k in keys if k in c), "")
             gdate = get("date", "date_game")
             team, opp = _team(get("team_name_abbr", "team_id")), _team(get("opp_name_abbr", "opp_id"))
@@ -204,7 +203,6 @@ async def _scrape(seasons, current):
 def get_players_and_logs(seasons=config.SEASONS, current=config.CURRENT_SEASON):
     players, logs = asyncio.run(_scrape(seasons, current))
     pdf = pd.DataFrame(players)
-    # Two-way / injured lists can repeat a player; keep the first team seen.
     pdf = pdf.drop_duplicates("player_id").reset_index(drop=True)
     pdf["headshot"] = ""
     ldf = pd.DataFrame(logs)

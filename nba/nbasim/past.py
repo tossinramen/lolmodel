@@ -47,7 +47,7 @@ def _old_index():
 def settings():
     """What the cached sims depend on (the spread model's picks are recomputed every run)."""
     return {"engine": [E.MIN_SD, E.PACE_SD, E.FORM_SD, E.BLOWOUT, E.BLOWOUT_STARTER, E.ROTATION,
-                       E.AST_2, E.AST_3, E.P_STEAL, E.P_BLOCK, E.P_TEAM_REB, E.P_EXIT, list(PR.MIN_PULL)], "v": 3}   # lists: the cached key comes back from JSON
+                       E.AST_2, E.AST_3, E.P_STEAL, E.P_BLOCK, E.P_TEAM_REB, E.P_EXIT, list(PR.MIN_PULL)], "v": 3}
 
 
 def week_of(d):
@@ -91,7 +91,6 @@ def build_week(wk, gw, P, T, book, names, sims, workers, rng, grades):
         s["actual_box"], s["actual_team"] = box, team
         for p in s["players"]:
             p["act"] = lines.get(p["pid"])
-        # props backtest: each player's sims (the ones he played in) vs his real line
         for pid, pi in g.pidx.items():
             y = lines.get(str(pid))
             if not y:
@@ -118,7 +117,6 @@ def main():
     P, T, L = data.player_logs(seasons), data.team_logs(seasons), data.all_lines(seasons)
     G = M.build_games(P, T, L)
     pg = M.player_games(P)
-    # the spread model, walk-forward: each game's projection from a fit on earlier games only
     print("Spread model features (cached, new games only)...", flush=True)
     F = M.features_cached(G, pg)
     D = M.walk_forward(F, G)
@@ -147,7 +145,7 @@ def main():
             pr = proj.get(s["game_id"])
             RN.attach_pick(s, None if pr is None or pr != pr else M.SHRINK * pr, pr if pr == pr else 0.0, s["actual"])
         season = gw.season.iloc[0]
-        if fresh or args.rebuild or not (OUT_DIR / f"{wk}.json").exists():   # sealed files churn if rewritten
+        if fresh or args.rebuild or not (OUT_DIR / f"{wk}.json").exists():
             (OUT_DIR / f"{wk}.json").write_text(json.dumps({"games": games}, separators=(",", ":")), encoding="utf-8")
         recs = [s["pick"]["spread"]["result"] for s in games if s.get("pick") and s["pick"].get("spread")]
         weeks.append({"week": wk, "season": season, "file": f"nba_past/{wk}.json", "n": len(games),
@@ -155,7 +153,6 @@ def main():
         for s in games:
             s["_season"] = season
         weeks[-1]["_games"] = games
-    # pick list + records
     rows = []
     for w in weeks:
         for s in w.pop("_games"):
@@ -207,12 +204,12 @@ def main():
            "weeks": weeks[::-1]}
     OUT_JSON.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     from . import parlay as PL
-    for k, r in PL.record(PL.grade(P)).items():              # logged prop parlays, now that games are final
+    for k, r in PL.record(PL.grade(P)).items():
         print(f"  parlays {k:<11} {r['w']}-{r['l']}  (expected {r['expected']:.0%})  units {r['units']:+.2f}")
     from . import top20
-    top20.grade(P)                                           # the logged top 20s, likewise
+    top20.grade(P)
     from .seal import seal_all
-    seal_all()                               # readable only with the password (see seal.py)
+    seal_all()
     sp = picks["spread"]
     print(f"{show_season} spread picks {sp['w']}-{sp['l']}-{sp['p']} ({sp['w'] / max(sp['w'] + sp['l'], 1):.1%})")
     for x in long_run:

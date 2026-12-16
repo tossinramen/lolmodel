@@ -12,11 +12,6 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 
 YEARS = ["2026"]
 
-# Older seasons are cleaned into data/history/ rather than data/ on purpose:
-# train_model.load_matches() globs data/lol_data_*.csv, so dropping 2014-2022
-# alongside the current files would silently pull nine extra years into model
-# training. history/ keeps them available to the player-champion index without
-# touching the model's input set.
 HISTORY_YEARS = ["2014", "2015", "2016", "2017", "2018",
                  "2019", "2020", "2021", "2022"]
 
@@ -38,11 +33,6 @@ COLUMNS_TO_KEEP = [
     "killsat25", "assistsat25", "deathsat25"
 ]
 
-# Leagues to drop entirely (case-insensitive match on the `league` column).
-# KeSPA Cup was excluded while it was live, because mixed-tier preseason
-# rosters polluted the current-roster export the site's dropdown uses. The cup
-# is over, so those games are back in (61 of them, all in 2026 - no other
-# season in the OraclesElixir data carries a "KeSPA Cup" league label).
 EXCLUDE_LEAGUES = set()
 
 REQUIRED_RAW_COLUMNS = {

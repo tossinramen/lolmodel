@@ -69,7 +69,6 @@ export function LiveAPIWatcher({ lastWindowFrame, gameIndex, gameMetadata, champ
     })
 
     const [firstBloodPlay] = useSound(firstblood);
-    // const [initialized, setInitialized] = useState<Boolean>(false);
 
     useEffect(() => {
         const soundData = localStorage.getItem("sound");
@@ -82,7 +81,6 @@ export function LiveAPIWatcher({ lastWindowFrame, gameIndex, gameMetadata, champ
             }
         }
 
-        // Topo = prioridade para o som
         let isPlaying = isMuted;
         let toastArray = []
 

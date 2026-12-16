@@ -25,14 +25,14 @@ import sys
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(BASE, "model"))
-from train_model import norm  # same champion-name normalisation as the model
+from train_model import norm
 
 SRC = os.path.join(BASE, "data", "lolalytics_matchups.json")
 OUT = os.path.join(BASE, "model", "artifacts", "lola_matchups.json")
 
 LANE2ROLE = {"top": "top", "jungle": "jng", "middle": "mid",
              "bottom": "bot", "support": "sup"}
-MIN_GAMES = 100   # lolalytics' own floor; restated so a looser scrape can't leak in
+MIN_GAMES = 100
 
 
 def collect(blob):

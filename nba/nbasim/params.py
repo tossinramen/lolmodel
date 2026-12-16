@@ -4,15 +4,13 @@ import pandas as pd
 
 from .engine import P_AND1
 
-GAME_HL = 15.0            # games: half-life of a player's rates
-N_GAMES = 60              # look back this many games at most
-MIN_HL = 8.0              # games: half-life of the minutes projection
-MIN_PULL = (18.0, 0.92)   # recent minutes overstate the big roles: pulled toward 18 (backtest: real = 0.91 x sim + 1.6)
-SHRINK = {"fg2": (0.535, 80.0), "fg3": (0.360, 120.0), "ft": (0.780, 40.0)}   # (league, attempts of prior)
+GAME_HL = 15.0
+N_GAMES = 60
+MIN_HL = 8.0
+MIN_PULL = (18.0, 0.92)
+SHRINK = {"fg2": (0.535, 80.0), "fg3": (0.360, 120.0), "ft": (0.780, 40.0)}
 COLS = ["MIN", "PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "AST", "STL", "BLK", "TOV"]
 PRIOR_MIN, PRIOR_FADE = 120.0, 15
-# Minutes only: weight of games from before his last long layoff (an off-season, a long injury)
-# once he has played since. Cached 2024-27 games show lower minutes MAE with this decay.
 PREV_SEASON_W = 0.07
 LAYOFF_DAYS = 75
 
@@ -29,7 +27,7 @@ class PlayerBook:
         self.h, self.stretch = {}, {}
         for pid, g in p.groupby("PLAYER_ID"):
             self.h[pid] = (g.GAME_DATE.to_numpy(), g[COLS].to_numpy(dtype=float), g.TEAM_ABBREVIATION.to_numpy())
-            self.stretch[pid] = np.r_[0, np.cumsum(np.diff(g._day.to_numpy()) > LAYOFF_DAYS)]   # games between layoffs
+            self.stretch[pid] = np.r_[0, np.cumsum(np.diff(g._day.to_numpy()) > LAYOFF_DAYS)]
         self.name = dict(zip(p.PLAYER_ID, p.PLAYER_NAME))
 
     def rates(self, pid, d):

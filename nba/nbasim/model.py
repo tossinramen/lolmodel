@@ -27,16 +27,15 @@ from scipy import sparse
 
 from . import data
 
-HALF_LIFE = 180.0       # days for a game's weight to halve
-CARRY = 0.8             # extra weight factor per season back
-LAM_PLAYER = 25.0      # ridge strength (in game-equivalents) toward the box-score prior
+HALF_LIFE = 180.0
+CARRY = 0.8
+LAM_PLAYER = 25.0
 LAM_TEAM = 25.0
-MIN_HL = 10.0           # games: half-life of the minutes projection
+MIN_HL = 10.0
 REFIT_DAYS = 7
 FEATURES = ["f_player", "f_team", "f_rest", "hfa"]
 
 
-# ------------------------------------------------------------------ tables
 def build_games(P, T, L):
     """One row per game: teams, margin, possessions, closing line, rest."""
     T = T.copy()
@@ -55,7 +54,6 @@ def build_games(P, T, L):
                 on=["date", "home", "away"], how="left")
     G["neutral"] = G.neutral.fillna(False).astype(bool)
     G = G.sort_values(["date", "game_id"]).reset_index(drop=True)
-    # days of rest (capped): from each team's previous game
     last = {}
     rh, ra = [], []
     for r in G.itertuples():
@@ -71,15 +69,14 @@ def build_games(P, T, L):
 def player_games(P):
     p = P[P.MIN > 0].copy()
     tot = p.groupby(["GAME_ID", "TEAM_ABBREVIATION"]).MIN.transform("sum")
-    p["share"] = 5 * p.MIN / tot                     # five floor spots: shares sum to 5 per team
+    p["share"] = 5 * p.MIN / tot
     return p
 
 
-# ------------------------------------------------------------------ box prior
 BOX = ["PTS", "AST", "OREB", "DREB", "STL", "BLK", "TOV", "FGA", "FTA", "FG3A", "PF"]
 
 
-BOX_K = 300.0           # weighted minutes of league-average play a player's per-36 rates start from
+BOX_K = 300.0
 
 
 def box_rates(pg, w):
@@ -95,9 +92,8 @@ def box_rates(pg, w):
     return R
 
 
-# ------------------------------------------------------------------ ridge fits
-PM_WEIGHT = 0.15         # weight of player plus-minus rows relative to game rows (tuned)
-PM_MIN = 6.0             # minutes a player needs in a game for his plus-minus row
+PM_WEIGHT = 0.15
+PM_MIN = 6.0
 
 
 class Prep:
@@ -119,9 +115,6 @@ class Prep:
                                      sub.PLAYER_ID.map(pi).to_numpy())), shape=(len(gi), len(pi)))
         self.box = sub[["GAME_ID", "PLAYER_ID", "MIN"] + BOX].assign(gidx=sub.GAME_ID.map(gi).to_numpy(),
                                                                      pidx=sub.PLAYER_ID.map(pi).to_numpy())
-        # plus-minus rows, vectorised: every qualifying player-game paired with
-        # everyone in that game (himself 1, teammates 4 x their share of the
-        # other minutes, opponents -5 x their share)
         df = pd.DataFrame({"g": sub.GAME_ID.map(gi).to_numpy(), "team": sub.TEAM_ABBREVIATION.to_numpy(),
                            "p": sub.PLAYER_ID.map(pi).to_numpy(), "m": sub.MIN.to_numpy(float),
                            "pm": sub.PLUS_MINUS.to_numpy(float)})
@@ -182,7 +175,6 @@ def fit_ratings(G, pg, asof, prep=None):
     idx = np.flatnonzero(ok)
     past = GG.iloc[idx]
     days = (pd.Timestamp(asof) - dates.iloc[idx]).dt.days.to_numpy()
-    # a season started in October: a game in Jan 2026 belongs to 2025-26
     cur_start = int(asof[:4]) if int(asof[5:7]) >= 8 else int(asof[:4]) - 1
     seasons_back = cur_start - past.season.str[:4].astype(int).to_numpy()
     w = 0.5 ** (days / HALF_LIFE) * CARRY ** seasons_back
@@ -199,7 +191,6 @@ def fit_ratings(G, pg, asof, prep=None):
         hall = np.r_[hfa, prep.hp[sel]]
     else:
         Xall, yall, wall, hall = X, y, w, hfa
-    # only players who appear in the window
     cols = np.unique(Xall.indices)
     Xall = Xall[:, cols]
     X = X[:, cols]
@@ -214,18 +205,15 @@ def fit_ratings(G, pg, asof, prep=None):
     Aw = sparse.diags(sw) @ A
     M = (Aw.T @ Aw).toarray() + np.diag(np.r_[np.full(len(players), LAM_PLAYER), 1e-6])
     for _ in range(2):
-        # ridge toward prior: beta = prior + delta
         resid = yall - Xall @ prior
         sol = np.linalg.solve(M, Aw.T @ (resid * sw))
         beta = prior + sol[:-1]
         h = sol[-1]
-        # refit the prior: regress beta on box rates, weighted by minutes
         mw = np.sqrt(R.mins.fillna(0).to_numpy() + 1.0)
         coef, *_ = np.linalg.lstsq(Z * mw[:, None], beta * mw, rcond=None)
         prior = Z @ coef
     ratings = pd.Series(beta, index=players)
     prior_s = pd.Series(prior, index=players)
-    # team residual ratings: what players don't explain (game rows only)
     res = y - X @ beta - h * hfa
     teams = sorted(set(past.home) | set(past.away))
     ti = {t: i for i, t in enumerate(teams)}
@@ -244,7 +232,6 @@ def fit_ratings(G, pg, asof, prep=None):
             "hfa": float(h), "pace": pace, "league_pace": float(np.average(past.poss, weights=w)), "asof": asof}
 
 
-# ------------------------------------------------------------------ projected minutes
 class MinutesBook:
     """Each player's minutes history, for 'recency-weighted minutes before date d' lookups."""
 
@@ -276,12 +263,11 @@ def team_strength(fit, roster_minutes):
     for pid, m in roster_minutes.items():
         r = fit["player"].get(pid)
         if r is None:
-            r = min(fit["prior"].median(), 0.0) - 1.0         # unknown: a bit below a typical player
+            r = min(fit["prior"].median(), 0.0) - 1.0
         s += 5 * m / tot * r
     return s
 
 
-# ------------------------------------------------------------------ features + walk-forward
 def build_features(G, pg, first="2021-10-01"):
     """Features for every game from `first` on, refitting ratings every REFIT_DAYS."""
     rows = []
@@ -301,7 +287,6 @@ def build_features(G, pg, first="2021-10-01"):
             for team in (r.home, r.away):
                 avail = by_game.get((r.game_id, team), [])
                 mins = minutes_asof(book, d, avail)
-                # players with no history yet: a bench-sized share
                 mins = {p: mins.get(p, 12.0) for p in avail}
                 sides[team] = mins
             pace = (fit["pace"].get(r.home, fit["league_pace"]) + fit["pace"].get(r.away, fit["league_pace"])) / 2
@@ -315,7 +300,7 @@ def build_features(G, pg, first="2021-10-01"):
     return pd.DataFrame(rows)
 
 
-SHRINK = 1.0             # projection used for picks = SHRINK x model margin (walk-forward tuned)
+SHRINK = 1.0
 
 
 def features_cached(G, pg, first="2021-10-01"):
@@ -414,7 +399,7 @@ def report(D, col="pred"):
     for s, x in d.groupby("season"):
         su = ((x[col] > 0) == (x.margin > 0)).mean()
         xl = x[x.home_line.notna()]
-        spread = -xl.home_line                      # + = home favoured
+        spread = -xl.home_line
         cov = xl.margin - spread
         pick_home = xl[col] > spread
         win = np.where(pick_home, cov > 0, cov < 0)

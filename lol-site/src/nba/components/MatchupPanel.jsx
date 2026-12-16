@@ -1,12 +1,6 @@
-// Building blocks for the player popup's matchup section.
 import { useMemo, useState } from "react";
 import { fmt1 } from "../lib/format";
 
-// Positions, defence-table rows, pace and usage labels all come from the sport
-// profile (lib/sport.js), so the same pieces serve the NBA and NFL boards.
-
-/** Rank 1 allows the least (or plays slowest). A high rank therefore helps an
- *  over and hurts an under; bands follow the board's red/yellow/green. */
 export const favBand = (rank, side) => {
   if (!rank) return "y";
   const r = side === "over" ? rank : 31 - rank;
@@ -33,7 +27,6 @@ export function DefenceTable({ D, team, slot, side }) {
           </tr>
         )}
         {rec && D.sp.defCats
-          // Football: only the markets that fit the slot - nothing passing for a TE.
           .filter(([k]) => rec[k] && (!D.sp.posCats || (D.sp.posCats[slot] || []).includes(k)))
           .map(([k, label]) => {
           const rank = rec[k][0], val = rec[k][1], band = favBand(rank, side);
@@ -104,7 +97,6 @@ const passes = (r, f, line) =>
   (f === "win" && r.wl === "W") || (f === "loss" && r.wl === "L") ||
   (f === "over" && r.val > line) || (f === "under" && r.val < line);
 
-/** Last 10 games. `restrict` narrows to games with / without a teammate. */
 export function History({ D, pid, cat, line, title, restrict }) {
   const [f, setF] = useState("all");
   const rows = useMemo(() => {
@@ -121,8 +113,6 @@ export function History({ D, pid, cat, line, title, restrict }) {
       : !restrict.keys.has(r.key) && r.date >= restrict.lo)
     : rows;
   const shown = inScope.filter(r => passes(r, f, line)).slice(0, 10);
-  // The tally counts the split being viewed, minus the over/under filter
-  // itself - otherwise "Over" would always read 100%.
   const pool = inScope.filter(r => passes(r, f === "over" || f === "under" ? "all" : f, line));
   const over = pool.filter(r => r.val > line).length;
   const under = pool.filter(r => r.val < line).length;

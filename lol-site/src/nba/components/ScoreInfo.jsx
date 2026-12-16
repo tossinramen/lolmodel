@@ -1,6 +1,5 @@
 import { useDraggable } from "../lib/useDraggable";
 
-/** What the Score column measures (columns.jsx scoreOf + lib/board.js calcRow) - including what it gets wrong. */
 export function ScoreInfo({ onClose }) {
   const drag = useDraggable();
   return (

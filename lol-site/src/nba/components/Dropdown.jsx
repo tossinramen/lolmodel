@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-/** Button that opens a menu; closes on outside click or Escape. */
 export function Dropdown({ label, value, children }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);

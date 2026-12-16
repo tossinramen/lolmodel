@@ -23,22 +23,16 @@ import requests
 from nflprops import config
 
 INJ_URL = config.NFLVERSE + "/injuries/injuries_{season}.parquet"
-RECENT_WEEKS = 12          # how far back a last appearance still counts
+RECENT_WEEKS = 12
 NEW_TEAM_FACTOR = 0.8
-# Players with no history here are almost always depth; a bigger default let
-# practice-squad bodies soak up 9-16% of a team's targets after normalising.
 DEFAULT_SHARE = {"WR": (0.008, 0.0), "TE": (0.006, 0.0), "RB": (0.004, 0.015), "QB": (0.0, 0.005)}
 OUT_STATUSES = {"Out", "Doubtful"}
-# Chance a listed player actually plays, drawn afresh in every sim. On the
-# 2025-26 backtest 14% of simmed targets and carries went to players who then
-# didn't play (questionable scratches, depth bodies) - volume the real
-# starters got. A sim where a player sits hands his share to whoever is active.
-P_QUESTIONABLE = 0.70       # multiplier for a Questionable tag
-P_LAST_GAME = 0.97          # took offensive snaps in the team's last game
-P_RECENT = 0.60             # played in one of the two games before that, not the last
-P_STALE = 0.25              # on the team, no snaps in its last three games
-P_NEW = 0.85                # arrived from another team with a role there
-P_UNKNOWN = 0.15            # no history anywhere
+P_QUESTIONABLE = 0.70
+P_LAST_GAME = 0.97
+P_RECENT = 0.60
+P_STALE = 0.25
+P_NEW = 0.85
+P_UNKNOWN = 0.15
 
 
 def _injury_frame(season, refresh=False):
@@ -79,22 +73,17 @@ def active_players(params, activity, team, asof, posmap, out_ids, roster=None, q
     season, week = asof
     hist = activity[(activity.season < season) | ((activity.season == season) & (activity.week < week))]
     last = hist.sort_values(["season", "week"]).groupby("player_id").tail(1)
-    # how many weeks ago, counting this season's weeks plus a whole season for each one back
     ago = (season - last.season) * 18 + (week - last.week)
     cand = set(last[(last.team == team) & (ago <= RECENT_WEEKS)].player_id)
     if roster is not None:
-        # Practice squad (DEV) only counts once he has actually played recently,
-        # which the activity rule above already catches.
         on_team = roster[(roster.team == team) & ~roster.status.isin(["RES", "DEV"])]
         cand |= set(on_team.player_id)
-        # players the roster has moved elsewhere are no longer ours
         moved = set(roster[roster.team != team].player_id)
         cand -= moved
         cand -= set(roster[roster.status == "RES"].player_id)
     cand -= out_ids
 
     usage = params["usage"]
-    # how recently each candidate took snaps for this team: last game / last three
     team_games = (hist[hist.team == team][["season", "week", "game_id"]].drop_duplicates()
                   .sort_values(["season", "week"]).game_id.tolist())
     last1 = set(hist[(hist.team == team) & hist.game_id.isin(team_games[-1:])].player_id)

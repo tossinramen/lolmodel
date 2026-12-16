@@ -53,7 +53,7 @@ def main():
     ap.add_argument("--tag", default="")
     args = ap.parse_args()
     if args.engine:
-        os.environ["NBASIM_ENGINE"] = args.engine      # read by engine.py in every worker
+        os.environ["NBASIM_ENGINE"] = args.engine
     t0 = time.time()
     i = data.SEASONS.index(args.season)
     seasons = data.SEASONS[max(0, i - 1):i + 1]

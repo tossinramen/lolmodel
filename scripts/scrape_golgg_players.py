@@ -123,14 +123,12 @@ async def scrape_one(page, pid):
             champs[key] = {
                 "name": name,
                 "games": games,
-                # gol.gg only publishes a rounded percentage; recover the win
-                # count from it so later arithmetic stays in whole games.
                 "wins": None if wr is None else int(round(wr * games)),
                 "winrate": wr,
                 "kda": kda,
             }
         return champs
-    return None          # no champion table on the page
+    return None
 
 
 async def worker(name, browser, queue, cache, stats, lock):
@@ -167,7 +165,7 @@ async def worker(name, browser, queue, cache, stats, lock):
                             stats["errors"].append(f"{pid}: {type(exc).__name__}")
                     else:
                         await asyncio.sleep(1.5 * attempt)
-            await asyncio.sleep(0.25)          # be polite between pages
+            await asyncio.sleep(0.25)
     finally:
         await page.close()
 

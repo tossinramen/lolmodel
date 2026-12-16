@@ -39,7 +39,7 @@ def main():
     draft_blue = p_draft > 0.5
     agree = full_blue == draft_blue
     tot = len(yte)
-    conf_d = np.abs(p_draft - 0.5) + 0.5   # draft bar shown to the user
+    conf_d = np.abs(p_draft - 0.5) + 0.5
     conf_f = np.abs(p_full - 0.5) + 0.5
 
     def line(label, mask, pick):

@@ -15,7 +15,7 @@ from scipy.sparse import csr_matrix
 from .slate import CAP
 
 N_SLOTS = 8
-FLEX = np.array([1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 3.0])     # how open a slot is: UTIL > G/F > the five positions
+FLEX = np.array([1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 3.0])
 
 
 class Solver:
@@ -24,7 +24,7 @@ class Solver:
         salary, game: per player (game as an integer code)."""
         ok = np.asarray(ok, dtype=bool)
         self.n = n = len(ok)
-        self.vp, self.vs = np.nonzero(ok)                       # variable -> player, slot
+        self.vp, self.vs = np.nonzero(ok)
         nv = len(self.vp)
         v = np.arange(nv)
         games = np.unique(np.asarray(game)[self.vp])
@@ -81,7 +81,7 @@ class Fast:
     def __init__(self, ok, salary, game, cap=CAP, min_salary=0, max_game=7):
         ok = np.asarray(ok, dtype=bool)
         self.pool = np.nonzero(ok.any(axis=1))[0]
-        self.okT = ok[self.pool].T.copy()                       # [8, m]
+        self.okT = ok[self.pool].T.copy()
         self.sal = np.asarray(salary, dtype=float)[self.pool]
         self.game = np.asarray(game)[self.pool]
         self.cap, self.max_game = float(cap), max_game
@@ -99,21 +99,19 @@ class Fast:
             left = self.cap - sal[lu].sum()
             free = np.ones(len(sal), dtype=bool)
             free[lu] = False
-            # one swap: the best replacement for each seat that the leftover salary allows
             gain = np.where(okT & free[None, :] & (sal[None, :] <= sal[lu][:, None] + left),
                             c[None, :] - c[lu][:, None], self.NEG)
             j = gain.argmax(axis=1)
             g1 = gain[np.arange(N_SLOTS), j]
             s = int(g1.argmax())
             best, move = g1[s], [(s, int(j[s]))]
-            # two swaps: seat a gets its best replacement at each price, seat b pays for it
             order = np.argsort(sal, kind="stable")
             for a in range(N_SLOTS):
                 ca = okT[a] & free
                 if not ca.any():
                     continue
                 ia = order[ca[order]]
-                top = np.maximum.accumulate(c[ia])                # best value at or under each salary
+                top = np.maximum.accumulate(c[ia])
                 arg = np.empty(len(ia), dtype=np.int64)
                 k = 0
                 for t in range(len(ia)):
@@ -124,7 +122,7 @@ class Fast:
                     cb = np.nonzero(okT[b] & free)[0]
                     if not len(cb):
                         continue
-                    room = sal[lu[a]] + sal[lu[b]] + left - sal[cb]          # what seat a may cost
+                    room = sal[lu[a]] + sal[lu[b]] + left - sal[cb]
                     pos = np.searchsorted(sal[ia], room, side="right") - 1
                     okb = pos >= 0
                     if not okb.any():
@@ -146,7 +144,7 @@ class Fast:
         if self.sal[lu].sum() > self.cap:
             lo, hi = 0.0, float(np.abs(c / self.sal).max()) + 1e-6
             best, best_val = None, -np.inf
-            for _ in range(12):                                   # a price high enough to fit the cap
+            for _ in range(12):
                 lu = self._match(c - hi * self.sal)
                 if self.sal[lu].sum() <= self.cap:
                     best, best_val = lu, c[lu].sum()

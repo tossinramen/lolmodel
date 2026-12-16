@@ -99,7 +99,6 @@ def build_props(offers, players, matcher):
                                     "game": game, "opp": opp, "main": False, "books": {}})
         row["main"] = row["main"] or o["main"]
         prev = row["books"].get(o["book"])
-        # Prefer a book's main market over its alt/milestone market at the same line.
         if prev is None or (o["main"] and not prev["main"]):
             row["books"][o["book"]] = {"o": o["over"], "u": o["under"], "main": o["main"]}
     props = []
@@ -172,7 +171,6 @@ def defense_by_slot(logs, pos5):
         rec["ft_pct"] = [None, round(100 * t.ftm / t.fta, 1) if t.fta else None]
         out.setdefault(team, {})[slot] = rec
 
-    # ranks within each slot: 1 = allows the least
     for cat in cats + ["fg_pct", "ft_pct"]:
         for slot in POS5:
             have = [(t, out[t][slot][cat][1]) for t in out
@@ -247,7 +245,7 @@ def injury_games(lineups, injuries, players):
                 rows.append({"n": pl["name"], "pid": by_name.get(key), "pos": pl["pos"],
                              "status": INJ_WORDS.get(pl["inj"].upper(), pl["inj"]),
                              "injury": d.get("injury", "")})
-            for key, d in detail.items():          # table rows the page didn't tag
+            for key, d in detail.items():
                 if d["team"] == team and key not in seen:
                     rows.append({"n": d["player"], "pid": by_name.get(key), "pos": d["position"],
                                  "status": d["status"], "injury": d["injury"]})
@@ -283,7 +281,7 @@ def compact_logs(logs, player_ids):
     df = logs[logs.player_id.isin(player_ids)].sort_values("game_date", ascending=False)
     out = defaultdict(list)
     for r in df.itertuples(index=False):
-        wl = r.wl if isinstance(r.wl, str) else ""  # blank W/L reads back from CSV as NaN
+        wl = r.wl if isinstance(r.wl, str) else ""
         row = [r.game_date, r.opp, int(r.home), seasons.get(r.season, -1), types.get(r.season_type, 0), wl]
         row += [_num(getattr(r, f)) for f in config.STAT_FIELDS]
         out[r.player_id].append(row)
@@ -302,7 +300,6 @@ def write_board(path, *, players, logs, positions, schedule, offers, source, ud_
     props, unmatched, ud_pos = build_props(offers, players, matcher)
     ud_pos_cache.update(ud_pos)
     defense, league = defense_ranks(logs, positions)
-    # Exact slots come from Underdog where we have them, the NBA feed otherwise.
     pos5 = {**{k: v for k, v in positions.items()}, **ud_pos_cache}
     defense5, league5 = defense_by_slot(logs, pos5)
     depth = depth_charts(logs, players, pos5)
@@ -342,7 +339,6 @@ def write_board(path, *, players, logs, positions, schedule, offers, source, ud_
         "league_pace": league_pace,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Write then rename so the dev server never serves a half-written file.
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(board, separators=(",", ":")), encoding="utf-8")
     tmp.replace(path)

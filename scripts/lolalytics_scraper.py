@@ -77,9 +77,6 @@ COUNTERS = ("https://lolalytics.com/lol/{champ}/counters/"
 
 LANES = ("top", "jungle", "middle", "bottom", "support")
 
-# The tier list only ever renders its top 40 per lane, so it cannot be used as
-# the champion roster - Data Dragon is. lolalytics' URL slug is the champion's
-# display name lowercased with punctuation stripped, with these two exceptions.
 DDRAGON_VERSIONS = "https://ddragon.leagueoflegends.com/api/versions.json"
 DDRAGON_CHAMPS = "https://ddragon.leagueoflegends.com/cdn/{v}/data/en_US/champion.json"
 SLUG_FIXES = {"nunuwillump": "nunu", "renataglasc": "renata"}
@@ -97,7 +94,6 @@ JSON.stringify([...new Set(
 
 JS_TEXT = "JSON.stringify(document.body.innerText)"
 
-# Taliyah|43.75%|VS|D1 -2.00 . D2 -8.94|45.75%|VS|112 Games
 ROW_RE = re.compile(
     r"\|([^|]{2,22}?)\|([\d.]+)%\|VS\|Δ\s?1 (-?[\d.]+)\s*.\s*Δ\s?2 (-?[\d.]+)"
     r"\|([\d.]+)%\|VS\|([\d,]+) Games")

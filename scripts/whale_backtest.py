@@ -24,7 +24,7 @@ from train_model import (load_matches, load_counters, build_features,
                          fit_models, predict_ens, TEST_YEAR)
 import whale_analysis as wa
 
-EDGE = 0.03   # only bet when model prob beats market price by this
+EDGE = 0.03
 
 
 def profit_u(win, price):
@@ -44,7 +44,6 @@ def bettor_stats(picks):
 
 
 def main():
-    # ---------- 1. leakage-free model predictions for 2026 ----------
     print("Building point-in-time features and training on <2026 ...")
     games = load_matches()
     counters, _ = load_counters()
@@ -54,13 +53,12 @@ def main():
     sc, lr, gb = fit_models(X[tr], y[tr], yrs[tr])
     _, _, p_full = predict_ens(sc, lr, gb, X[te])
 
-    pred = {}   # gameid -> (P(blue win), blue_win)
+    pred = {}
     for j, i in enumerate(np.where(te)[0]):
         g = games[i]
         pred[str(g["gameid"])] = (float(p_full[j]), int(g["blue_win"]))
     print(f"  leakage-free predictions for {len(pred)} 2026 games\n")
 
-    # ---------- 2. match whale bets to games ----------
     data = json.load(open("data/whale-track.json", encoding="utf-8"))
     lol = [x for x in data if wa.is_lol(x)]
     buys = [x for x in lol if (x.get("side") or "").upper() == "BUY"]
@@ -75,7 +73,6 @@ def main():
         b["_outcome_is_blue"] = wa.team_eq(b.get("outcome"), g["blue"])
         matched.append(b)
 
-    # per unique game: median blue-side current price, which whales bet it
     ginfo = {}
     for b in matched:
         gid = str(b["_game"]["gameid"])
@@ -91,7 +88,6 @@ def main():
     print(f"whale games matched: {len(ginfo)} | with a leakage-free prediction: "
           f"{len(covered)}\n")
 
-    # ---------- 3. model performance (leakage-free) per game subset ----------
     def model_on(gids, label):
         acc_n = acc_c = 0
         picks = []
@@ -121,7 +117,6 @@ def main():
             print("     never found an edge over the market")
         return set(gids)
 
-    # ---------- 4. whale performance on the same covered games ----------
     def whale_on(whale, gids, label):
         picks_wp, picks_cp = [], []
         wins = n = 0

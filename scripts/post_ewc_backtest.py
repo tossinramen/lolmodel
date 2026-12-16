@@ -77,14 +77,12 @@ def main():
               f"{roc_auc_score(yte, p):>9.3f}{log_loss(yte, p):>10.3f}")
     print(f"  -> team info adds {100*(acc_full-acc_draft):+.1f} accuracy points")
 
-    # gameid -> (P(blue), blue_win)
     pred = {}
     for j, i in enumerate(np.where(te)[0]):
         g = games[i]
         pred[str(g["gameid"])] = (float(p_full[j]), int(g["blue_win"]),
                                   float(p_draft[j]))
 
-    # ---------- whale head-to-head ----------
     data = json.load(open("data/whale-track.json", encoding="utf-8"))
     buys = [x for x in data if wa.is_lol(x) and (x.get("side") or "").upper() == "BUY"]
     by_date = wa.load_games()
@@ -95,7 +93,7 @@ def main():
         if g is None:
             continue
         gid = str(g["gameid"])
-        if gid not in pred:          # only post-EWC games
+        if gid not in pred:
             continue
         stake = b.get("usd_value") or 0
         if stake <= 0:
@@ -129,7 +127,6 @@ def main():
             stake = b["usd_value"]
             staked += stake
             wp, cp = b.get("whale_price"), b.get("current_price")
-            # whale side
             pw = profit(b["_win"], wp, stake)
             if pw is not None:
                 w_pnl_wp += pw
@@ -137,7 +134,6 @@ def main():
             if pc is not None:
                 w_pnl_cp += pc
 
-            # model side on the same game
             p_blue, blue_win, _ = pred[b["_gid"]]
             model_blue = p_blue > 0.5
             model_win = (blue_win == 1) if model_blue else (blue_win == 0)
@@ -169,9 +165,6 @@ def main():
         print(f"  {'YOUR MODEL':<22}{'':>10}{m_pnl_cp:>14,.0f}"
               f"{m_pnl_cp/unit:>+10.1f}{100*m_pnl_cp/staked:>+8.1f}%")
 
-        # Flat 1u on every bet: removes the whale's sizing so this compares
-        # picking skill alone (matched sizing lets a few oversized bets decide
-        # the result).
         fw = fm = 0.0
         for b in bets:
             wp = b.get("whale_price")

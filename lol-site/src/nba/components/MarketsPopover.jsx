@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BOOKS } from "../lib/board";
 import { fmtOdds } from "../lib/format";
 
-/** Every book's price for a row, anchored under the clicked odds button. */
 export function MarketsPopover({ row, rect, side, onClose }) {
   const ref = useRef(null);
   const [left, setLeft] = useState(rect.left);

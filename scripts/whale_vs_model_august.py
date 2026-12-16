@@ -27,10 +27,10 @@ from train_model import (load_matches, load_counters, build_features,
                          fit_models, predict_ens, N_DRAFT)
 import whale_analysis as wa
 
-WHALE_JSON = "whale-track.json"
+WHALE_JSON = "data/whale-track.json"
 CSV_DATES = "data/lol_data_2026_cleaned.csv"
 CUT = pd.Timestamp("2026-08-01")
-STAKE = 100.0          # dollars per bet; 1u = $100
+STAKE = 100.0
 
 
 def pnl(win, price, stake=STAKE):
@@ -53,7 +53,6 @@ def report(label, picks):
 
 
 def main():
-    # ---------- model, trained on pre-August only ----------
     print("Training on games before 2026-08-01 ...")
     games = load_matches()
     counters, _ = load_counters()
@@ -74,7 +73,6 @@ def main():
                                          int(games[i]["blue_win"]))
     print(f"  leakage-free predictions for {len(pred)} August+ games\n")
 
-    # ---------- whale bets -> games ----------
     data = json.load(open(WHALE_JSON, encoding="utf-8"))
     lol = [x for x in data if wa.is_lol(x)]
     buys = [x for x in lol if (x.get("side") or "").upper() == "BUY"]
@@ -90,7 +88,6 @@ def main():
         b["_blue"] = wa.team_eq(b.get("outcome"), g["blue"])
         matched.append(b)
 
-    # game start times, to tell pre-game bets from in-game (live) bets
     gstart = {}
     for _, r in pd.read_csv(CSV_DATES, usecols=["gameid", "date"],
                             low_memory=False).iterrows():
@@ -132,7 +129,6 @@ def main():
     print("  leagues: " + ", ".join(f"{k} {v}" for k, v in
                                     sorted(lgs.items(), key=lambda x: -x[1])))
 
-    # ---------- model as bettor ----------
     picks_d, picks_f, picks_both = [], [], []
     agree_n = 0
     for gid in covered:
@@ -160,7 +156,6 @@ def main():
     report("draft + team bar", picks_f)
     report(f"both bars agree ({agree_n}/{len(covered)} games)", picks_both)
 
-    # ---------- pre-game prices only ----------
     pre_gids = [g for g in covered if ginfo[g]["pre"]]
     pd_, pf_, pb_ = [], [], []
     for gid in pre_gids:
@@ -187,7 +182,6 @@ def main():
     report("draft + team bar", pf_)
     report("both bars agree", pb_)
 
-    # ---------- edge-filtered variant ----------
     print(f"\n{'='*94}")
     print("SAME, BUT ONLY WHEN THE MODEL BEATS THE MARKET PRICE")
     print(f"{'='*94}")
@@ -217,7 +211,6 @@ def main():
         report("draft + team bar", ef)
         report("both bars agree", eb)
 
-    # ---------- the whales on the same games ----------
     print(f"\n{'='*94}")
     print("THE WHALES ON THOSE SAME GAMES - flat $100 per bet")
     print(f"{'='*94}")

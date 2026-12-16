@@ -80,7 +80,7 @@ def load_offers(today):
 
 
 def main():
-    sys.stdout.reconfigure(errors="replace")  # Windows consoles choke on accented names
+    sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", choices=["auto", "nba", "bbref"], default="auto")
     ap.add_argument("--no-props", action="store_true")
@@ -117,8 +117,6 @@ def main():
         print("Prop lines...")
         offers = load_offers(today) if any(g["date"] == today.isoformat() for g in schedule) else books.fetch_all()
 
-    # Today's lineups and the injury report. Best-effort: a Rotowire hiccup
-    # must not cost us the whole refresh.
     lineups, injuries = [], []
     try:
         lineups = rotowire.lineups()
@@ -152,19 +150,14 @@ def main():
             print("   ", n)
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     if not args.no_sims:
-        # last night's games into Past Sims, then today's slate (both read the board just written)
         for mod in ("nbasim.past", "nbasim.run"):
             print(f"\npython -m {mod}...", flush=True)
             subprocess.run([sys.executable, "-m", mod], cwd=config.ROOT, env=env, check=True)
-    # shot chart / shot types / fouls for the player page (ESPN play-by-play; new games only).
-    # A failure here must not cost the board and sims above.
     print("\npython -m nbaprops.espn_shots...", flush=True)
     r = subprocess.run([sys.executable, "-m", "nbaprops.espn_shots"], cwd=config.ROOT, env=env)
     if r.returncode:
         print(f"  nbaprops.espn_shots failed (exit {r.returncode}); the board and sims are unaffected.")
     if not args.no_dfs:
-        # DraftKings: grade earlier slates, then today's lineups from the salary file in dfs/.
-        # A failure here must not cost the board and sims above.
         for mod in ("nbadfs.grade", "nbadfs.run"):
             print(f"\npython -m {mod}...", flush=True)
             r = subprocess.run([sys.executable, "-m", mod], cwd=config.ROOT, env=env)

@@ -30,7 +30,7 @@ from nbasim.top20 import counted  # noqa: E402
 
 CHANNEL_DEFAULT = "1571908193104302131"
 TOP20 = "lol-site/public/nba_top20.json"
-STATE = ROOT / "nba" / "data" / "discord_posted.json"       # {date: {"hash", "message_id"}}, gitignored
+STATE = ROOT / "nba" / "data" / "discord_posted.json"
 API = "https://discord.com/api/v10"
 CAT = {"pts": "PTS", "reb": "REB", "ast": "AST", "pr": "PTS+REB", "pa": "PTS+AST", "ra": "REB+AST",
        "pra": "PTS+REB+AST"}
@@ -184,5 +184,5 @@ if __name__ == "__main__":
         main()
     except urllib.error.HTTPError as e:
         print(f"top 20 post: Discord said {e.code} {e.read()[:200]!r}")
-    except Exception as e:  # never break a push or an update over a Discord post
+    except Exception as e:
         print(f"top 20 post failed: {e}")

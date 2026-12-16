@@ -1,6 +1,5 @@
 import { useDraggable } from "../lib/useDraggable";
 
-/** Out / doubtful read red; questionable and game-time calls read yellow. */
 export const injTone = status => {
   const s = (status || "").toLowerCase();
   return s.startsWith("out") || s.startsWith("doubt") || s.startsWith("susp") ? "r"
@@ -23,7 +22,6 @@ export function InjuryList({ rows }) {
   );
 }
 
-/** One game's injuries, both teams side by side. */
 export function GameInjuries({ game }) {
   return (
     <div className="inj-game">

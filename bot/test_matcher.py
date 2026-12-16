@@ -125,7 +125,6 @@ def test_propose():
         check("limit at the ask", p["limit_price_cents"], 50)
         check("edge", p["edge"], 0.04, 1e-6)
         check("units", p["units"], 2.0, 1e-6)
-        # 2u of $1000 = $20 stake; at 50c a contract that is 40 contracts.
         check("contracts", p["count"], 40)
         check("cost", p["cost"], 20.0, 1e-6)
         check("max payout", p["max_payout"], 40)
@@ -143,8 +142,6 @@ def test_propose():
     check("schedule skip", "schedule match ambiguous" in (p.get("skip") or ""), True)
 
     print("\n  takes the cheap NO instead of the rich YES")
-    # T1 yes is 60c (too rich for a 52% read) but Gen.G no is 45c -> same view,
-    # better price. p(T1) = .52, so NO on Gen.G wins at .52/.45 - 1 = 15.6%.
     mkts2 = [market("EV-T1", "T1", yes_ask=60, no_ask=99),
              market("EV-GENG", "Gen.G", yes_ask=99, no_ask=45)]
     p = propose_for_event(FakeClient(mkts2), FakeModel(teams, 0.52), "EV",
@@ -185,13 +182,12 @@ def test_propose():
 
     print("\n  sub-contract stake is skipped, not rounded up")
     p = propose_for_event(FakeClient(mkts), FakeModel(teams, 0.52), "EV",
-                          bankroll=10, min_edge=0.04)   # 2u of $10 = $0.20 < 50c
+                          bankroll=10, min_edge=0.04)
     check("skipped", "under 1 contract" in (p.get("skip") or ""), True)
 
 
 def test_unshrink():
     print("\npre-draft unshrink")
-    # serve.py reports 0.5 + (p-0.5)*0.35 pre-draft; unshrink must invert that.
     shrunk = 0.5 + (0.70 - 0.5) * matcher.PREDRAFT_SHRINK
     recovered = 0.5 + (shrunk - 0.5) / matcher.PREDRAFT_SHRINK
     check("round-trips to the raw probability", recovered, 0.70, 1e-9)

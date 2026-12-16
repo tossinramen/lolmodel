@@ -63,7 +63,7 @@ def save_ledger(db):
     tmp = LEDGER_PATH + ".tmp"
     with open(tmp, "w") as f:
         json.dump(db, f, indent=2)
-    os.replace(tmp, LEDGER_PATH)   # atomic: a crash mid-write can't corrupt it
+    os.replace(tmp, LEDGER_PATH)
 
 
 def record(db, proposal):

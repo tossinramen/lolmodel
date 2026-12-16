@@ -36,7 +36,6 @@ OUT_JSON = config.ROOT.parent / "lol-site" / "public" / "nfl_sims.json"
 PARAMS_PKL = config.DATA_DIR / "sim_params.pkl"
 CHUNK = 500
 
-# prop category -> how to read it off a player's stat line
 CATS = {
     "pyd": (engine.PY,), "ptd": (engine.PT,), "cmp": (engine.PC,), "att": (engine.PA,), "int": (engine.PI,),
     "ryd": (engine.RY,), "car": (engine.RA,), "rtd": (engine.RT,),
@@ -48,7 +47,6 @@ SHOW = {"QB": ["pyd", "ptd", "cmp", "att", "int", "ryd", "car", "pry"],
         "WR": ["rec", "reyd", "tgt", "ryd"],
         "TE": ["rec", "reyd", "tgt"]}
 
-# box-score keys in engine stat order (PA, PC, PY, PT, PI, RA, RY, RT, TG, RC, RECY, RECT)
 BOX = ["att", "cmp", "pyd", "ptd", "int", "car", "ryd", "rtd", "tgt", "rec", "reyd", "retd"]
 
 _GAMES = None
@@ -57,7 +55,7 @@ _GAMES = None
 def _init(blob, overrides=None):
     global _GAMES
     _GAMES = pickle.loads(blob)
-    for k, v in (overrides or {}).items():      # engine settings under test (backtest)
+    for k, v in (overrides or {}).items():
         setattr(engine, k, v)
 
 
@@ -77,7 +75,7 @@ def _work(task):
     return gi, start, scores, stats
 
 
-PTS_PER_FORM = 18.0       # a side's points per unit of offence form (measured on the engine)
+PTS_PER_FORM = 18.0
 
 
 def _calib(task):
@@ -124,7 +122,6 @@ def simulate(games, n, workers, base, overrides=None):
     return out
 
 
-# ------------------------------------------------------------------ summaries
 def pct(a, qs=(10, 25, 50, 75, 90)):
     return [round(float(x), 1) for x in np.percentile(a, qs)]
 
@@ -295,7 +292,6 @@ def summarize(g, scores, stats, base, gi, props, market, board_id):
     winner = "home" if win["home"] >= win["away"] else "away"
     top = Counter(zip(h.tolist(), a.tolist())).most_common(6)
 
-    # typical game, replayed with the recorder on
     ti = typical_index(g, scores, stats, winner)
     g.rec = {}
     sc, st = g.run(random.Random(seed_of(base, gi, ti)))
@@ -306,7 +302,6 @@ def summarize(g, scores, stats, base, gi, props, market, board_id):
                "scores": rec["scores"], "drives": rec["drives"],
                "box": box_score(g, np.asarray(st), (home, away))}
 
-    # players
     tmap = team_of(g)
     pprops = {}
     for pr in props:
@@ -341,7 +336,6 @@ def summarize(g, scores, stats, base, gi, props, market, board_id):
     players.sort(key=lambda r: (r["t"] != home, -(r["s"].get("pyd", {}).get("m", 0) +
                                                   r["s"].get("ryd", {}).get("m", 0) + r["s"].get("reyd", {}).get("m", 0))))
 
-    # team stat lines: the average over the sims, summed across each team's players
     team = {}
     for side in g.sides:
         pis = [g.pidx[p] for p in side.pl if p in g.pidx]
@@ -455,7 +449,6 @@ def main():
         gp = [p for p in props if p.get("game") == bid]
         s = summarize(g, sc, st, base, gi, gp, market, bid)
         attach_pick(s, proj.loc[gid] if gid in proj.index else None)
-        # prop parlays: three players' overs, per book (FanDuel, DraftKings), from this game's sims
         s["parlays"] = {}
         for book in PL.BOOKS:
             offers = [{"pid": p["pid"], "cat": p["cat"], "line": p["line"], "o": b["o"]}

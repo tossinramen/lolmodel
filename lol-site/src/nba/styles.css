@@ -1,33 +1,23 @@
-/* Scoped to .nba-root so these rules cannot touch the LoL pages, which
-   share this document. Originally a standalone app's global stylesheet:
-   :root/body/* became .nba-root, and every other selector is nested. */
-/* Palette mirrors the draft page (lol-site/src/shared.ts `C`): navy panels,
-   gold accent, and its blue-good / red-bad convention for the heat scales
-   instead of the original purple + green. */
 .nba-root {
-  --bg: #010a13;          /* C.bgDeep   */
-  --panel: #0a0e13;       /* C.bgPanel  */
-  --panel2: #0d1117;      /* C.bgSlot   */
-  --line: #1e2328;        /* C.border   */
-  --text: #f0e6d2;        /* C.goldBright */
-  --muted: #a09b8c;       /* C.textMid  */
-  --accent: #c8aa6e;      /* C.gold     */
-  --accent-dim: #3a2f1c;  /* dim gold, for toggle tracks + tag fills */
+  --bg: #010a13;
+  --panel: #0a0e13;
+  --panel2: #0d1117;
+  --line: #1e2328;
+  --text: #f0e6d2;
+  --muted: #a09b8c;
+  --accent: #c8aa6e;
+  --accent-dim: #3a2f1c;
   --gold: #c8aa6e;
-  --pos: #3fbf6a;         /* green; was the draft page's teal */
-  --neg: #e84057;         /* C.redBright  */
-  /* Diverging pair for hit rates, which are polarity about 50%: a cool and a
-     warm pole that read as opposite, plus a NEUTRAL midpoint so values sitting
-     on the baseline read as "nothing" instead of as a weak good/bad. Contrast
-     on the cell surface: good 8.99:1, bad 4.78:1, mid 3.15:1. */
-  --good: #3fbf6a;        /* green, 8.0:1 on the cell surface */
-  --amber: #e2ad3f;       /* middle band, 8.9:1 */
+  --pos: #3fbf6a;
+  --neg: #e84057;
+  --good: #3fbf6a;
+  --amber: #e2ad3f;
   --bad: #e84057;
   --mid: #5a6472;
-  --track: #1e2328;       /* score-ring track, near-invisible */
-  --grid: #313a45;        /* hairline gridline, 1.64:1 - visible but recessive */
-  --rule: #574623;        /* 2px cell/row rules - dark gold, 2.19:1 on the page */
-  --rule-strong: #6b5629; /* outer frame, header rule, box borders - 2.83:1 */
+  --track: #1e2328;
+  --grid: #313a45;
+  --rule: #574623;
+  --rule-strong: #6b5629;
   --row-hover: #10161d;
   --row-open: #141c24;
   --detail-bg: #07101a;
@@ -35,7 +25,6 @@
 .nba-root, .nba-root * { box-sizing: border-box; }
 .nba-root { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .nba-root button, .nba-root input, .nba-root select { font: inherit; color: inherit; }
-/* ---- filter bar */
 .nba-root .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
 .nba-root .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .nba-root .seg button { background: none; border: 0; padding: 7px 12px; font-weight: 700; font-size: 16px; letter-spacing: .04em; color: var(--muted); cursor: pointer; }
@@ -62,16 +51,10 @@
 .nba-root .toggle input:checked + i::after { left: 16px; background: var(--accent); }
 .nba-root .toggle input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nba-root .count { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
-/* ---- bar button (parlay) */
 .nba-root .barbtn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; color: var(--accent); font-weight: 700; font-size: 16px; letter-spacing: .04em; cursor: pointer; }
 .nba-root .barbtn:hover { border-color: var(--accent); }
 .nba-root .barbtn.on { background: var(--accent-dim); border-color: var(--accent); }
 
-/* ---- table */
-/* Was max-height: calc(100vh - 170px) when this app owned the viewport.
-   Inside the LoL shell it sits under a 52px tab bar, so it flexes instead. */
-/* Runs off the bottom of the viewport rather than sitting in a closed box:
-   no bottom border or radius, and no footer under it. */
 .nba-root .wrap { overflow: auto; margin: 0 16px; border: 3px solid var(--rule-strong); border-bottom: 0; border-radius: 8px 8px 0 0; flex: 1; min-height: 0; }
 .nba-root table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .nba-root th { position: sticky; top: 0; background: var(--panel); color: var(--text); font-weight: 600; font-size: 16px; padding: 12px 10px; border-bottom: 3px solid var(--rule-strong); white-space: nowrap; cursor: pointer; z-index: 5; }
@@ -79,8 +62,6 @@
 .nba-root th.nosort { cursor: default; }
 .nba-root th .arr { color: var(--accent); margin-left: 3px; }
 .nba-root td { padding: 6px 10px; height: 58px; border-bottom: 2px solid var(--rule); white-space: nowrap; text-align: center; }
-/* Hairline column rules, one step off the surface and solid - the grid is
-   chrome, so it stays recessive rather than boxing every value in. */
 .nba-root td + td { border-left: 2px solid var(--rule); }
 .nba-root tbody tr.row { cursor: pointer; }
 .nba-root tbody tr.row:hover td:not(.heat):not(.mu) { background: var(--row-hover); }
@@ -88,7 +69,6 @@
 .nba-root td.l { text-align: left; }
 .nba-root .player { display: flex; align-items: center; gap: 8px; }
 .nba-root .player img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--panel2); }
-/* ---- parlay + button (first column) */
 .nba-root .addleg { background: none; border: 1px solid var(--line); border-radius: 4px; width: 22px; height: 22px; line-height: 1; cursor: pointer; font-size: 18px; font-weight: 700; color: var(--muted); }
 .nba-root .addleg:hover { border-color: var(--accent); color: var(--accent); }
 .nba-root .addleg.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
@@ -103,11 +83,8 @@
 .nba-root .odds b { min-width: 36px; }
 .nba-root .odds .bk { font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
 .nba-root .odds::before { content: "Markets"; position: absolute; top: -8px; left: 6px; font-size: 12px; color: var(--muted); background: var(--panel); padding: 0 3px; }
-/* Hit-rate cells stay flat and dark; the tone lives in the value's ink, a thin
-   left rule and a barely-there wash, so a column of them reads quietly instead
-   of as a wall of colour. */
 .nba-root td.heat, .nba-root td.mu {
-  --tone: 90, 100, 114;          /* neutral by default */
+  --tone: 90, 100, 114;
   --a: 0;
   color: var(--text); min-width: 84px;
   background: linear-gradient(rgba(var(--tone), calc(var(--a) * .18)), rgba(var(--tone), calc(var(--a) * .18))), var(--bg);
@@ -120,18 +97,13 @@
 .nba-root td.y { --tone: 255, 214, 70; --a: .9; }
 .nba-root td.r { --tone: 232, 64, 87; --a: .9; }
 .nba-root td.g b, .nba-root td.y b, .nba-root td.r b { color: rgb(var(--tone)); }
-/* The sub line (2/4, Rank 3, under 75%) is bold too, in a lighter shade of the
-   same tone so it reads as part of the box but stays distinct from the value. */
 .nba-root td.heat small, .nba-root td.mu small { color: var(--text); font-size: 16px; font-weight: 700; }
 .nba-root td.g small, .nba-root td.y small, .nba-root td.r small { color: color-mix(in srgb, rgb(var(--tone)) 55%, #fff); }
 
-/* The bar sits inside the box under the value and wears the solid tone, so the
-   exact figure stays readable while the tint carries the impression. */
 .nba-root .meter { position: relative; display: block; height: 4px; margin: 5px auto 0; width: 58px; background: rgba(0, 0, 0, .35); border-radius: 2px; overflow: hidden; }
 .nba-root .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 2px 2px 0; background: rgb(var(--tone)); }
 .nba-root .meter .base { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: rgba(0, 0, 0, .55); }
 
-/* Streak: single-hue ordinal ramp, brighter = longer. 0 sits off the ramp. */
 .nba-root td.streak { font-weight: 700; font-variant-numeric: tabular-nums; }
 .nba-root td.streak.s0 { color: var(--mid); font-weight: 400; }
 .nba-root td.streak.s1 { color: #8a7a52; }
@@ -140,14 +112,11 @@
 .nba-root td.streak.s4 { color: #e8d5a8; }
 
 .nba-root .ring text { fill: var(--text); font-size: 15px; font-weight: 600; }
-/* ---- markets popover */
 .nba-root .pop { position: fixed; z-index: 50; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 220px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .nba-root .pop table td { height: 28px; text-align: left; border: 0; padding: 0 8px; }
 .nba-root .pop .best { color: var(--pos); font-weight: 700; }
-/* ---- expanded row */
 .nba-root .chart text { fill: var(--muted); font-size: 14px; }
 .nba-root .chart .val { fill: var(--text); font-size: 14px; font-weight: 600; }
-/* ---- pager / empty */
 .nba-root .empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 19px; }
 .nba-root .empty code { background: var(--panel2); padding: 2px 6px; border-radius: 4px; color: var(--text); }
 @media (max-width: 700px) {
@@ -157,10 +126,8 @@
   .nba-root .wrap { margin: 0 8px; }
 }
 
-/* Fill the tab's flex cell; the standalone app relied on <body>. */
 .nba-root { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 
-/* ---- parlay builder panel */
 .nba-root .parlay { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: 380px; max-height: min(70vh, 680px); display: flex; flex-direction: column; background: var(--panel); border: 2px solid var(--rule-strong); border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
 .nba-root .parlay header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 15px; letter-spacing: .08em; color: var(--accent); }
 .nba-root .parlay header .dim { letter-spacing: 0; }
@@ -188,7 +155,6 @@
   .nba-root .parlay { right: 8px; left: 8px; width: auto; }
 }
 
-/* ---- model's parlays panel (shares the .parlay chrome, wider) */
 .nba-root .parlay.mp { width: 520px; right: 16px; }
 .nba-root .mp-controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--line); background: var(--panel2); font-size: 15px; color: var(--muted); }
 .nba-root .mp-controls label { display: inline-flex; align-items: center; gap: 7px; }
@@ -215,7 +181,6 @@
   .nba-root .mp-name { width: 90px; }
 }
 
-/* ---- score explainer */
 .nba-root .parlay.info { width: 440px; }
 .nba-root .info-body { overflow: auto; padding: 12px; }
 .nba-root .info-body p { margin: 0 0 10px; line-height: 1.5; }
@@ -226,14 +191,12 @@
 .nba-root .info-warn b { color: var(--text); }
 .nba-root td.scorecell { cursor: help; }
 
-/* ---- per-season averages under the chart */
 .nba-root table.seasons { width: auto; margin: 14px 0 2px; border-collapse: collapse; }
 .nba-root table.seasons th { position: static; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 2px 12px 4px 0; font-size: 14px; letter-spacing: .06em; color: var(--muted); font-weight: 600; text-align: right; cursor: default; }
 .nba-root table.seasons th:first-child { text-align: left; }
 .nba-root table.seasons td { height: 24px; padding: 0 12px 0 0; border: 0; text-align: right; font-variant-numeric: tabular-nums; background: none; }
 .nba-root table.seasons td.l { text-align: left; color: var(--accent); }
 
-/* ---- matchup popup */
 .nba-root .parlay.matchup header .dim { font-size: 15px; letter-spacing: 0; }
 .nba-root .mt-body { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 16px; }
 .nba-root td.mu.clickable { cursor: pointer; }
@@ -276,16 +239,13 @@
   .nba-root .mt-lineups, .nba-root .mt-depths { flex-direction: column; }
 }
 
-/* ---- centred modals (score explainer, matchup) */
 .nba-root .parlay.info {
   right: auto; bottom: auto; left: 50%; top: 50%; transform: translate(-50%, -50%);
 }
 
-/* ---- expanded-row furniture */
 .nba-root .panelbox { border: 2px solid var(--rule-strong); border-radius: 8px; background: rgba(0,0,0,.25); box-shadow: 0 0 0 1px #000 inset; padding: 12px 14px; margin-top: 10px; overflow-x: auto; }
 .nba-root .panelbox table.seasons { margin: 0; }
 
-/* chart: gold line marker, gold highlight on the hovered game */
 .nba-root .chart .lineMark { stroke: var(--accent); stroke-dasharray: 5 4; opacity: .85; }
 .nba-root .chart .bar { transition: fill .12s; cursor: pointer; }
 .nba-root .chart .bar:hover { fill: var(--accent) !important; }
@@ -293,21 +253,17 @@
 .nba-root .swap { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); cursor: pointer; width: 20px; height: 20px; line-height: 1; font-size: 13px; padding: 0; }
 .nba-root .swap:hover { border-color: var(--accent); color: var(--accent); }
 
-/* selected row: gold rail down the left and gold text on top of the wash */
 .nba-root tbody tr.row.open td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
 .nba-root tbody tr.row.open td:not(.heat):not(.mu) { color: var(--goldbright, #f6e7c1); }
 
-/* bigger, bolder text throughout the board */
 .nba-root td, .nba-root th { font-weight: 600; }
 .nba-root td.heat b, .nba-root td.mu b { font-size: 19px; font-weight: 800; }
 .nba-root .player span { font-weight: 700; }
 
-/* ---- draggable popups */
 .nba-root .parlay > header { cursor: move; user-select: none; }
 .nba-root .parlay.modal { right: auto; bottom: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .nba-root .parlay.injuries { width: 720px; max-height: min(86vh, 900px); }
 
-/* ---- injuries button + lists */
 .nba-root .injbtn { background: linear-gradient(180deg, rgba(232,64,87,.55), rgba(150,30,45,.55)); border: 1px solid #e84057; border-radius: 6px; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .06em; padding: 8px 13px; cursor: pointer; box-shadow: 0 0 12px rgba(232,64,87,.25); }
 .nba-root .injbtn:hover, .nba-root .injbtn.on { box-shadow: 0 0 18px rgba(232,64,87,.55); }
 .nba-root .inj-game { border: 2px solid var(--rule-strong); border-radius: 8px; padding: 10px 12px; background: rgba(0,0,0,.25); }
@@ -321,7 +277,6 @@
 .nba-root .inj-chip.y { background: rgba(226,173,63,.55); }
 .nba-root .inj-chip.g { background: rgba(63,191,106,.5); }
 
-/* ---- player popup */
 .nba-root .parlay.playerpop { width: min(900px, calc(100vw - 32px)); max-height: min(90vh, 1000px); }
 .nba-root .parlay.playerpop header { gap: 14px; flex-wrap: wrap; }
 .nba-root .parlay.playerpop header .who { display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0; color: var(--text); }
@@ -330,24 +285,17 @@
 .nba-root .lineedit { color: var(--muted); letter-spacing: 0; font-size: 13px; }
 .nba-root .lineedit input { width: 70px; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; font-weight: 700; }
 .nba-root .parlay.playerpop .panelbox { margin-top: 0; }
-/* Boxes keep their natural height and the popup body scrolls as one - flex
-   was shrinking each box to fit and giving every one its own scrollbar. Only
-   the chart box scrolls, and only sideways, for long game histories. */
 .nba-root .parlay.playerpop .mt-body > * { flex: none; }
 .nba-root .parlay.playerpop .panelbox { overflow-x: auto; overflow-y: hidden; }
 .nba-root .sec-title { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--accent); margin-bottom: 8px; }
 .nba-root .panelbox .inj-game { border: 0; padding: 0; background: none; }
 .nba-root .mt-depth li.out { color: var(--bad); text-decoration: line-through; text-decoration-thickness: 1px; }
 
-/* toned cells inside the popup tables reuse the board's band colours */
-/* Needs the table in the selector: the popup tables' own td rule sets
-   background:none at higher specificity and would otherwise win. */
 .nba-root table.mt-def td.tone, .nba-root table.mt-games td.tone {
   background: none;
   color: rgb(var(--tone)); font-weight: 800;
 }
 
-/* with / without */
 .nba-root .ww { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
 .nba-root .ww-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 5px 0; }
 .nba-root .ww-name { min-width: 170px; }
@@ -356,16 +304,11 @@
 .nba-root .ww-btns button { background: none; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); cursor: pointer; padding: 3px 9px; font-size: 12px; font-weight: 700; }
 .nba-root .ww-btns button.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 
-/* ---- narrow windows: split screen, tablet, phone ----------------------------
-   The + button, Score and Player stay pinned while the rest pans sideways,
-   so a half-width window still shows whose row you are reading. */
 .nba-root td[data-col="leg"], .nba-root th[data-col="leg"] { position: sticky; left: 0; min-width: 46px; max-width: 46px; width: 46px; }
 .nba-root td[data-col="score"], .nba-root th[data-col="score"] { position: sticky; left: 46px; min-width: 66px; max-width: 66px; width: 66px; }
 .nba-root td[data-col="player"], .nba-root th[data-col="player"] { position: sticky; left: 112px; min-width: 210px; max-width: 210px; width: 210px; overflow: hidden; text-overflow: ellipsis; box-shadow: 6px 0 8px -4px rgba(0,0,0,.75); }
 .nba-root td[data-col="leg"], .nba-root td[data-col="score"], .nba-root td[data-col="player"] { z-index: 2; background-color: var(--bg); }
 .nba-root th[data-col="leg"], .nba-root th[data-col="score"], .nba-root th[data-col="player"] { z-index: 7; }
-/* the open row's gold wash, made opaque on the pinned cells so the columns
-   panning underneath do not show through */
 .nba-root tbody tr.row.open td[data-col="leg"]:not(.heat):not(.mu),
 .nba-root tbody tr.row.open td[data-col="score"]:not(.heat):not(.mu),
 .nba-root tbody tr.row.open td[data-col="player"]:not(.heat):not(.mu) {
@@ -394,7 +337,6 @@
   }
 }
 
-/* ---- head-to-head popup */
 .nba-root .parlay.h2h { width: min(980px, calc(100vw - 32px)); max-height: min(80vh, 820px); }
 .nba-root .parlay.h2h .mt-body > * { flex: none; }
 .nba-root .parlay.h2h .panelbox { overflow-x: auto; margin-top: 0; }
@@ -402,12 +344,9 @@
 .nba-root td.heat.clickable { cursor: pointer; }
 .nba-root td.heat.clickable:hover { filter: brightness(1.25); }
 
-/* Scrollbars hidden everywhere on the board - wheel, drag-to-pan, touch and
-   keyboard scrolling all still work. */
 .nba-root, .nba-root * { scrollbar-width: none; -ms-overflow-style: none; }
 .nba-root ::-webkit-scrollbar, .nba-root::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
-/* ---- game sims (NFL) */
 .nba-root .simbtn { background: linear-gradient(180deg, rgba(200,170,110,.45), rgba(120,95,50,.45)); border: 1px solid var(--accent); border-radius: 6px; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .06em; padding: 8px 13px; cursor: pointer; box-shadow: 0 0 12px rgba(200,170,110,.25); }
 .nba-root .simbtn:hover, .nba-root .simbtn.on { box-shadow: 0 0 18px rgba(200,170,110,.6); }
 .nba-root .parlay.simpop { width: min(1240px, calc(100vw - 32px)); max-height: min(92vh, 1100px); }
@@ -499,7 +438,6 @@
 .nba-root .stat .act.out { color: var(--neg); }
 .nba-root table.psims tr.dnp td { opacity: .55; }
 
-/* ---- NFL view switcher + full-page sims */
 .nba-root .viewbar { display: flex; gap: 0; margin: 10px 16px 0; border: 2px solid var(--rule-strong); border-radius: 8px; overflow: hidden; width: max-content; max-width: calc(100% - 32px); }
 .nba-root .viewbar button { background: var(--panel); border: 0; color: var(--muted); font-weight: 800; letter-spacing: .08em; font-size: 14px; padding: 9px 18px; cursor: pointer; }
 .nba-root .viewbar button + button { border-left: 2px solid var(--rule); }
@@ -512,7 +450,6 @@
 .nba-root table.records { margin-bottom: 10px; }
 @media (max-width: 760px) { .nba-root .viewbar button { padding: 8px 10px; font-size: 12px; } }
 
-/* ---- past sims: week picker */
 .nba-root .sim-weekpick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .nba-root .sim-weekpick .seg button { padding: 4px 12px; font-size: 14px; }
 .nba-root .sim-weeknote { margin-left: auto; font-size: 12px; }
@@ -520,7 +457,6 @@
 .nba-root .simbtn.past:hover, .nba-root .simbtn.past.on { box-shadow: 0 0 18px rgba(95,180,255,.5); }
 .nba-root .parlay.pastpop .sim-body > .sim-detail:only-child { padding: 12px; }
 
-/* ---- game card: each call with its own result */
 .nba-root .sim-card-picks { display: flex; flex-direction: column; gap: 2px; font-size: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
 .nba-root .sim-card-picks .pick { display: grid; grid-template-columns: 58px 1fr auto; gap: 6px; align-items: baseline; }
 .nba-root .sim-card-picks small { color: var(--muted); font-size: 11px; }
@@ -528,7 +464,6 @@
 .nba-root .sim-card-picks .pos, .nba-root .sim-card-picks .neg { font-weight: 800; font-size: 14px; }
 .nba-root table.calls td { white-space: normal; }
 
-/* ---- picks */
 .nba-root .bestbet.r { border-color: rgba(232,64,87,.7); background: rgba(232,64,87,.08); }
 .nba-root table.picklist { margin-top: 10px; }
 .nba-root table.picklist td, .nba-root table.picklist th { font-size: 13px; padding: 3px 8px; }
@@ -541,7 +476,6 @@
 .nba-root .sim-lock { display: flex; align-items: center; gap: 10px; padding: 40px 20px; justify-content: center; flex-wrap: wrap; }
 .nba-root .sim-lock input { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 160px; }
 
-/* ---- prop parlays */
 .nba-root .parl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
 .nba-root .parl-card { border: 2px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
 .nba-root .parl-card.g { border-color: rgba(63,191,106,.8); background: rgba(63,191,106,.10); }
@@ -570,7 +504,6 @@
 .nba-root .parl-tabs button { padding: 3px 10px; font-size: 12px; }
 .nba-root .parl-edge { font-size: 12px; margin: -2px 0 6px; }
 
-/* ---- top 20 sims */
 .nba-root .simbtn.top { background: linear-gradient(180deg, rgba(63,191,106,.35), rgba(30,95,55,.45)); border-color: #3fbf6a; box-shadow: 0 0 12px rgba(63,191,106,.2); }
 .nba-root .simbtn.top:hover, .nba-root .simbtn.top.on { box-shadow: 0 0 18px rgba(63,191,106,.5); }
 .nba-root .parlay.toppop { width: min(1000px, calc(100vw - 32px)); }
@@ -580,7 +513,6 @@
 .nba-root table.toplist td { white-space: nowrap; }
 .nba-root .toplist .tierrow td { background: var(--panel2); color: var(--gold, #c8aa6e); letter-spacing: 1.5px; font-size: 11px; padding-top: 10px; }
 
-/* ---- full-page player view (PlayerPage.jsx) ---- */
 .nba-root .pp-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(1, 6, 12, 0.82); overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px; }
 .nba-root .pp { max-width: 1480px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 26px; display: flex; flex-direction: column; gap: 14px; }
 .nba-root .pp-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }

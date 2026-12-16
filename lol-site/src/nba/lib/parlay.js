@@ -1,20 +1,10 @@
-// Suggests a parlay per game: pick the legs the model likes most, then trade
-// probability for price until the parlay clears a target payout.
 import { calcRow } from "./board";
 import { decimalOdds } from "./format";
 
-const PRIOR_GAMES = 10;   // pseudo-games pulling a thin sample back toward 50%
+const PRIOR_GAMES = 10;
 const MAX_LEGS = 6;
-// Legs cheaper than this barely move the payout and just pad the slip.
 const MIN_LEG_DEC = 1.1;
-// Scoring/rebounding/assist markets only. Steals, blocks, turnovers and the
-// double/triple-double markets are low-count and swingy, so they are left out
-// of suggestions even though the board still lists them.
-// (The markets themselves come from the sport profile: D.sp.parlayCats.)
 
-/** Blend of the hit rates we actually have, shrunk toward 50% by sample size.
- *  This is the Score column's hit-rate half on its own - Score also folds in
- *  matchup and projection, which makes it a ranking, not a probability. */
 export function modelProb(c) {
   const parts = [[c.sLast, 0.10, 10], [c.sCur, 0.15, 10], [c.h2h, 0.10, 3],
                  [c.l5, 0.20, 5], [c.l10, 0.20, 10], [c.l20, 0.15, 20]];
@@ -29,9 +19,6 @@ export function modelProb(c) {
   return (raw * n + 0.5 * PRIOR_GAMES) / (n + PRIOR_GAMES);
 }
 
-/** Legs worth considering for one player: those not beaten on BOTH probability
- *  and price by another of their own lines. Keeps the cheap-and-likely ones and
- *  the long-shot alt lines, drops everything strictly worse. */
 function paretoFront(legs) {
   const by = [...legs].sort((a, b) => b.p - a.p || b.dec - a.dec);
   const out = [];
@@ -42,15 +29,11 @@ function paretoFront(legs) {
   return out;
 }
 
-/** Every priced line in a game, both sides, as candidate legs grouped by player.
- *  `minDec` drops near-certain filler; `maxDec` keeps any single leg from being
- *  longer than the whole parlay is meant to pay. */
 export function candidates(D, gameId, { minDec = MIN_LEG_DEC, maxDec = Infinity } = {}) {
   const PARLAY_CATS = new Set(D.sp.parlayCats);
   const byPlayer = new Map();
   for (const r of D.bookRows) {
     if (r.game !== gameId || !r.books.length || !PARLAY_CATS.has(r.cat)) continue;
-    // Overs only - alt lines mostly, which is where the price lives.
     for (const side of ["over"]) {
       const row = calcRow(D, r, side);
       const dec = decimalOdds(row.c.best?.o);
@@ -71,9 +54,6 @@ export function candidates(D, gameId, { minDec = MIN_LEG_DEC, maxDec = Infinity 
 const odds = legs => legs.reduce((a, l) => a * l.dec, 1);
 const prob = legs => legs.reduce((a, l) => a * l.p, 1);
 
-/** Build one game's parlay: seed with the model's most-liked legs, then take the
- *  move that buys the most price for the least probability - swapping a line or
- *  adding a player, whichever is better - until the target payout is reached. */
 export function buildParlay(D, gameId, { target = 2, minLegs = 3, maxLegs = MAX_LEGS,
                                          exclude = [] } = {}) {
   const banned = new Set(exclude);
@@ -92,11 +72,6 @@ export function buildParlay(D, gameId, { target = 2, minLegs = 3, maxLegs = MAX_
     const o0 = odds(picked), p0 = prob(picked);
     let move = null;
 
-    // A move that already clears the target beats one that only makes progress,
-    // and among those we take the likeliest - which is also the one that
-    // overshoots least, since paying for odds you were not asked for costs
-    // probability. Without this split the raw odds-per-probability ratio will
-    // happily jump a 2.96 parlay to 24.44 to clear a target of 5.
     const consider = next => {
       const o1 = odds(next), p1 = prob(next);
       if (o1 <= o0 || p1 <= 0) return;
@@ -108,7 +83,6 @@ export function buildParlay(D, gameId, { target = 2, minLegs = 3, maxLegs = MAX_
       if (cand.done ? cand.p1 > move.p1 : cand.eff > move.eff) move = cand;
     };
 
-    // swap one leg for another line - same player, or a player not yet in
     for (let i = 0; i < picked.length; i++) {
       const inUse = used();
       for (const pl of players) {
@@ -119,7 +93,6 @@ export function buildParlay(D, gameId, { target = 2, minLegs = 3, maxLegs = MAX_
         }
       }
     }
-    // or add another player
     if (picked.length < maxLegs) {
       const inUse = used();
       for (const pl of players) {

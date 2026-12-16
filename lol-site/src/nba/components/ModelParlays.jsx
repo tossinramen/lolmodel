@@ -40,9 +40,6 @@ function Parlay({ D, built, onDrop }) {
           );
         })}
       </ul>
-      {/* No EV figure here on purpose: multiplying an uncalibrated hit-rate
-          estimate by the price produces huge positive numbers that read as a
-          betting edge rather than as what they are. */}
       <div className="mp-foot">
         <span>{built.legs.length} legs</span>
         <span>model est {pct(built.prob)}</span>
@@ -54,15 +51,12 @@ function Parlay({ D, built, onDrop }) {
 }
 
 export function ModelParlays({ D, games, target, setTarget, legs, setLegs, onClose }) {
-  // Players swapped out per game, so a late scratch does not kill the slip.
   const drag = useDraggable();
   const [dropped, setDropped] = useState({});
   const onDrop = (game, pid) =>
     setDropped(d => ({ ...d, [game]: [...(d[game] || []), pid] }));
   const built = useMemo(
     () => games.map(id =>
-      // Exactly `legs` legs: the target is reached by moving lines, never by
-      // quietly adding players past the count that was asked for.
       buildParlay(D, id, { target, minLegs: legs, maxLegs: legs, exclude: dropped[id] || [] }))
       .filter(Boolean),
     [D, games, target, legs, dropped]);

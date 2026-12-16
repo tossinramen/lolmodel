@@ -69,7 +69,7 @@ def weeks_to_test(start, end):
     return keep, sched
 
 
-PARAMS_SUB = ""          # --params-sub: grade fits from data/backtest/<sub>/ (see refit_usage.py)
+PARAMS_SUB = ""
 
 
 def params_for(asof):
@@ -134,8 +134,8 @@ def bet_result(b, ah, aa, mk):
     return 0.0 if push else (american_to_decimal(b["odds"]) - 1 if won else -1.0), ("P" if push else "W" if won else "L")
 
 
-SNAPPED = set()          # (game_id, player_id) with offensive snaps - filled in main()
-COND = True              # grade each player on the sims he played in (props are void if he sits)
+SNAPPED = set()
+COND = True
 
 
 def grade_week(asof, games, results, sched, weekly, rng):
@@ -243,7 +243,7 @@ def report(G, Pl):
     ps = out["players"]
     played = Pl[Pl.played]
     ps["n_player_games"] = int(len(played))
-    ps["phantom_share"] = float((~Pl.played).mean())        # simmed but didn't play
+    ps["phantom_share"] = float((~Pl.played).mean())
     for c in GRADE_CATS:
         col = c + "_pit"
         rel = played[played[c + "_m"] >= (0.5 if c in ("ptd", "int") else 1.0)]

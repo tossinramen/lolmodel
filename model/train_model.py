@@ -49,17 +49,14 @@ ELO_SEASON_REGRESS = 0.35
 PELO_K = 16.0
 PELO_SEASON_REGRESS = 0.20
 
-# exponential-decay half-lives (days) for the sequential tables
-HL_CHAMP = 60      # champion winrate (meta moves fast)
-HL_SYN = 60        # champion-pair synergy
-HL_COMFORT = 720   # player-champion comfort (skill is sticky)
-HL_FORM = 45       # team recent form
-HL_H2H = 365       # head-to-head
-SAMPLE_HL_YEARS = 1.0   # training-sample recency weight, by game date (1.0y beat 0.5/1.5 on 2025 walk-forward)
+HL_CHAMP = 60
+HL_SYN = 60
+HL_COMFORT = 720
+HL_FORM = 45
+HL_H2H = 365
+SAMPLE_HL_YEARS = 1.0
 
-# Nov 2026 improvements (chosen on the 2025 dev year, confirmed on 2026; see model/IMPROVEMENT_PLAN.md)
-SERIES_GAP_H = 8        # same two teams within 8h of the last game = same series
-# Elo updates scale with how decisive the game was: a 20-min stomp moves ratings more than a 45-min game
+SERIES_GAP_H = 8
 MARGIN_REF_S, MARGIN_LO, MARGIN_HI = 1950.0, 0.5, 2.0
 
 
@@ -69,15 +66,13 @@ def margin_mult(gamelength):
     return float(np.clip((MARGIN_REF_S / gamelength) ** 2, MARGIN_LO, MARGIN_HI))
 
 
-# League tiers: one model across every league was overconfident in the top leagues (LPL/LCK slope 0.6-0.7)
-# and underconfident in minor ones; tier x team-strength lets the model scale strength per tier.
 TIERS = {
     "major": ["LCK", "LPL", "LEC", "LCS", "LTA N", "LTA S", "LTA", "LCP"],
     "intl": ["WLDS", "MSI", "EWC", "FST", "ASIA MASTER", "AM", "DCUP", "DCGI", "WSCI", "KESPA CUP", "KESPA",
              "EM", "IC", "ASCI", "ASI", "AC", "CCWS", "WLRQ"],
     "academy": ["LCKC", "NACL", "LDL", "CBLOLA", "LJLA", "LFL2", "PRMP", "NEXO"],
 }
-TIER_NAMES = ["major", "intl", "academy"]      # anything else = regional (all three flags 0)
+TIER_NAMES = ["major", "intl", "academy"]
 _TIER_OF = {lg: t for t, lgs in TIERS.items() for lg in lgs}
 
 
@@ -88,12 +83,10 @@ def league_tier(league):
 TIER_STRENGTH = ["pelo_diff", "elo_diff", "form_diff"]
 
 FEATURES = [
-    # draft (+ series state, which is known before the draft): the "draft only" model uses these
     "champ_wr_diff", "synergy_diff", "counter_score",
     "patch_champ_wr_diff", "patch_presence_trend_diff",
     "league_patch_champ_wr_diff",
     "series_game", "series_score_diff", "series_prev_winner",
-    # team
     "elo_diff", "comfort_diff", "pelo_diff", "form_diff",
     "h2h_diff", "champ_exp_diff",
     *[f"tier_{t}" for t in TIER_NAMES],
@@ -319,8 +312,6 @@ def load_matches():
         g["date"] if g["date"] is not None
         else pd.Timestamp(f"{g['year']}-01-01"),
         str(g["gameid"])))
-    # undated games fall back to Jan 1 of their year; fill with a sensible
-    # timestamp so the decay math still works
     prev = None
     for g in games:
         if g["date"] is None:
@@ -354,7 +345,7 @@ def load_counters():
     return simple, full
 
 
-ROSTER_WINDOW = 5   # how many of a team's most recent games define its roster
+ROSTER_WINDOW = 5
 
 
 def build_rosters(games, year=TEST_YEAR, window=ROSTER_WINDOW):
@@ -365,7 +356,7 @@ def build_rosters(games, year=TEST_YEAR, window=ROSTER_WINDOW):
     last `window` games and keep the most common player per role, breaking ties
     toward the more recent game. Returns (rosters, last_played).
     """
-    history = defaultdict(list)          # team -> [(date, {role: player})]
+    history = defaultdict(list)
     for g in games:
         if g["year"] != year:
             continue
@@ -383,7 +374,6 @@ def build_rosters(games, year=TEST_YEAR, window=ROSTER_WINDOW):
         recent = hist[-window:]
         five = []
         for role in ROLES:
-            # count appearances, then prefer the player seen most recently
             counts = defaultdict(int)
             recency = {}
             for i, (_, lineup) in enumerate(recent):
@@ -419,7 +409,6 @@ def build_features(games, counters, region_aware=True, return_audit=False):
     pelo, plast = {}, {}
     role_cnt = defaultdict(lambda: defaultdict(int))
     presence_cnt = defaultdict(int)
-    # series state: pair -> (time of its last game, series id); series id -> games, wins, last winner
     series_last = {}
     series_state = {}
     series_gap = pd.Timedelta(hours=SERIES_GAP_H)
@@ -573,24 +562,24 @@ def build_features(games, counters, region_aware=True, return_audit=False):
             tier = league_tier(league)
             tier_flags = [1.0 if tier == t else 0.0 for t in TIER_NAMES]
             X[row] = [
-                b[0] - r_[0],                                   # champ_wr_diff
-                b[1] - r_[1],                                   # synergy_diff
-                float(np.mean(cs)) if cs else 0.0,              # counter_score
-                b[5] - r_[5],                                   # patch_champ_wr_diff
-                b[6] - r_[6],                                   # patch_presence_trend_diff
-                b[7] - r_[7],                                   # league_patch_champ_wr_diff
-                min(s_game, 5),                                 # series_game
-                s_score,                                        # series_score_diff
-                s_prev,                                         # series_prev_winner
-                strength["elo_diff"],                           # elo_diff
-                b[2] - r_[2],                                   # comfort_diff
-                strength["pelo_diff"],                          # pelo_diff
-                strength["form_diff"],                          # form_diff
-                h2h_dec.peek(f"{bt}|{rt}", now, k=6)[0] - 0.5,  # h2h_diff
-                b[3] - r_[3],                                   # champ_exp_diff
-                *tier_flags,                                    # tier_*
+                b[0] - r_[0],
+                b[1] - r_[1],
+                float(np.mean(cs)) if cs else 0.0,
+                b[5] - r_[5],
+                b[6] - r_[6],
+                b[7] - r_[7],
+                min(s_game, 5),
+                s_score,
+                s_prev,
+                strength["elo_diff"],
+                b[2] - r_[2],
+                strength["pelo_diff"],
+                strength["form_diff"],
+                h2h_dec.peek(f"{bt}|{rt}", now, k=6)[0] - 0.5,
+                b[3] - r_[3],
+                *tier_flags,
                 *[fl * strength[f] for fl in tier_flags
-                  for f in TIER_STRENGTH],                      # tier_*_x_*
+                  for f in TIER_STRENGTH],
             ]
             feature_cache[row] = (rb, rr)
 
@@ -772,7 +761,6 @@ def main():
     counters, counters_full = load_counters()
 
     yrs_all = np.array([g["year"] for g in games])
-    # recency weights use the real game date (fractional year), not the season label
     dts = pd.to_datetime([g["date"] for g in games])
     fy_all = np.asarray(dts.year + (dts.dayofyear - 1) / 365.25, dtype=float)
     tr_mask = yrs_all < TEST_YEAR
@@ -891,7 +879,6 @@ def main():
         lines.append(f"  -> team information adds {gain:+.1f} accuracy points")
         lines.append("")
 
-        # where the bets are: accuracy and calibration slope by league tier and by game in the series
         te_games = [g for g, t in zip(games, te_mask) if t]
         tiers_te = np.array([league_tier(g.get("league")) for g in te_games])
         sgame = Xte[:, FEATURES.index("series_game")].astype(int)
@@ -919,7 +906,6 @@ def main():
                          f"{log_loss(yte[m], p_ens[m], labels=[0, 1]):>14.4f}"
                          f"{slope(yte[m], p_ens[m]):>12.2f}")
         lines.append("")
-        # the same numbers for the site's Draft page (lol-site/public, refreshed on every retrain)
         bt = {"year": TEST_YEAR, "games": int(len(yte)),
               "trained_through": int(TEST_YEAR) - 1, "updated": time.strftime("%Y-%m-%d")}
         for key, p in (("draft_only", p_ens_d), ("draft_team", p_ens)):
@@ -930,7 +916,6 @@ def main():
         with open(site_stats, "w", encoding="utf-8") as fh:
             json.dump(bt, fh, indent=1)
 
-        # ---- feature importance ------------------------------------------
         imp_model = lgbm if lgbm is not None else lr
         perm = permutation_importance(imp_model, Xte, yte, n_repeats=15,
                                       scoring="roc_auc", random_state=42)
@@ -962,7 +947,6 @@ def main():
     with open(os.path.join(OUT_DIR, "feature_report.txt"), "w") as f:
         f.write(report_txt)
 
-    # ---- artifacts --------------------------------------------------------
     champ_wr = {c: round(smooth(w, n), 4)
                 for c, (w, n) in snapshots["champ"].items()}
     patch_champ_wr = {k: round(smooth(w, n, k=10), 4)
@@ -983,13 +967,6 @@ def main():
     json.dump(counters, open(os.path.join(OUT_DIR, "counters.json"), "w"))
     json.dump(counters_full,
               open(os.path.join(OUT_DIR, "counters_full.json"), "w"))
-    # player_stats.json is NOT written here. It is owned by
-    # scripts/build_player_champions.py, which builds career champion pools
-    # from 2014-2026 (data/ + data/history/). This used to dump
-    # snapshots["player_raw"] instead - only the 2023-2026 games that
-    # load_matches() globs - so every retrain silently overwrote the fuller
-    # pools with a truncated set, which is why the site's per-champion games
-    # and winrates kept coming out wrong.
     json.dump(snapshots["comfort"],
               open(os.path.join(OUT_DIR, "comfort.json"), "w"))
     teams_now = {t: snapshots["teams"].get(t, ELO_BASE) for t in rosters}
@@ -998,7 +975,6 @@ def main():
     json.dump(snapshots["form"], open(os.path.join(OUT_DIR, "form.json"), "w"))
     json.dump(snapshots["h2h"], open(os.path.join(OUT_DIR, "h2h.json"), "w"))
     json.dump(rosters, open(os.path.join(OUT_DIR, "rosters.json"), "w"))
-    # when each team last played, so the UI can flag a stale roster
     json.dump(last_played, open(os.path.join(OUT_DIR, "last_played.json"), "w"))
     json.dump(snapshots["roles"], open(os.path.join(OUT_DIR, "roles.json"), "w"))
     json.dump({"features": FEATURES, "n_draft": N_DRAFT,

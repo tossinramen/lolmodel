@@ -31,7 +31,7 @@ from . import project as PJ
 
 CALIB = Path(__file__).with_name("calib.json")
 MIN_KNOTS = [3, 6, 9, 12, 15, 18, 21, 24, 28, 32, 36]
-NOLINE_KNOTS = [11, 17]            # unpriced players: full projection up to 11, the fitted scale from 17 up
+NOLINE_KNOTS = [11, 17]
 
 
 def simulate(season, n_sims, workers, log=print):
@@ -99,10 +99,9 @@ def history(M, season):
     P["avg_season"] = g.dk.transform(lambda s: s.shift().expanding().mean())
     P["avg_l10"] = g.dk.transform(lambda s: s.shift().rolling(10, min_periods=1).mean())
     P["min_season"] = g.MIN.transform(lambda s: s.shift().expanding().mean())
-    P["form"] = g.dk.transform(lambda s: s.rolling(10, min_periods=3).mean())      # including that game
+    P["form"] = g.dk.transform(lambda s: s.rolling(10, min_periods=3).mean())
     M = M.merge(P[["GAME_ID", "PLAYER_ID", "n_season", "avg_season", "avg_l10", "min_season"]],
                 left_on=["game_id", "pid"], right_on=["GAME_ID", "PLAYER_ID"], how="left").drop(columns=["GAME_ID", "PLAYER_ID"])
-    # star out: a regular (in 3+ of the team's last 5 games) averaging 30+ DraftKings points who sat this one
     form = {(p, gm): f for p, gm, f in zip(P.PLAYER_ID, P.GAME_ID, P.form)}
     out = {}
     for team, x in P.groupby("TEAM_ABBREVIATION"):
@@ -132,7 +131,7 @@ def fit_bench(M, proj, y):
     """Scale on the projection by sim minutes: sum of real points / sum of projected, at knots."""
     f = []
     for k in MIN_KNOTS:
-        w = np.clip(1 - np.abs(M.min_m.to_numpy() - k) / 4.0, 0, None)            # triangular window, 4 minutes wide
+        w = np.clip(1 - np.abs(M.min_m.to_numpy() - k) / 4.0, 0, None)
         f.append(float((w * y).sum() / max((w * proj).sum(), 1e-9)) if w.sum() > 50 else 1.0)
     return [round(min(max(v, 0.85), 1.15), 4) for v in f]
 
@@ -249,7 +248,6 @@ def main():
     log(f"\n{args.season}: {len(M):,} player-games in {M.game_id.nunique():,} games, {S.shape[1]} sims each "
         f"(last season's minutes at {PJ.MIN_PREV_W} weight)")
 
-    # ---------------------------------------------------------------- the mean
     log("\nPROJECTION vs REAL DraftKings points (players who played)")
     score("sims, as they come", raw, y, log)
     old = json.loads(CALIB.read_text()) if CALIB.exists() else {}
@@ -257,7 +255,6 @@ def main():
     fb = np.interp(M.min_m.to_numpy(), MIN_KNOTS, bench)
     proj = raw * fb
     score("sims + bench scale", proj, y, log)
-    # the game's line: how far the total and a lopsided spread move scoring beyond what the sims carry
     dev, fav = game_terms(M)
     gk = [old.get(k, 0.0) for k in ("total_k", "dog_k", "fav_k", "bench_k")] if args.check and old else fit_game(proj, y, dev, fav, M.min_m.to_numpy())
     PJ.TOTAL_K, PJ.DOG_K, PJ.FAV_K, PJ.BENCH_K = gk
@@ -303,8 +300,6 @@ def main():
         score("  sims + bench scale", proj[k], y[k], log)
         score("  his season average to date", avg_all[k], y[k], log)
 
-    # an optimizer hunts for players projected well above their price, and the price follows the
-    # season average: when the projection says "much more than usual", how much of that shows up?
     avg = M.avg_season.to_numpy()
     m = (M.n_season >= 5).to_numpy() & h
     gap = proj - avg
@@ -323,7 +318,6 @@ def main():
             f"(MAE {np.abs(A @ c - y[k]).mean():.2f} vs {np.abs(proj[k] - y[k]).mean():.2f} projection alone)")
         avg_w[label] = round(float(max(c[1], 0.0) / max(c[0] + max(c[1], 0.0), 1e-9)), 3)
 
-    # ---------------------------------------------------------------- the spread
     log("\nRANGES: how often the real score lands inside the sims' ranges (honest = 50% / 80% / 10% / 10% / 2.5%)")
     Xb = X * fb[:, None].astype(np.float32)
     big = proj >= 8
@@ -343,8 +337,6 @@ def main():
     for lo, hi in [(8, 15), (15, 25), (25, 35), (35, 80)]:
         k = (proj >= lo) & (proj < hi)
         spread_report(Xs[k], y[k], proj[k], log, f"  proj {lo}-{hi}")
-    # lineups are sums of players: do players in the same game move together as much as the sims say?
-    # (too narrow here = the sims understate how a team's or a game's players rise and fall together)
     log("  added up (a lineup stacks players from one team or game):")
     for label, keys in [("a team's players", ["game_id", "team"]), ("a game's players", ["game_id"]),
                         ("a team's top 3", ["game_id", "team"])]:
@@ -357,7 +349,6 @@ def main():
         spread_report(np.stack(tot), np.array(yy), None, log, "  " + label)
     del z, Xs
 
-    # ---------------------------------------------------------------- the market
     mk = market_table(args.season, M, S)
     fixed = args.check and bool(old)
     mkt_w, rest_w, shade = old.get("mkt_w", 0.8), old.get("rest_w", 0.0), old.get("mkt_shade", 1.0)
@@ -385,14 +376,11 @@ def main():
             for sh in (1.0, 0.98, 0.96, 0.94):
                 for w in (0.6, 0.8, 1.0):
                     res[(w, sh)] = score(f"{w:.0%} of the way to the lines, shaded x{sh}", with_market(w, 0.0, sh), y[idx], log)
-            # of the settings within 0.01 of the best, the one that leans on the lines least: live lines can
-            # be stale (posted before the news), and the sims are the only other opinion
             best_mae = min(res.values())
             mkt_w, shade = min((k for k in res if res[k] <= best_mae + 0.01), key=lambda k: (k[0], res[k]))
             res2 = {rw: score(f"  ... other stats follow {rw:.0%}", with_market(mkt_w, rw, shade), y[idx], log) for rw in (0.0, 0.5)}
             rest_w = min(res2, key=res2.get)
         log(f"  -> market weight {mkt_w}, shade {shade}, other stats follow {rest_w}")
-        # players the books left unpriced, in the same games
         gset = set(M.game_id[idx])
         nl = np.array([i for i in np.nonzero(M.game_id.isin(gset).to_numpy())[0] if i not in mk])
         log(f"\nNO LINE: {len(nl):,} player-games the books did not price, in those games")
@@ -402,8 +390,6 @@ def main():
             if len(k) > 30:
                 log(f"    proj {lo:>2}-{hi:<2}  n={len(k):>5,}   proj {proj[k].mean():5.1f}   real {y[k].mean():5.1f}   bias {(proj[k] - y[k]).mean():+.2f}")
         if not fixed:
-            # one number: what unpriced players projected 14+ really score per projected point (the shape
-            # above that did not repeat from 2025-26 to 2024-25 on ~100 player-games a bucket; the level did)
             k = nl[proj[nl] >= 14]
             r = float(y[k].sum() / max(proj[k].sum(), 1e-9)) if len(k) >= 50 else 1.0
             nl_proj, nl_scale = NOLINE_KNOTS, [1.0, round(min(max(r, 0.8), 1.0), 4)]

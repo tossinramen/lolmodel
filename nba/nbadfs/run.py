@@ -33,7 +33,7 @@ from nbaprops import config
 from . import contest as C, optimize as O, project, slate as SL
 
 LOG_DIR = SL.OUT_DIR / "log"
-N_OPT = 2000             # sims whose best lineup is solved for the opt column
+N_OPT = 2000
 
 
 class Tee:
@@ -81,7 +81,6 @@ def solve(path, board, args, log):
     log_path = out_dir / "log" / f"{day}_{path.stem}.json"
     now = datetime.now(config.ET).replace(tzinfo=None)
     if log_path.exists() and now >= sl.tip.min() and not args.force:
-        # entries lock at the first tip-off: what was built before it is what gets graded
         made = json.loads(log_path.read_text(encoding="utf-8")).get("generated", "earlier")
         log(f"DFS: {path.name} locked at {sl.tip.min():%I:%M %p} ET - keeping the lineups built {made} "
             f"({path.stem}_report.txt). --force rebuilds them.")
@@ -117,25 +116,19 @@ def solve(path, board, args, log):
     mean = t.proj.to_numpy().astype(float)
     p_play, p_tag, dk_avg = t.p_play.to_numpy(), t.p_tag.to_numpy(), t.avg.to_numpy()
     n_games = t.game.nunique()
-    max_team = 5 if n_games <= 2 else 4                       # one ball: five team-mates rarely all hit
+    max_team = 5 if n_games <= 2 else 4
     max_shared = 7 if n_games <= 2 else 6 if n_games == 3 else 5
     rng = np.random.default_rng(int(day.replace("-", "")))
 
-    # ---------------------------------------------------------------- the field
-    # It locks knowing who plays. One field per case of the biggest in-doubt players (each
-    # case's public projections are the sims of that case, so a star sitting lifts his backups).
     pool = mean > 0.5
     spec = (ok & pool[:, None], sal, game)
     cond = np.where(p_play > 0.01, mean / np.maximum(p_play, 0.01), 0.0)
-    # a jump over his season average that no sportsbook line backs up: flagged wherever he is shown
-    # (only where the books have priced his game: with no lines up at all there is nothing to check against)
     t["unconfirmed"] = t.priced.to_numpy() & (t.lines.to_numpy() == 0) & (mean >= 8) & (cond - dk_avg >= 6) & (cond >= 1.5 * dk_avg)
     doubt, groups = C.scenarios(act, p_tag, cond * np.minimum(p_tag, 1 - p_tag))
     V = []
     for code, idx in groups:
         m_s = X[idx].mean(axis=0).astype(float)
         V.append(C.field_values(m_s, np.where(dk_avg > 0, dk_avg * act[idx].mean(axis=0), m_s), args.field, rng))
-    # ... and, in the same batch, the best possible lineup of single sims (the opt column)
     V.append(X[rng.choice(len(X), size=min(N_OPT, len(X)), replace=False)].astype(float))
     lus = O.solve_many(spec, np.vstack(V), args.workers)
     fields, own, at = [], np.zeros(n), 0
@@ -146,13 +139,9 @@ def solve(path, board, args, log):
         own += len(idx) / len(X) * C.indicator(fld, n).mean(axis=0)
     best = O.valid(lus[at:])
     t["own"] = own
-    t["opt"] = C.indicator(best, n).mean(axis=0)      # how often he is in a sim's best lineup
-    t["lev"] = t.opt - t.own                          # ... against how much of the field has him
+    t["opt"] = C.indicator(best, n).mean(axis=0)
+    t["lev"] = t.opt - t.own
 
-    # ---------------------------------------------------------------- our candidates
-    # ours: nobody likely to sit, and nobody whose projection rests on a role no sportsbook has priced
-    # (Nov 10 2026: an "expected starter" with no lines, projected 2.5x his average, was in three
-    # lineups and did not play)
     mine = pool & (p_play >= args.min_play)
     if not args.allow_unconfirmed:
         mine &= ~t.unconfirmed.to_numpy()
@@ -175,7 +164,6 @@ def solve(path, board, args, log):
     tip_rank = t.tip.rank(method="dense").to_numpy()
     seat = lambda lu: O.flex_order(lu, ok, tip_rank)
 
-    # ---------------------------------------------------------------- projections
     live = t[mean > 0].sort_values("proj", ascending=False)
     log(f"\nPROJECTIONS (top 30 of {len(live)}; all in {path.stem}_projections.csv)")
     log(f"  {'player':<26}{'tm':>3} {'pos':<6}{'salary':>7}{'proj':>6}{'pts/$k':>7}{'min':>5}{'boom':>6}{'bust':>6}{'own':>5}{'opt':>5}{'lev':>5}  note")
@@ -209,13 +197,11 @@ def solve(path, board, args, log):
         log("The field is simulated separately for each case of: " + ", ".join(t.name[j] for j in doubt)
             + " (" + ", ".join(f"{len(idx) / len(X):.0%}" for _, idx, _ in fields) + " of sims) - it locks knowing who plays.")
 
-    # ---------------------------------------------------------------- lineups
     by_mean = np.argsort(-m["mean"])[:150]
     j_cash = int(by_mean[np.lexsort((m["p25"][by_mean], np.round(m["cash"][by_mean], 2)))[-1]])
     log(f"\n{'-' * 110}\nCASH LINEUP  (50/50s, double-ups, head-to-heads: the one most likely to beat half the field)\n{'-' * 110}")
     cash_lu = seat(cand[j_cash])
     show(log, "CASH", cash_lu, t, own, m, j_cash, cash=True)
-    # the highest raw projection, when that is a different lineup (same players = same lineup)
     key = lambda lu: tuple(sorted(int(p) for p in lu))
     j_top = next((j for j in by_mean[:20] if len(exact) and key(cand[j]) == key(exact[0])), None)
     top_lu = None
@@ -242,7 +228,6 @@ def solve(path, board, args, log):
         f"(--entrants / --first to match yours). Field: {args.field:,} simulated opponents per case; {len(cand):,} candidate lineups.")
     log("'sim return' is the model grading itself (its own projections taken as the truth) - it ranks lineups, it is not a promise.")
 
-    # ---------------------------------------------------------------- files
     log_path.parent.mkdir(parents=True, exist_ok=True)
     stem = path.stem
     keep = ["name", "team", "opp", "pos", "salary", "proj", "value", "boom", "bust", "own", "opt", "lev", "min", "p_play",
@@ -261,8 +246,6 @@ def solve(path, board, args, log):
     up = lambda lus: pd.DataFrame([[t.name_id[p] for p in lu] for lu in lus], columns=SL.SLOTS)
     up([lu for _, lu in gpp]).to_csv(out_dir / f"{stem}_upload_gpp.csv", index=False)
     up([cash_lu]).to_csv(out_dir / f"{stem}_upload_cash.csv", index=False)
-    # the simulated field (rows of the log's player list), so the grader can say where a lineup's real
-    # score would have finished against it - one field per case of the in-doubt players
     np.savez_compressed(log_path.with_name(log_path.stem + "_field.npz"), doubt=np.array([int(t.pid[j]) for j in doubt], dtype=np.int64),
                         codes=np.array([code for code, _, _ in fields], dtype=np.int64),
                         **{f"f{code}": fld.astype(np.int16) for code, _, fld in fields})

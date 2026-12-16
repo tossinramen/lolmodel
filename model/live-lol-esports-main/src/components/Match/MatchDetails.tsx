@@ -24,13 +24,9 @@ export function MatchDetails({ gameMetadata, eventDetails, matchState, records, 
 
     const auxBlueTeam = blueTeam
 
-    /*
-        As vezes os times continuam errados mesmo apos verificar o ultimo frame,
-        em ligas como TCL, por isso fazemos essa verificação pelo nome
-    */
     const summonerName = gameMetadata.blueTeamMetadata.participantMetadata[0].summonerName.split(" ");
 
-    if (redTeam.code.startsWith(summonerName[0])) { // Temos que verificar apenas os primeiros caracteres pois os times academy usam o A, a mais na tag mas não nos nomes
+    if (redTeam.code.startsWith(summonerName[0])) {
         blueTeam = redTeam;
         redTeam = auxBlueTeam;
     }

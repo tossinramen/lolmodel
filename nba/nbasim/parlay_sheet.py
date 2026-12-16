@@ -55,7 +55,6 @@ def parlays(season):
     return pd.DataFrame(rows)
 
 
-# ------------------------------------------------------------------ workbook
 COLS = [("Season", "season", 9), ("Date", "date", 11), ("Book", "book", 11), ("Game", "game", 12),
         ("Parlay odds", "american", 10), ("Decimal odds", "decimal", 10), ("Our chance", "chance", 10),
         ("Book's chance", "book_chance", 11)]
@@ -179,9 +178,8 @@ def main():
     for k, t in enumerate(notes):
         c = ws.cell(row=nxt + 1 + k, column=1, value=t)
         c.font = font(bold=k == 0, italic=k > 0, color="000000" if k == 0 else "444444")
-    wb.calculation = CalcProperties(fullCalcOnLoad=True)      # formulas compute when the file is opened
+    wb.calculation = CalcProperties(fullCalcOnLoad=True)
     wb.save(OUT)
-    # the same numbers, computed here, for the console
     for lab, D in (("one a day", T), ("every game", G)):
         for (s, b), x in D.groupby(["season", "book"]):
             won = x.result == "WIN"

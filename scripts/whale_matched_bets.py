@@ -23,7 +23,7 @@ from train_model import (load_matches, load_counters, build_features,
                          fit_models, predict_ens, N_DRAFT)
 import whale_analysis as wa
 
-WHALE_JSON = "whale-track.json"
+WHALE_JSON = "data/whale-track.json"
 CSV_DATES = "data/lol_data_2026_cleaned.csv"
 CUT = pd.Timestamp("2026-08-01")
 STAKE = 100.0
@@ -99,7 +99,7 @@ def main():
             "gid": gid,
             "bought_blue": bought_blue,
             "price_blue": cp if bought_blue else 1 - cp,
-            "entry": cp,                    # price of the side HE bought
+            "entry": cp,
             "whale_price": b.get("whale_price"),
             "win": bool(wa.team_eq(b.get("outcome"), g["winner"])),
             "pre": pre,

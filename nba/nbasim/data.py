@@ -42,8 +42,7 @@ def _call(fn, tries=4):
             time.sleep(5 * (k + 1))
 
 
-REUSE = 0      # seconds: reuse the current season's files if they were pulled this recently
-               # (nbadfs sets it - update.py's earlier steps have just refreshed them)
+REUSE = 0
 
 
 def _cached(path, season):
@@ -82,7 +81,6 @@ def team_logs(seasons=SEASONS):
     return pd.concat([_logs(s, "T") for s in seasons], ignore_index=True)
 
 
-# ------------------------------------------------------------------ ESPN lines
 def _get(url):
     for k in range(4):
         try:
@@ -116,7 +114,7 @@ def _line(eid, home):
     ho, ao = it.get("homeTeamOdds") or {}, it.get("awayTeamOdds") or {}
     close = _num(((ho.get("close") or {}).get("pointSpread") or {}).get("american"))
     opn = _num(((ho.get("open") or {}).get("pointSpread") or {}).get("american"))
-    if close is None:                          # fall back to the headline "NY -5.5"
+    if close is None:
         d = (it.get("details") or "").split()
         if len(d) == 2 and _num(d[1]) is not None:
             v = _num(d[1])

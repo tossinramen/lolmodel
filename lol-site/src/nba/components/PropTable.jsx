@@ -1,15 +1,10 @@
 import { Fragment, cloneElement, useRef } from "react";
 
-// How far the pointer must travel before a press counts as a pan, not a click.
 const PAN_SLOP = 6;
 
 export function PropTable({ rows, columns, ctx, sort, onSort, openKey, onOpen, onScroll, emptyText }) {
   const wrap = useRef(null);
 
-  // Click-and-drag pans the table sideways, so it can be scrolled with an
-  // ordinary mouse in a narrow window (otherwise only shift+wheel or a trackpad
-  // would do it). A press that turns into a pan swallows the click that follows,
-  // so dragging across a row does not also open it.
   const onMouseDown = e => {
     if (e.button !== 0 || e.target.closest("button, input, select, a, .odds")) return;
     const el = wrap.current, x0 = e.clientX, left0 = el.scrollLeft;
@@ -53,7 +48,6 @@ export function PropTable({ rows, columns, ctx, sort, onSort, openKey, onOpen, o
           )}
           {rows.map(r => (
             <tr key={r.key} className={`row${openKey === r.key ? " open" : ""}`} onClick={() => onOpen(r.key)}>
-              {/* data-col lets CSS pin the key columns when panning sideways */}
               {columns.map(c => <Fragment key={c.k}>{cloneElement(c.td(r, ctx), { "data-col": c.k })}</Fragment>)}
             </tr>
           ))}

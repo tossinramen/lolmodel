@@ -47,7 +47,7 @@ def parse_market(market):
     mg = re.search(r"(?i)game\s+(\d+)", body)
     if mg:
         gnum = int(mg.group(1))
-    body = re.split(r"\s+-\s+", body)[0]  # drop "- Game N Winner"
+    body = re.split(r"\s+-\s+", body)[0]
     parts = re.split(r"(?i)\s+vs\.?\s+", body)
     if len(parts) != 2:
         return None, None, gnum
@@ -110,7 +110,6 @@ def match_bet(bet, by_date):
             cands.append((dd == bd, g))
     if not cands:
         return None
-    # prefer same-day match
     cands.sort(key=lambda x: (not x[0]))
     return cands[0][1]
 
@@ -127,7 +126,6 @@ def infer_unit(stakes):
     """Estimate 1 unit: the median stake, and note round-number clustering."""
     stakes = sorted(stakes)
     med = st.median(stakes)
-    # round each to nearest 50 and see the most common bucket near the bottom
     buckets = Counter(round(s / 50) * 50 for s in stakes)
     common = buckets.most_common(5)
     return med, common
@@ -145,9 +143,8 @@ def model_compare(matched):
         print(f"[model comparison skipped: could not import serve.py: {e}]")
         return
 
-    SHRINK_EMPTY = 0.35   # serve.py shrinks empty-draft output toward 0.5 by this
+    SHRINK_EMPTY = 0.35
 
-    # unique games with a market price for the blue side
     games = {}
     for b in matched:
         g = b["_game"]
@@ -172,18 +169,17 @@ def model_compare(matched):
         p_shrunk = out.get("withTeam")
         if p_shrunk is None:
             continue
-        p_blue = 0.5 + (p_shrunk - 0.5) / SHRINK_EMPTY      # unshrink to raw signal
+        p_blue = 0.5 + (p_shrunk - 0.5) / SHRINK_EMPTY
         p_blue = min(0.99, max(0.01, p_blue))
         n_games += 1
         if (p_blue > 0.5) == g["blue_win"]:
             n_correct += 1
-        # bet the side the model likes if it beats the market price
         edge_blue = p_blue - price_blue
         if abs(edge_blue) < EDGE:
             continue
-        if edge_blue > 0:               # back blue
+        if edge_blue > 0:
             price, win = price_blue, g["blue_win"]
-        else:                            # back red
+        else:
             price, win = 1 - price_blue, not g["blue_win"]
         if price <= 0 or price >= 1:
             continue
@@ -216,7 +212,6 @@ def main():
     buys = [x for x in lol if (x.get("side") or "").upper() == "BUY"]
     print(f"BUY bets: {len(buys)}  (SELL/other excluded: {len(lol) - len(buys)})")
 
-    # ---- match ----
     matched, unmatched = [], []
     for bet in buys:
         g = match_bet(bet, by_date)
@@ -238,7 +233,6 @@ def main():
             print("   ", u.get("market"), "|", u.get("slug"))
         print()
 
-    # ---- per-whale metrics ----
     for whale in ("Sunshine", "karlanthonytowns", "thanatos"):
         ms = [b for b in matched if b.get("whale") == whale]
         if not ms:
@@ -275,10 +269,8 @@ def main():
         print(f"     ${pnl_cp:,.0f}   =  {pnl_cp/med_u:+.1f}u   |  ROI {100*pnl_cp/staked:+.1f}%")
         print()
 
-    # ---- model as 3rd bettor ----
     model_compare(matched)
 
-    # ---- lag ----
     print("=" * 66)
     print("DETECTION LAG (placement -> your signal)")
     trade_to_rpc, trade_to_rest, rpc_to_rest = [], [], []

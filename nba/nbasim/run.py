@@ -114,8 +114,6 @@ def summarize(g, scores, stats, meta, props, market, names, pos):
                 x = sim.col(own, pi, c)
                 line[c] = {"m": round(float(x.mean()), 1), "q": pct(x), "proj": float(np.median(x))}
             offers = []
-            # a player the sims expect to sit (out / doubtful / outside the rotation) gets no Sim on his
-            # lines: too few sims include him, so his numbers fall back to all-zero sims ("0, under 100%")
             for pr in pprops.get(str(pid), []) if plays >= 0.25 else []:
                 if pr["cat"] not in sim.CATS:
                     continue
@@ -123,7 +121,6 @@ def summarize(g, scores, stats, meta, props, market, names, pos):
                 over = float((x > pr["line"]).mean())
                 priced = [(b["o"], b.get("b")) for b in pr.get("books", []) if b.get("o") is not None]
                 best, best_b = max(priced, default=(None, None))
-                # the chance the board colours by: sims blended with the price (props_bt.py), P/R/A stats only
                 p = (PL.blend(over, PL.calibrate(pr["cat"], over), PL.dec(best), PL.BOOKS.get(best_b, "fanduel"), pr["cat"])
                      if best is not None and pr["cat"] in PL.LEG_CATS else None)
                 offer = {"cat": pr["cat"], "line": pr["line"], "over": round(over, 4), "main": bool(pr.get("main")),
@@ -191,7 +188,6 @@ def build_slate(board, P, T, L, book, only=None, p_force=None):
     played_in = cur.groupby("GAME_ID").PLAYER_ID.apply(set).to_dict()
     team_games = cur[["TEAM_ABBREVIATION", "GAME_DATE", "GAME_ID"]].drop_duplicates().sort_values("GAME_DATE")
     season_games = {t: list(zip(x.GAME_DATE, x.GAME_ID)) for t, x in team_games.groupby("TEAM_ABBREVIATION")}
-    # Rotowire's expected lineups: the five starters play; listed players carry a play chance
     by_name = {(p["t"], norm_name(p["n"])): int(pid) for pid, p in board["players"].items()}
     starters, lineup_pct = set(), {}
     for lu in board.get("lineups", []):
@@ -209,12 +205,12 @@ def build_slate(board, P, T, L, book, only=None, p_force=None):
         """How likely he gets into the game at all (coach's decision, not injury)."""
         if pid in starters:
             return 1.0
-        if len(recent) >= 3:                       # this season's own record
+        if len(recent) >= 3:
             share = sum(pid in played_in.get(g_, ()) for g_ in recent) / len(recent)
             return max(share, 0.1)
         r_ = book.rates(pid, date)
         if r_ is None:
-            return 0.5                             # rookie / no NBA games yet
+            return 0.5
         m = r_["min"]
         return 0.95 if m >= 24 else 0.85 if m >= 16 else 0.65 if m >= 10 else 0.4 if m >= 5 else 0.2
     games, metas, markets, p_play, tag = [], [], [], {}, {}
@@ -224,11 +220,9 @@ def build_slate(board, P, T, L, book, only=None, p_force=None):
         for team in (gm["home"], gm["away"]):
             recent = [gid for played_date, gid in season_games.get(team, []) if played_date < d][-5:]
             for pid in roster.get(team, []):
-                tag[pid] = min(inj.get(pid, 1.0), lineup_pct.get(pid, 1.0))      # the report's chance alone
+                tag[pid] = min(inj.get(pid, 1.0), lineup_pct.get(pid, 1.0))
                 pp[pid] = tag[pid] * rotation_chance(pid, d, recent)
                 if pid in starters:
-                    # a fill-in starter (usual role under 26 min) plays ~0.30 x his usual + 19.7 on
-                    # average (2,000+ official starts, 2024-26), but it swings a lot - widen his spread
                     m = (book.rates(pid, d) or {}).get("min", 0.0)
                     if m < 26.0:
                         mo[pid] = 0.30 * m + 19.7
@@ -259,7 +253,7 @@ def main():
     if not board.get("games"):
         print("No games on the board.")
         return
-    P, T = data.player_logs(), data.team_logs()       # all seasons: the spread model reuses its cached rows
+    P, T = data.player_logs(), data.team_logs()
     L = data.all_lines(data.SEASONS)
     book = PR.PlayerBook(P)
     sl = build_slate(board, P, T, L, book)
@@ -270,7 +264,6 @@ def main():
     sim.anchor(games, markets, args.workers, base)
     res = sim.simulate(games, args.sims, args.workers, base)
     print(f"  simulated in {time.time() - t0:.0f}s")
-    # spread model: ratings as of today, the availability-weighted rosters
     proj = M.project_games(P, T, L, games_meta, roster, {k: v for k, v in inj.items()})
     out_games, all_legs, game_par = [], [], {}
     for g, meta, mk, (sc, st) in zip(games, metas, markets, res):
@@ -278,7 +271,6 @@ def main():
         s = summarize(g, sc, st, meta, props, mk, names, pos)
         pr = proj.get((meta["date"], meta["home"], meta["away"]))
         attach_pick(s, pr["proj"] if pr else None, pr["pred"] if pr else 0.0)
-        # prop parlays: three players' overs, per book (FanDuel, DraftKings), from this game's sims
         s["parlays"], s["value"] = {}, {}
         for book in PL.BOOKS:
             legs = PL.game_legs(g, st, props, names, meta["id"], book)
@@ -297,7 +289,7 @@ def main():
     daily = PL.daily_parlays(game_par)
     tipoffs = {gm["id"]: datetime.fromisoformat(gm["tipoff"].replace("Z", "+00:00")) for gm in games_meta if gm.get("tipoff")}
     PL.log_picks(game_par, daily, tipoffs, all_legs)
-    top20.log_picks(out_games, board.get("props", []), tipoffs, board=board)    # the day's top 20 sims (TOP 20 button)
+    top20.log_picks(out_games, board.get("props", []), tipoffs, board=board)
     for d, books in daily.items():
         for book, pars in books.items():
             for kind, par in pars.items():
@@ -311,7 +303,7 @@ def main():
     tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     tmp.replace(OUT_JSON)
     from .seal import seal_file
-    seal_file(OUT_JSON)                      # readable only with the password (see seal.py)
+    seal_file(OUT_JSON)
     print(f"Wrote {OUT_JSON.name} ({OUT_JSON.stat().st_size / 1e6:.1f} MB) in {time.time() - t0:.0f}s")
 
 

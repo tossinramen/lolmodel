@@ -5,8 +5,6 @@ import react from '@vitejs/plugin-react'
 
 const BOARD = fileURLToPath(new URL('./public/board.json', import.meta.url)).toLowerCase()
 
-// Reload open tabs when `npm run update:nba` writes a new board.
-// Carried over from the standalone nba-player-stats vite config.
 function boardReload() {
   return {
     name: 'board-reload',
@@ -21,7 +19,6 @@ function boardReload() {
   }
 }
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), boardReload()],
 })

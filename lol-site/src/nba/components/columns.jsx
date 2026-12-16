@@ -2,32 +2,22 @@ import { legKey } from "../lib/board";
 import { decimalOdds, fmt1, fmtOdds, gameText, pctText } from "../lib/format";
 import { HeatCell, MatchupCell, ScoreRing } from "./cells";
 
-// Each column: k (id), l (header), td(row, ctx) -> <td>, sort(row, ctx) -> value, csv(row, ctx) -> text.
-// ctx = { D, side, legs, custom, onAddLeg, onMarkets, onScoreInfo, onMatchup, onH2H }
-
 const sideChar = side => (side === "over" ? "o" : "u");
 const beats = (x, L, side) => (side === "over" ? x > L : x < L);
 const lineClass = (x, L, side) => (x == null ? "dim" : beats(x, L, side) ? "pos" : "neg");
 
-// Streak is ordinal magnitude, so it takes a single-hue ramp with monotone
-// lightness (dim -> bright gold) rather than assorted colours; 0 sits off the
-// ramp in neutral. Contrast on the cell surface: 4.5 / 6.6 / 8.5 / 13.1:1.
 const streakStep = n => (n >= 10 ? "s4" : n >= 6 ? "s3" : n >= 3 ? "s2" : n >= 1 ? "s1" : "s0");
 
 function heatColumn(k, l, pick) {
   return { k, l, sort: r => pick(r).p, csv: r => pctText(pick(r)), td: r => <HeatCell a={pick(r)} /> };
 }
 
-// A row's side: its own when the board shows both sides, else the board's.
 const sd = (r, x) => r.side || x.side;
-// Sim P(over) for this exact posted line, flipped for unders.
 const simOf = (r, x) => x.sim?.get(`${r.game}|${r.pid}|${r.cat}|${r.c.L}`) ?? null;
 const simP = (r, x) => {
   const s = simOf(r, x);
   return s == null ? null : sd(r, x) === "over" ? s.over : 1 - s.over;
 };
-// Score: the sims' chance for this side carries 70%, the hit-rate/matchup score (mostly recent
-// games, lib/board.js) the rest - the sims' picks have been the best guide. No sim: the old score.
 export const SIM_WEIGHT = 0.7;
 export const scoreOf = (r, x) => {
   const p = simP(r, x);
@@ -107,9 +97,6 @@ export function getColumns(D) {
         return <td className="proj">{fmt1(p)}<small className={lineClass(p, r.c.L, sd(r, x))}>{d >= 0 ? "+" : ""}{fmt1(d)}</small></td>;
       },
     },
-    // NFL: the game sims' call on this line (python -m nflsim.run). Green when
-    // the sims land over the posted FanDuel/DraftKings line, red when under; the
-    // big number is the sim median, the small one how often it goes that way.
     ...([{
       k: "sim", l: "Sim", title: "5,000 game sims: median projection; green = sims go over the line, red = under",
       sort: (r, x) => simP(r, x), csv: (r, x) => (simOf(r, x) == null ? "" : `${simOf(r, x).med} (${Math.round(simOf(r, x).over * 100)}% over)`),
@@ -151,13 +138,11 @@ export function getColumns(D) {
     },
     {
       ...heatColumn("h2h", "H2H", r => r.c.h2h),
-      // Opens the full box score of every game against this opponent.
       td: (r, x) => <HeatCell a={r.c.h2h} onClick={e => { e.stopPropagation(); x.onH2H(r); }} />,
     },
     heatColumn("l5", "L5", r => r.c.l5),
     heatColumn("l10", "L10", r => r.c.l10),
     heatColumn("l20", "L20", r => r.c.l20),
-    // Seasons newest first, so the most relevant one sits nearest the form columns.
     ...D.meta.seasons.map((label, i) => [label, i]).reverse()
       .map(([label, i]) => heatColumn(`s:${label}`, label, r => r.c.seasons[i])),
     {

@@ -28,7 +28,6 @@ def _american(v):
         return None
 
 
-# ---------------------------------------------------------------- Underdog
 UD_URL = "https://api.underdogfantasy.com/v1/over_under_lines"
 UD_STATS = {
     "passing_yds": "pyd", "passing_tds": "ptd", "passing_comps": "cmp", "passing_att": "att",
@@ -65,9 +64,8 @@ def underdog():
     return offers
 
 
-# ---------------------------------------------------------------- FanDuel
 FD_BASE = "https://sbapi.nj.sportsbook.fanduel.com/api"
-FD_KEY = "FhMFpcPWXMeyZxOx"  # public key embedded in sportsbook.fanduel.com
+FD_KEY = "FhMFpcPWXMeyZxOx"
 FD_TABS = ["passing-props", "receiving-props", "rushing-props", "td-scorer-props"]
 FD_STATS = {
     "PASSING_YARDS": "pyd", "PASSING_TOUCHDOWNS": "ptd", "PASSING_ATTEMPTS": "att",
@@ -113,7 +111,6 @@ def _fd_parse_market(m, ev):
     base = {"book": "FD", "away": ev["away"], "home": ev["home"], "tipoff": ev["tipoff"], "pos": ""}
     out = []
     if mtype.startswith("ALT_") and mtype[4:] in FD_STATS:
-        # "Caleb Williams 175+ Yards" - one over-only rung of a ladder
         for r in runners:
             mm = ALT_RUNNER_RE.match(r["runnerName"])
             if mm:
@@ -132,7 +129,7 @@ def _fd_parse_market(m, ev):
     elif mtype in ("ANY_TIME_TOUCHDOWN_SCORER", "TO_SCORE_2+_TOUCHDOWNS"):
         two = mtype.startswith("TO_SCORE_2")
         for r in runners:
-            if r["runnerName"].endswith(" Defense"):   # team D/ST, not a player
+            if r["runnerName"].endswith(" Defense"):
                 continue
             out.append({**base, "name": r["runnerName"], "cat": "td", "line": 1.5 if two else 0.5,
                         "over": _odds(r), "under": None, "main": not two})
@@ -160,19 +157,17 @@ def fanduel():
     return offers
 
 
-# ---------------------------------------------------------------- DraftKings
 DK_BASE = "https://sportsbook-nash.draftkings.com/api/sportscontent/dkusnj/v1/leagues"
 DK_HEADERS = {"Accept": "*/*", "Accept-Language": "en-US,en;q=0.9", "Origin": "https://sportsbook.draftkings.com",
               "Referer": "https://sportsbook.draftkings.com/", "sec-fetch-site": "same-site", "sec-fetch-mode": "cors"}
 DK_NFL = 88808
-# (category, subcategory) -> stat. The O/U subcategories are main lines; the rest "X+" milestones (alt).
 DK_SUBCATS = {(1000, 9524): "pyd", (1000, 16569): "pyd", (1000, 9525): "ptd", (1000, 16568): "ptd",
               (1000, 9522): "cmp", (1000, 16889): "cmp", (1000, 9517): "att", (1000, 15937): "int",
               (1000, 9532): "pry", (1342, 14114): "reyd", (1342, 16570): "reyd", (1342, 14115): "rec",
               (1342, 16821): "rec", (1001, 9514): "ryd", (1001, 16571): "ryd", (1001, 9523): "rry",
               (1001, 16572): "rry", (1001, 9518): "car"}
 DK_MAIN = {9524, 9525, 9522, 9517, 15937, 9532, 14114, 14115, 9514, 9523, 9518}
-DK_TD = (1003, 12438)        # TD scorer: "Anytime TD Scorer" (1+) and "2+ TDs" markets
+DK_TD = (1003, 12438)
 
 
 def _dk_get(path):
@@ -238,7 +233,7 @@ def draftkings():
 def fetch_all():
     """All offers from every book that responds; failures are reported, not raised."""
     offers = []
-    for name, fn in [("FanDuel", fanduel), ("DraftKings", draftkings)]:  # Underdog dropped Nov 2026 (FD + DK only)
+    for name, fn in [("FanDuel", fanduel), ("DraftKings", draftkings)]:
         try:
             got = fn()
             print(f"  {name}: {len(got)} lines")

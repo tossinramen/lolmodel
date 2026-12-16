@@ -31,7 +31,6 @@ def wr(picks_win):
 
 
 def main():
-    # leakage-free model predictions
     print("Training leakage-free model (<2026) ...")
     games = load_matches()
     counters, _ = load_counters()
@@ -48,11 +47,10 @@ def main():
             "winner": "blue" if g["blue_win"] else "red",
         }
 
-    # match whale bets, collect each whale's per-game side votes
     data = json.load(open("data/whale-track.json", encoding="utf-8"))
     buys = [x for x in data if wa.is_lol(x) and (x.get("side") or "").upper() == "BUY"]
     by_date = wa.load_games()
-    votes = defaultdict(lambda: defaultdict(Counter))  # gid -> whale -> side counts
+    votes = defaultdict(lambda: defaultdict(Counter))
     for b in buys:
         g = wa.match_bet(b, by_date)
         if g is None:
@@ -65,7 +63,6 @@ def main():
         c = votes.get(gid, {}).get(whale)
         return c.most_common(1)[0][0] if c else None
 
-    # games all three picked
     rows = []
     for gid, p in pred.items():
         s = whale_side(gid, "Sunshine")
@@ -79,11 +76,11 @@ def main():
     for m, s, k, w in rows:
         if m == s == k:
             all3.append(m == w)
-        elif s == k and m != s:          # only Sunshine + karl
+        elif s == k and m != s:
             sk.append(s == w)
-        elif k == m and s != k:          # only karl + model
+        elif k == m and s != k:
             km.append(k == w)
-        elif s == m and k != s:          # only Sunshine + model
+        elif s == m and k != s:
             sm.append(s == w)
 
     def line(label, res):
@@ -97,7 +94,6 @@ def main():
     line("Only Sunshine + model agree", sm)
     print()
 
-    # for context: each backer's solo pick accuracy on this shared set
     m_acc = [m == w for m, s, k, w in rows]
     s_acc = [s == w for m, s, k, w in rows]
     k_acc = [k == w for m, s, k, w in rows]

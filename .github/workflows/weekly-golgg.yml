@@ -27,7 +27,7 @@ jobs:
 
       - name: Install scraping deps + Chromium
         run: |
-          pip install -r requirements-scrape.txt
+          pip install -r requirements/scrape.txt
           python -m playwright install --with-deps chromium
 
       - name: Scrape gol.gg match list
@@ -37,11 +37,6 @@ jobs:
 
       - name: Be polite between scrapers
         run: sleep 30
-
-      # Player champion pools are no longer scraped: they are built from the
-      # OraclesElixir match data by scripts/build_player_champions.py, which
-      # you run by hand as part of a data refresh (see the README). The scrape
-      # undercounted badly (41.6% of its rows had the wrong game count).
 
       - name: Scrape champion counters (U.GG)
         id: counters

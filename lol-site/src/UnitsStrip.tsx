@@ -1,17 +1,16 @@
 import { useState, type ReactNode } from 'react';
 import { C, UNIT_USD, draftUnits } from './shared';
 
-/** Recommended bet from the draft-only model, shown once all ten champions are picked. */
 export default function UnitsStrip({
   pBlue, blueTeam, redTeam, complete, gameLabel, children,
 }: {
-  pBlue: number | null;          // draft-only P(blue wins), 0..1
+  pBlue: number | null;
   blueTeam?: string;
   redTeam?: string;
-  complete: boolean;             // all 10 picks in
-  picks?: number;                // how many picks so far (unused now; kept so callers compile)
-  gameLabel?: string;            // e.g. "Game 2, series 1-0"
-  children?: ReactNode;          // optional controls (series inputs on the Draft page)
+  complete: boolean;
+  picks?: number;
+  gameLabel?: string;
+  children?: ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
   const rec = pBlue != null && complete ? draftUnits(pBlue) : null;
@@ -30,7 +29,7 @@ export default function UnitsStrip({
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1500);
       }).catch(() => {});
-    } catch { /* clipboard unavailable */ }
+    } catch {  }
   };
 
   if (!rec && !children) return null;

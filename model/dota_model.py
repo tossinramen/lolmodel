@@ -55,9 +55,6 @@ ELO_INACTIVITY_DAYS = 150
 ELO_INACTIVITY_SHRINK = 0.75     
 
 
-# soloq_counter_score dropped too: once counter tables became properly
-# recency-weighted, pub matchup data flipped to strongly negative perm
-# importance (pub counters contradict pro counters).
 DRAFT_FEATURES = [
     "presence_diff", "synergy_diff", "counter_score", "pub_wr_diff",
 ]

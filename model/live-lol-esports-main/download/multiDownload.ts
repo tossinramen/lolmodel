@@ -1,5 +1,4 @@
 import multiDownload from 'multi-download';
-// const multiDownload = require('multi-download')
 
 let array =
     [

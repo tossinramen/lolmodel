@@ -21,7 +21,6 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": UA, "Accept": "application/json"})
 
-# Nickname ("Celtics") -> tricode, for books that use full team names.
 NICKNAMES = {t["nickname"]: t["abbreviation"] for t in nba_teams.get_teams()}
 
 
@@ -41,7 +40,6 @@ def _american(v):
         return None
 
 
-# ---------------------------------------------------------------- Underdog
 UD_URL = "https://api.underdogfantasy.com/v1/over_under_lines"
 UD_STATS = {
     "points": "pts", "rebounds": "reb", "assists": "ast", "three_points_made": "fg3m",
@@ -79,9 +77,8 @@ def underdog():
     return offers
 
 
-# ---------------------------------------------------------------- FanDuel
 FD_BASE = "https://sbapi.nj.sportsbook.fanduel.com/api"
-FD_KEY = "FhMFpcPWXMeyZxOx"  # public key embedded in sportsbook.fanduel.com
+FD_KEY = "FhMFpcPWXMeyZxOx"
 FD_TABS = ["player-points", "player-rebounds", "player-assists",
            "player-threes", "player-combos", "player-defense"]
 FD_MAIN = {
@@ -96,7 +93,6 @@ FD_ALT = {
     "ALT_TOTAL_PTS_+_REB_+_AST": "pra", "ALT_TOTAL_PTS_+_REB": "pr",
     "ALT_TOTAL_PTS_+_AST": "pa", "ALT_TOTAL_REB_+_AST": "ra",
 }
-# "N+" milestone markets: one runner per player, over-only, line N - 0.5.
 FD_MILESTONE = {
     "POINTS": "pts", "REBOUNDS": "reb", "ASSISTS": "ast", "STEALS": "stl", "BLOCKS": "blk",
     "PTS_+_REB_+_AST": "pra", "PTS_+_REB": "pr", "PTS_+_AST": "pa", "REB_+_AST": "ra",
@@ -117,7 +113,7 @@ def _fd_events(now):
     events = []
     for e in d["attachments"]["events"].values():
         name = e["name"]
-        if " @ " not in name or "(" in name:  # skip futures and virtual "NBA 2K" games
+        if " @ " not in name or "(" in name:
             continue
         away, home = (team_from_name(s) for s in name.split(" @ "))
         start = datetime.fromisoformat(e["openDate"].replace("Z", "+00:00"))
@@ -188,13 +184,10 @@ def fanduel():
     return offers
 
 
-# ---------------------------------------------------------------- DraftKings
 DK_BASE = "https://sportsbook-nash.draftkings.com/api/sportscontent/dkusnj/v1/leagues"
 DK_HEADERS = {"Accept": "*/*", "Accept-Language": "en-US,en;q=0.9", "Origin": "https://sportsbook.draftkings.com",
               "Referer": "https://sportsbook.draftkings.com/", "sec-fetch-site": "same-site", "sec-fetch-mode": "cors"}
 DK_NBA = 42648
-# (category, subcategory) -> stat. The O/U subcategories are the main lines; the rest are
-# "X+" milestone ladders (alt lines, over only).
 DK_SUBCATS = {(1215, 12488): "pts", (1215, 16477): "pts", (1216, 12492): "reb", (1216, 16479): "reb",
               (1217, 12495): "ast", (1217, 16478): "ast", (1218, 12497): "fg3m",
               (583, 5001): "pra", (583, 16483): "pra", (583, 9976): "pr", (583, 16482): "pr",
@@ -257,7 +250,7 @@ def draftkings():
 def fetch_all():
     """All offers from every book that responds; failures are reported, not raised."""
     offers = []
-    for name, fn in [("FanDuel", fanduel), ("DraftKings", draftkings)]:  # Underdog dropped Nov 2026 (FD + DK only)
+    for name, fn in [("FanDuel", fanduel), ("DraftKings", draftkings)]:
         try:
             got = fn()
             print(f"  {name}: {len(got)} lines")

@@ -1,8 +1,6 @@
 import { isHit } from "../lib/board";
 import { fmt1 } from "../lib/format";
 
-/** One season-table cell: games played, a per-game mean, or a percentage
- *  from season totals (a mean of per-game percentages is not the percentage). */
 function seasonCell(col, g, I) {
   const tot = f => g.reduce((a, x) => a + (x[I[f]] || 0), 0);
   if (col.gp) return g.length;
@@ -13,8 +11,6 @@ function seasonCell(col, g, I) {
   return fmt1(tot(col.avg) / g.length);
 }
 
-/** Per-season averages, straight off the logs in the board. Columns come from
- *  the sport profile, so football shows passing/rushing/receiving by position. */
 export function SeasonTable({ D, pid }) {
   const logs = D.logs[pid] || [], I = D.I;
   const cols = D.sp.seasonCols(D.players[pid]);
@@ -39,7 +35,6 @@ export function SeasonTable({ D, pid }) {
   );
 }
 
-/** Last 20 games as bars against the line, oldest on the left. */
 export function GameChart({ D, r, side }) {
   const logs = (D.logs[r.pid] || []).slice(0, 20).reverse();
   const v = D.values(r.pid, r.cat).slice(0, 20).reverse();

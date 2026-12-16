@@ -43,8 +43,7 @@ NFL = "americanfootball_nfl"
 CACHE = data.CACHE.parent / "odds_api"
 NFL_OUT = config.ROOT.parent / "nfl" / "data" / "odds_api"
 LEDGER = CACHE / "ledger.csv"
-RESERVE = 500            # never spend the account below this many credits
-# FanDuel is what the board uses; the rest come free (10 books = one region's cost)
+RESERVE = 500
 BOOKS = ["fanduel", "draftkings", "pinnacle", "betmgm", "williamhill_us", "espnbet", "fanatics", "betrivers",
          "bovada", "betonlineag"]
 PROP_MARKETS = {
@@ -54,7 +53,6 @@ PROP_MARKETS = {
     "player_points_alternate": "pts", "player_rebounds_alternate": "reb", "player_assists_alternate": "ast",
     "player_points_rebounds_assists_alternate": "pra", "player_points_rebounds_alternate": "pr",
     "player_points_assists_alternate": "pa", "player_rebounds_assists_alternate": "ra",
-    # NFL (the nflsim categories)
     "player_pass_yds": "pyd", "player_pass_tds": "ptd", "player_pass_completions": "cmp",
     "player_pass_attempts": "att", "player_pass_interceptions": "int", "player_rush_yds": "ryd",
     "player_rush_attempts": "car", "player_receptions": "rec", "player_reception_yds": "reyd",
@@ -107,7 +105,7 @@ def get(path, **params):
         raise RuntimeError(f"only {left} credits left (reserve {RESERVE}); not spending more")
     for attempt in range(4):
         r = requests.get(f"{BASE}/{path}", params={**params, "apiKey": api_key()}, timeout=60)
-        if r.status_code == 429:                      # rate limited: back off
+        if r.status_code == 429:
             time.sleep(2 + 3 * attempt)
             continue
         break
@@ -121,7 +119,6 @@ def get(path, **params):
     return body
 
 
-# ------------------------------------------------------------------ historical player props
 def day_events(d, sport=SPORT, days=1):
     """Games starting on ET dates d .. d + days - 1, as listed that morning:
     [{id, commence_time, home_team, away_team}]."""
@@ -158,7 +155,7 @@ def rows_of(body, d, team=None):
             for o in m.get("outcomes", []):
                 if o.get("price") is None:
                     continue
-                if o.get("point") is None:             # yes/no markets (anytime TD): "1 or more"
+                if o.get("point") is None:
                     if o["name"] not in ("Yes", "No"):
                         continue
                     o = {**o, "name": "Over" if o["name"] == "Yes" else "Under", "point": 0.5}
@@ -212,7 +209,7 @@ def pull_nfl(season, weeks, markets, budget, minutes_before=60):
     rows = []
     for wk in weeks:
         thu = (kickoff + timedelta(weeks=wk - 1)).strftime("%Y-%m-%d")
-        for e in day_events(thu, NFL, days=6):                  # Thursday through Tuesday
+        for e in day_events(thu, NFL, days=6):
             left = remaining()
             if start is not None and left is not None and start - left + 10 * len(markets) > budget:
                 print(f"  budget reached ({start - left} credits spent)")
@@ -261,7 +258,6 @@ def pull_nfl_lines(seasons, budget, weekday_offset=-2, hour=16):
     return finish(rows, "lines_open", NFL_OUT)
 
 
-# nflverse's codes (as in nflprops.config.TEAMS)
 NFL_TEAMS = {
     "Arizona Cardinals": "ARI", "Atlanta Falcons": "ATL", "Baltimore Ravens": "BAL", "Buffalo Bills": "BUF",
     "Carolina Panthers": "CAR", "Chicago Bears": "CHI", "Cincinnati Bengals": "CIN", "Cleveland Browns": "CLE",
@@ -291,7 +287,7 @@ def main():
                                             "player_pass_tds_alternate,player_anytime_td")
     args = ap.parse_args()
     if args.status:
-        r = requests.get(f"{BASE}/sports", params={"apiKey": api_key()}, timeout=30)   # free call
+        r = requests.get(f"{BASE}/sports", params={"apiKey": api_key()}, timeout=30)
         print(f"credits: {r.headers.get('x-requests-remaining')} left, {r.headers.get('x-requests-used')} used this month")
     if args.pull:
         D = pull(args.pull, args.days, args.markets.split(","), args.budget)

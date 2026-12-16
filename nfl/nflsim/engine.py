@@ -29,45 +29,24 @@ import random
 from bisect import bisect_left
 from itertools import accumulate
 
-# --- between-game variance, calibrated by the backtest
-# Home field, as a form offset for the home side (and against the visitor).
-# Sized so two equal teams produce the real home margin (~1.7 pts, 2024-26).
 HOME_EDGE = 0.05
-# Team and player effects are shrunk on recency-weighted evidence, which
-# counts far fewer "plays" than really happened, so they come out too timid.
-# This scales every team/player offset (and the weight on a player's own
-# samples) back up; tuned by the walk-forward backtest (nflsim.backtest).
 STRENGTH = 1.8
-# Per-game game plan: a team's pass lean swings game to game (sd, logit). Widens
-# QB attempt and RB carry ranges to what the backtest sees.
 PLAN_SD = 0.30
-# The starter doesn't always finish: in 6.1% of 2024-26 team-games a second QB
-# threw 5+ passes (injury, benching, blowout). With this off, the backtest had
-# 18.6% of real passing lines under the sim's 10th percentile instead of 10%.
 QB_EXIT = 0.061
-# Carry splits swing more game to game than target splits (workhorse days).
 CARRY_CONC = 12.0
-# Red-zone finishing: offences inside the 20 score more than the engine's
-# open-field pieces imply (0.53 vs 0.59 TDs per trip, 2025-26). A form edge on
-# throws there, and that chance of a second try on a run that came up short.
 RZ_EDGE = 0.25
-FORM_SD = 0.20            # logit-scale sd of a team's offence/defence form
-PLAN_CONC = 35.0          # Dirichlet concentration of per-game usage (higher = steadier)
+FORM_SD = 0.20
+PLAN_CONC = 35.0
 
-# --- stat columns recorded per player per game
 PA, PC, PY, PT, PI, RA, RY, RT, TG, RC, RECY, RECT, ACT = range(13)
 NSTAT = 13
 STAT_NAMES = ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int",
               "rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td", "active"]
 
 QTR_ENDS = (2700, 1800, 900, 0)
-# Snap-to-snap samples already carry stops at the two-minute warning and half
-# ends, which the engine applies again; this restores the lost ~3% so a game
-# has as many snaps as real ones (checked against 2025-26: ~60.5 per team).
 CLOCK_SCALE = 1.03
-CENSORED = 1000.0           # pool flag: a touchdown sample, "at least this far" (see params.cens)
-ONSIDE_RECOVER = 0.10      # success rate under the current kickoff rules
-# Margins (after the touchdown) where the standard chart goes for two in the 4th.
+CENSORED = 1000.0
+ONSIDE_RECOVER = 0.10
 TWO_POINT_CHART = (-2, -5, -10, -13, -16, 1, 5, 12)
 TWO_POINT_BASE = 0.05
 TWO_MIN = (1920, 120)
@@ -104,14 +83,13 @@ def build_side(params, team, players, qb_id, posmap, names):
     s = Side()
     s.team = team
     s.qb = qb_id
-    # the backup: the other QB with the most recent use
     others = sorted((x for x in players if len(x) > 1 and x[1] == "QB" and x[0] != qb_id),
                     key=lambda x: -(x[4] if len(x) > 4 else 0.0))
     s.qb2 = others[0][0] if others else None
     s.names = names
-    players = [tuple(x) + (1.0,) * (6 - len(x)) for x in players]      # (pid, pos, tgt, car, w, p_play)
+    players = [tuple(x) + (1.0,) * (6 - len(x)) for x in players]
     s.p_play = {x[0]: x[5] for x in players}
-    s.p_play[qb_id] = 1.0                                              # the starter is the starter
+    s.p_play[qb_id] = 1.0
     recv = [(p, pos, tg) for p, pos, tg, ca, w, _ in players if pos in ("RB", "WR", "TE") and tg > 0]
     s.rec = [p for p, _, _ in recv]
     s.rec_pos = [pos for _, pos, _ in recv]
@@ -131,7 +109,6 @@ def build_side(params, team, players, qb_id, posmap, names):
     s.fourth = t.get("fourth", 0.0)
     s.sneak = t.get("sneak", params["league"].get("sneak", 0.25))
     s.kick = params["kickers"].get(team, 0.0)
-    # per-player sampling bits, with mixing weights from how much evidence each has
     K = {k: v / S for k, v in params.get("mix_k", {"air": 60, "yac": 40, "rush": 80, "scr": 60}).items()}
     pl = {}
     pools = params["pools"]
@@ -178,7 +155,7 @@ class Game:
         self.int_rz = params["league"].get("int_rz", 0.0)
         self.sneak_adj = params["league"].get("sneak_adj", {"early1": -1.2, "two": -1.0})
         self._togo, self._down = 10, 1
-        self._srt = {}        # sorted views of yardage pools, for censored draws
+        self._srt = {}
         self.fourth_pass = params["league"].get("fourth_pass") or [0.5] * 11
         k = params["kick"]
         self.fg_curve, self.xp, self.two = k["fg_curve"], k["xp"], k["two"]
@@ -190,17 +167,16 @@ class Game:
         players = sorted({p for s in (home, away) for p in list(s.rec) + list(s.rush) + [s.qb, s.qb2] if p})
         self.players = players
         self.pidx = {p: i for i, p in enumerate(players)}
-        self.diag = None      # set to a dict to count what happens, for validation
+        self.diag = None
         self.home_edge = 0.0 if neutral else HOME_EDGE
-        self.adj = [0.0, 0.0]    # per-game offence shifts that anchor the sims to the market (run.anchor)
-        self.rec = None       # set to a dict to record scoring plays and drives (one game)
-        self._act = None      # what ended the last possession / scored, for the recorder
-        self._who = None      # (kind, scorer, passer) on an offensive touchdown
+        self.adj = [0.0, 0.0]
+        self.rec = None
+        self._act = None
+        self._who = None
         self._ko_time = 0.0
-        self._dd = "1_3"      # down & distance bucket of the current snap
-        self._ddi = 3         # the same bucket as an index (down-1)*4 + to-go band
+        self._dd = "1_3"
+        self._ddi = 3
 
-    # ------------------------------------------------------------ helpers
     def _draw(self, R, own, alpha, pool, dist=None):
         if alpha > 0 and R.random() < alpha:
             pool = own
@@ -247,27 +223,22 @@ class Game:
             dt *= tempo
         return max(dt * CLOCK_SCALE, 1.0)
 
-    # ------------------------------------------------------------ one game
     def run(self, R):
         P = self.p
         sides = self.sides
         stats = [0] * (len(self.players) * NSTAT)
         pidx = self.pidx
 
-        # game-level draws
         form_off = [R.gauss(0, FORM_SD) + self.adj[0], R.gauss(0, FORM_SD) + self.adj[1]]
         form_def = [R.gauss(0, FORM_SD), R.gauss(0, FORM_SD)]
         plan = [R.gauss(0, PLAN_SD), R.gauss(0, PLAN_SD)]
         starters = [s.qb for s in sides]
         exit_at = [R.random() * 3600.0 if (s.qb2 and R.random() < QB_EXIT) else None for s in sides]
-        # who is in uniform this time: each uncertain player plays with his p_play
         sits = set()
         for s in sides:
             for pid, pp in s.p_play.items():
                 if pp < 1.0 and R.random() >= pp:
                     sits.add(pid)
-        # mark who played: a prop on a player who sits is void, so his own
-        # numbers are read only from the sims he played in (run.active_rows)
         for pid, i in pidx.items():
             if pid not in sits:
                 stats[i * NSTAT + ACT] = 1
@@ -278,7 +249,6 @@ class Game:
             car_cum.append(self._plan(R, cw if any(cw) else s.car_w, CARRY_CONC))
         tgt_items = []
         for i, s in enumerate(sides):
-            # defences that funnel targets to a position
             d = P["teams"].get(sides[1 - i].team, {}).get("def_tgt", {})
             w = [0.0 if p in sits else x * d.get(pos, 1.0) for p, x, pos in zip(s.rec, s.tgt_w, s.rec_pos)]
             if not any(w):
@@ -299,7 +269,7 @@ class Game:
         clock_running = False
         two_min_done = [False, False]
         ot = False
-        ot_done = 0          # completed OT possessions
+        ot_done = 0
         last_poss = poss
         drive_poss, drive_rz, drive_snaps = None, False, 0
         plays = 0
@@ -316,7 +286,6 @@ class Game:
                 self._rec_tick(rs, score, gsr, ot)
             if plays > 400:
                 break
-            # Current OT rules: each team gets a possession, then sudden death.
             if ot and poss != last_poss:
                 ot_done += 1
                 if ot_done >= 2 and score[0] != score[1]:
@@ -326,8 +295,6 @@ class Game:
                 if not (ot is False and not half2_started and gsr <= 1800):
                     gsr = self._advance(gsr, self._ko_time, two_min_done)
                 self._ko_time = 0.0
-            # Invariants: the ball is on the field, and you never need more than
-            # the distance to the goal line (goal to go).
             yl = min(max(int(yl), 1), 99)
             togo = max(1, min(int(togo), yl))
             if self.diag is not None:
@@ -343,10 +310,9 @@ class Game:
                 self._drive_rz = drive_rz
             off, de = sides[poss], sides[1 - poss]
             if exit_at[poss] is not None and off.qb == starters[poss] and (ot or gsr <= exit_at[poss]):
-                off.qb = off.qb2          # the starter is out; the backup finishes the game
+                off.qb = off.qb2
             sd = score[poss] - score[1 - poss]
 
-            # --- halftime / end of regulation
             if not ot and not half2_started and gsr <= 1800:
                 if rs is not None:
                     self._act = "half"
@@ -383,7 +349,6 @@ class Game:
             sit = "hurry" if ((sd < 0 and gsr <= 300) or (1800 < gsr <= 1920)) else (
                 "milk" if (sd > 0 and gsr <= 360) else "neutral")
 
-            # --- kneel out the clock when leading
             if sd > 0 and gsr <= 1800 and down <= 4:
                 downs_left = 5 - down
                 need = 0.0
@@ -408,12 +373,10 @@ class Game:
                         self._act = "downs"
                         poss, yl, down, togo = 1 - poss, 100 - yl, 1, 10
                     continue
-            # end of the first half deep in your own end: kneel it out
             if 1800 < gsr <= 1830 and yl >= 60 and sd >= -3:
                 gsr = 1800.0
                 continue
 
-            # --- end of half / game: kick a field goal if it helps and is in range
             if half_left <= 8 and yl <= 38 and (gsr > 1800 or -3 <= sd <= 0 or (sd > 0)):
                 if not (gsr <= 1800 and sd < -3):
                     res = self._field_goal(R, off, yl)
@@ -427,7 +390,6 @@ class Game:
                     clock_running = False
                     continue
 
-            # --- choose the play
             D = self.diag
             if D is not None:
                 D["snaps"] = D.get("snaps", 0) + 1
@@ -441,7 +403,6 @@ class Game:
                 pp = _sig(_logit(float(pp)) + off.proe + 0.5 * de.def_proe + plan[poss])
                 kind = "pass" if R.random() < pp else "run"
 
-            # --- special teams
             if D is not None and kind in ("punt", "fg"):
                 D["k_" + kind] = D.get("k_" + kind, 0) + 1
                 if drive_rz:
@@ -477,7 +438,6 @@ class Game:
                 clock_running = False
                 continue
 
-            # --- penalties
             r = R.random()
             pools = self.pools
             if r < pools["pen_off_rate"]:
@@ -499,9 +459,8 @@ class Game:
                 gsr = self._advance(gsr, self.t_pen, two_min_done)
                 continue
 
-            # --- the snap
             if D is not None:
-                if drive_snaps == 0:          # a drive counts once it has a real snap
+                if drive_snaps == 0:
                     D["drives"] = D.get("drives", 0) + 1
                     D["drive_start_sum"] = D.get("drive_start_sum", 0) + yl
                 drive_snaps += 1
@@ -528,9 +487,6 @@ class Game:
             gained, td, turnover, stop, safety, kind_out = res
             if rs is not None and not turnover:
                 rs["drive"]["cur"] = yl - gained
-            # Recorded gains rarely land exactly on the marker (spots are in inches):
-            # about 60% of them end a yard either side. Which side is not
-            # identifiable from the counts, so split evenly.
             if gained == togo and not td and not turnover and togo + 1 < yl and R.random() < self.short_sticks:
                 gained += -1 if R.random() < 0.5 else 1
             if D is not None:
@@ -556,18 +512,13 @@ class Game:
 
             if late and not stop and R.random() < self.clock["oob_late_rate"]:
                 stop = True
-            # defence trailing late burns timeouts to stop a running clock
             if not stop and sd > 0 and gsr <= 150 and gsr > 0 and timeouts[1 - poss] > 0:
                 timeouts[1 - poss] -= 1
                 stop = True
-            # offence trailing late does the same
             if not stop and sd < 0 and gsr <= 60 and timeouts[poss] > 0:
                 timeouts[poss] -= 1
                 stop = True
             dt = self._elapsed(R, sit, stop, off.tempo)
-            # Two-minute drill: an offence that wants points (any time before the
-            # half, or tied/trailing late) calls timeout, or spikes it, rather than
-            # let the clock die with a field goal in range.
             if not stop and not safety and not turnover and not td:
                 left = gsr - 1800 if gsr > 1800 else gsr
                 wants = (gsr > 1800) or sd <= 0
@@ -576,7 +527,7 @@ class Game:
                         timeouts[poss] -= 1
                         dt = self._elapsed(R, sit, True, off.tempo)
                     elif left - dt < 4 and (yl - gained) <= 40:
-                        dt = max(0.0, left - 4)       # hurry up and spike
+                        dt = max(0.0, left - 4)
                         if down <= 2:
                             down += 1
             gsr = self._advance(gsr, dt, two_min_done)
@@ -586,7 +537,6 @@ class Game:
                 score[1 - poss] += 2
                 if ot:
                     break
-                # the team scored on free-kicks from its 20; the scorers start near their 42
                 poss, yl, down, togo = 1 - poss, 58, 1, 10
                 continue
             if turnover:
@@ -595,8 +545,8 @@ class Game:
                     score[1 - poss] += 6
                     score[1 - poss] += self._pat(R, de, score, 1 - poss, gsr)
                     if ot:
-                        break       # a defensive score ends overtime
-                    yl, down, togo = self._kickoff_start(R), 1, 10   # scoring team kicks to us
+                        break
+                    yl, down, togo = self._kickoff_start(R), 1, 10
                 else:
                     poss, yl, down, togo = 1 - poss, max(1, min(99, 100 - (yl - gained))), 1, 10
                 continue
@@ -609,7 +559,6 @@ class Game:
                 score[poss] += self._pat(R, off, score, poss, gsr)
                 kicker = poss
                 poss, yl, down, togo = 1 - poss, self._kickoff_start(R), 1, 10
-                # trailing late, the scoring team tries an onside kick
                 if gsr <= 150 and 0 < score[poss] - score[kicker] <= 16:
                     if R.random() < ONSIDE_RECOVER:
                         poss, yl = kicker, 55
@@ -639,7 +588,6 @@ class Game:
             s_.qb = q_
         return score, stats
 
-    # ------------------------------------------------------------ recorder
     RESULT = {"td": "Touchdown", "fg": "Field goal", "fg_miss": "Missed FG", "punt": "Punt",
               "punt_block": "Blocked punt", "punt_ret_td": "Punt, returned for TD", "int": "Interception",
               "fum": "Fumble", "pick6": "Interception, returned for TD", "downs": "Downs",
@@ -695,7 +643,6 @@ class Game:
             rs["drive"] = None
         self._who = None
 
-    # ------------------------------------------------------------ pieces
     def _advance(self, gsr, dt, two_min_done):
         new = gsr - dt
         for i, mark in enumerate(TWO_MIN):
@@ -708,7 +655,6 @@ class Game:
         return new
 
     def _kickoff_start(self, R):
-        # the kickoff itself runs clock; charged here since every kickoff passes through
         self._ko_time = self.clock["t_kick"]
         if R.random() < self.sp["kick_return_td"]:
             return 1
@@ -724,13 +670,11 @@ class Game:
             fg = 0.0
         if yl < 30:
             punt = 0.0
-        # trailing late, there is nothing to kick for
         if gsr <= 120 and sd < -3:
             punt, fg = 0.0, 0.0
         tot = go + fg + punt or 1.0
         x = R.random() * tot
         if x < go:
-            # 4th-down tries are their own call: past 1 to go it is nearly all passes
             pp = self.fourth_pass[min(togo, len(self.fourth_pass) - 1)]
             return "pass" if R.random() < _sig(_logit(pp) + off.proe) else "run"
         return "fg" if x < go + fg else "punt"
@@ -741,7 +685,7 @@ class Game:
         return R.random() < p
 
     def _pat(self, R, side, score, poss, gsr):
-        diff = score[poss] - score[1 - poss]          # after the six, before the try
+        diff = score[poss] - score[1 - poss]
         go_two = gsr <= 900 and diff in TWO_POINT_CHART
         if go_two or R.random() < TWO_POINT_BASE:
             return 2 if R.random() < self.two else 0
@@ -752,7 +696,6 @@ class Game:
         q = off.pl.get(qb)
         pools = self.pools
         qi = pidx.get(qb, None)
-        # sack
         k = self._ddi
         if R.random() < _sig(self.lg_sack + self.sack_dd[k] + (self.sack_rz if yl <= 20 else 0.0)
                              + off.off_sack + de.def_sack - 0.5 * fo):
@@ -762,7 +705,6 @@ class Game:
             if R.random() < pools["fum_sack"]:
                 return yds, False, "fumble", True, False, "sack"
             return yds, False, None, False, False, "sack"
-        # scramble
         if q and R.random() < _sig(_logit(max(q["scramble"], 1e-4)) + self.scr_dd[k]):
             yds = int(self._draw(R, q["scr"], q["scr_a"], pools["scramble"], yl))
             if qi is not None:
@@ -778,7 +720,6 @@ class Game:
             return yds, False, None, False, False, "scramble"
         if qi is not None:
             stats[qi * NSTAT + PA] += 1
-        # throwaway / no intended receiver
         if not tgt_items[poss] or R.random() < pools["no_target"]:
             return 0, False, None, True, False, "inc"
         rid = self._pick(R, tgt_items[poss], tgt_cum[poss])
@@ -797,7 +738,6 @@ class Game:
         if D is not None:
             D["tgt"] = D.get("tgt", 0) + 1
             D["air_sum"] = D.get("air_sum", 0) + air
-        # interception
         p_int = self.int_curve[a_i]
         if R.random() < _sig(_logit(p_int) + self.int_dd[self._ddi] + (self.int_rz if yl <= 20 else 0.0)
                              + q["int_off"] + de.def_int - 0.5 * fo):
@@ -809,10 +749,9 @@ class Game:
         pc = float(self.comp[a_i, int(min(max(yl, 1), 99)) - 1, self._ddi]) / max(1.0 - p_int, 0.5)
         if R.random() >= _sig(_logit(min(pc, 0.995)) + q["cpoe"] + r["croe"] + de.def_cpoe + fo):
             return 0, False, None, True, False, "inc"
-        # caught
         rem = yl - air
         if rem <= 0:
-            yac = 0                       # caught in the end zone
+            yac = 0
         elif rem <= 20:
             pool = pools["rz_yac"][int(rem)]
             yac = int(rem + pool[int(R.random() * len(pool))])
@@ -856,7 +795,7 @@ class Game:
             sneak = R.random() < p
         rid = off.qb if sneak else self._pick(R, off.rush, car_cum[poss])
         if rid != off.qb and off.pl[rid]["pos"] == "QB":
-            rid = off.qb                 # QB keepers go to whoever is at QB now
+            rid = off.qb
         r = off.pl[rid]
         ri = pidx[rid]
         stats[ri * NSTAT + RA] += 1

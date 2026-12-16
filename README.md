@@ -32,14 +32,14 @@ LOLMODEL/
 ```bash
 pip install pandas numpy scikit-learn joblib lightgbm fastapi uvicorn pydantic
 
-# 1. Train (from LOLMODEL root) — writes model/artifacts/ + feature_report.txt
-python model/train_model.py
-python model/train_projections.py   # kills & game-length projections
 
-# 2. Serve predictions
+python model/train_model.py
+python model/train_projections.py   
+
+
 uvicorn model.serve:app --reload --port 8000
 
-# 3. Site
+
 cd lol-site && npm run dev
 ```
 
@@ -60,8 +60,8 @@ a fresh 2026 drop costs ~6s and the committed index only changes at a season
 rollover.
 
 ```bash
-python scripts/build_player_champions.py              # incremental (normal)
-python scripts/build_player_champions.py --rebuild    # re-freeze 2014-2025
+python scripts/build_player_champions.py              
+python scripts/build_player_champions.py --rebuild    
 python scripts/build_player_champions.py --player inspired
 ```
 
@@ -81,10 +81,10 @@ There is no scheduled refresh: the daily GitHub Action was removed in September
 mail. Refresh by hand when you want new games, from the repo root:
 
 ```bash
-# drop the new Oracle's Elixir export in data/, then:
+
 cp "data/<the new export>.csv" unprocessed_data/lol_data_2026_unprocessed.csv
-python scripts/clean_data.py            # -> data/lol_data_2026_cleaned.csv
-python scripts/build_player_champions.py # -> model/artifacts/player_stats.json
+python scripts/clean_data.py            
+python scripts/build_player_champions.py 
 python model/train_model.py
 python model/train_projections.py
 ```

@@ -47,7 +47,7 @@ def git(*args, check=True):
     return r
 
 
-LEAD = timedelta(hours=2, minutes=30)     # update ~5 min + Vercel ~2 min + bot posts 60 min before tip, with slack
+LEAD = timedelta(hours=2, minutes=30)
 
 
 def first_tip(day):
@@ -89,7 +89,6 @@ def main():
         return 0
     first = None
     if not args.force:
-        # run about LEAD before the day's first tip-off (bet-tracker posts 60 min before it)
         first = first_tip(today)
         if first is None:
             log(f"{today}: no NBA games - nothing to do")
@@ -107,8 +106,6 @@ def main():
     log(f"--- {today}: running nba/update.py")
     t0 = time.time()
     out = DATA / f"update_{today}.log"
-    # the task starts this with pythonw (no window), but the sim steps fail under pythonw (no console), so the
-    # update itself runs with the regular python.exe next to it, with its console window hidden
     exe = Path(sys.executable)
     if exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").exists():
         exe = exe.parent / "python.exe"
@@ -130,8 +127,6 @@ def main():
         log("No main prices for today's games. The next scheduled run will retry.")
         return 1
 
-    # pick up commits made on GitHub (e.g. the LoL patch bot) before adding ours; fast-forward only touches
-    # the files those commits change, so uncommitted work elsewhere in the repo is untouched
     git("fetch", "origin", "main")
     ff = git("merge", "--ff-only", "origin/main", check=False)
     if ff.returncode:

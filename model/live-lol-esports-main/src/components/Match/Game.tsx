@@ -110,13 +110,9 @@ export function Game({ firstWindowFrame, lastWindowFrame, lastDetailsFrame, game
 
     const auxBlueTeam = blueTeam
 
-    /*
-        As vezes os times continuam errados mesmo apos verificar o ultimo frame,
-        em ligas como TCL, por isso fazemos essa verificação pelo nome
-    */
     const summonerName = gameMetadata.blueTeamMetadata.participantMetadata[0].summonerName.split(" ");
 
-    if ((summonerName[0] && summonerName[0].startsWith(redTeam.code)) || gameMetadata.blueTeamMetadata.esportsTeamId !== blueTeam.id) { // Temos que verificar apenas os primeiros caracteres pois os times academy usam o A, a mais na tag mas não nos nomes
+    if ((summonerName[0] && summonerName[0].startsWith(redTeam.code)) || gameMetadata.blueTeamMetadata.esportsTeamId !== blueTeam.id) {
         blueTeam = redTeam;
         redTeam = auxBlueTeam;
     }
@@ -386,7 +382,6 @@ export function Game({ firstWindowFrame, lastWindowFrame, lastDetailsFrame, game
         <div className="status-live-game-card">
             <GameDetails eventDetails={eventDetails} gameIndex={gameIndex} />
             <div className="status-live-game-card-content">
-                {/* {eventDetails ? (<h3>{eventDetails?.league.name}</h3>) : null} */}
                 <div className="live-game-stats-header">
                     <div className="live-game-stats-header-team-images">
                         <div className="live-game-card-team">
@@ -766,7 +761,7 @@ function getInGameTime(startTime: string, currentTime: string) {
 }
 
 function getGoldDifference(player: WindowParticipant, side: string, gameMetadata: GameMetadata, frame: WindowFrame) {
-    if (6 > player.participantId) { // blue side
+    if (6 > player.participantId) {
         const redPlayer = frame.redTeam.participants[player.participantId - 1];
         const goldResult = player.totalGold - redPlayer.totalGold;
 

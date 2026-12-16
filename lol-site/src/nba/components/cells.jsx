@@ -1,10 +1,6 @@
-// Three flat bands - red under 50%, yellow 50-65%, green 65%+. One shade per
-// band on purpose: the number and the bar carry the magnitude, the colour only
-// says which band it is in.
 export const heatStep = p =>
   p == null ? "y" : p >= 0.65 ? "g" : p >= 0.50 ? "y" : "r";
 
-/** Thin bar under the value, with a tick at the 50% baseline. */
 function Meter({ p }) {
   return (
     <span className="meter" aria-hidden="true">
@@ -14,7 +10,6 @@ function Meter({ p }) {
   );
 }
 
-// `rest` carries attributes the table adds to every cell (data-col).
 export function HeatCell({ a, onClick, ...rest }) {
   if (!a.n) return <td {...rest} className="heat"><span className="dim">—</span></td>;
   return (
@@ -29,7 +24,6 @@ export function HeatCell({ a, onClick, ...rest }) {
 
 export function ScoreRing({ score }) {
   if (score == null) return "—";
-  // Same polarity reading as the heat cells: good / neutral / bad about the middle.
   const color = score >= 65 ? "var(--good)" : score >= 50 ? "var(--amber)" : "var(--bad)";
   return (
     <svg className="ring" width="32" height="32" viewBox="0 0 36 36" role="img" aria-label={`Score ${score}`}>
@@ -48,8 +42,6 @@ export function MatchupCell({ D, r, side, onOpen, ...rest }) {
   const { rank, allowed } = r.c;
   const g = D.gamesById[r.game];
   const at = g && g.home === r.opp ? "@ " : "vs ";
-  // Rank 1..30 (1 = allows least) read from our side, then pulled toward the
-  // middle so a matchup never shouts as loudly as a 90% hit rate does.
   let step = "mid";
   if (rank) {
     const allows = (rank - 1) / 29;

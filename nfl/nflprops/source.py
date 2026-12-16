@@ -80,8 +80,6 @@ def roster():
     df = df[df.position.isin(config.SKILL_POSITIONS) & df.gsis_id.notna()].copy()
     if "week" in df:
         df = df.sort_values("week").groupby("gsis_id").tail(1)
-    # Drop only players who have left the team. Practice-squad (DEV) players get
-    # elevated and carry lines, and exempt (EXE) players are still on the team.
     df = df[~df.status.isin(["CUT", "RET", "TRD"]) & ~df.status.fillna("").str.startswith("W")]
     df["team"] = df.team.map(config.team_code)
     return pd.DataFrame({

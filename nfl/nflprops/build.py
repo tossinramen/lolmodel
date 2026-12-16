@@ -243,7 +243,6 @@ def write_board(path, *, players, weekly, snaps, sched, injuries, offers):
     defense, league = defense_ranks(logs)
     pace, league_pace = team_pace(weekly, sched)
 
-    # Keep players who have played or have a line - not every practice-squad name.
     keep = set(logs.player_id) | {p["pid"] for p in props}
     roster = players[players.player_id.isin(keep)]
     pmap = {p.player_id: {"n": p.name, "t": p.team, "p": p.pos, "g": config.POS_GROUP.get(p.pos, ""),
@@ -273,7 +272,6 @@ def write_board(path, *, players, weekly, snaps, sched, injuries, offers):
         "props": props,
         "defense": defense,
         "league": league,
-        # Positions ARE the slots in football, so the matchup table reads the same data.
         "defense5": defense,
         "league5": league,
         "depth": depth_charts(logs, players),

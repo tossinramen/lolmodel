@@ -1,12 +1,6 @@
-// Everything that differs between the NBA and NFL boards, in one place.
-// The NBA board.json predates `meta.sport`, so its profile is the default; the
-// NFL board ships the football specifics in its own `meta` and they are read
-// from there rather than duplicated here.
-
 const NBA = {
   sport: "nba",
   league: "NBA",
-  // "" keeps every existing NBA localStorage key exactly as it was.
   store: "",
   positions: ["PG", "SG", "SF", "PF", "C"],
   defCats: [["pts", "PTS"], ["fg_pct", "FG%"], ["ft_pct", "FT%"], ["fg3m", "3PM"],
@@ -18,14 +12,12 @@ const NBA = {
   paceLabel: "poss/g",
   injurySource: "Rotowire",
   hasLineups: true,
-  // Season-average table: gp | per-game mean of a field | percentage from totals.
   seasonCols: () => [
     { l: "GP", gp: true }, { l: "MIN", avg: "min" }, { l: "PTS", avg: "pts" },
     { l: "REB", avg: "reb" }, { l: "AST", avg: "ast" }, { l: "STL", avg: "stl" },
     { l: "BLK", avg: "blk" }, { l: "TOV", avg: "tov" },
     { l: "FG%", pct: ["fgm", "fga"] }, { l: "3P%", pct: ["fg3m", "fg3a"] },
     { l: "FT%", pct: ["ftm", "fta"] }],
-  // Single-game box score: a field, or made-attempted.
   boxCols: () => [
     { l: "MIN", f: "min", dec: true }, { l: "PTS", f: "pts" }, { l: "REB", f: "reb" },
     { l: "AST", f: "ast" }, { l: "STL", f: "stl" }, { l: "BLK", f: "blk" }, { l: "TOV", f: "tov" },

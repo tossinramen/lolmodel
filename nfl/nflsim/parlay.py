@@ -20,14 +20,12 @@ import numpy as np
 
 from . import engine
 
-# no QB passing legs: on passing yards / TDs the sims made the books' prices worse, not better
-# (python -m nflsim.props_bt, 2025), and the blend ran overconfident on them
 LEG_CATS = ("ryd", "reyd", "rec", "td", "rry")
-BOOKS = {"FD": "fanduel", "DK": "draftkings"}      # board code -> blend.json key
-MIN_PLAY = 0.9           # legs only from players this likely to suit up
-LEG_ODDS = (1.10, 3.0)   # decimal odds a single leg may have (no leg shorter than -1000)
-WINDOWS = {"safe": (2.001, 2.499), "big": (3.5, 5.5)}   # safe: over +100, under +150 (a daily boost)
-CORR = (0.6, 1.6)        # bounds on the sims' together-vs-apart factor
+BOOKS = {"FD": "fanduel", "DK": "draftkings"}
+MIN_PLAY = 0.9
+LEG_ODDS = (1.10, 3.0)
+WINDOWS = {"safe": (2.001, 2.499), "big": (3.5, 5.5)}
+CORR = (0.6, 1.6)
 BLEND_PATH = Path(__file__).with_name("blend.json")
 DEFAULT_BLEND = {"a": 0.0, "b_price": 0.8, "b_sims": 0.2}
 
@@ -140,8 +138,6 @@ def choose(legs, window, same_game, top=300):
     for k in np.argsort(-P)[:top]:
         trio = tuple(legs[i] for i in idx[k])
         f = together(trio) if same_game else 1.0
-        # the book prices same-game correlation into its parlay odds, so a
-        # together-bonus isn't counted when choosing (a together-penalty is)
         scored.append((P[k] * min(f, 1.0), P[k] * f, D[k], trio, f))
     _, p, d, trio, f = max(scored, key=lambda t: (t[0], -t[2]))
     p, d = float(p), float(d)
@@ -168,7 +164,6 @@ def slate_parlays(game_par):
     return out or None
 
 
-# ------------------------------------------------------------------ log + grading
 def _log_path():
     from nflprops import config
     return config.ROOT.parent / "lol-site" / "public" / "nfl_parlays.json"

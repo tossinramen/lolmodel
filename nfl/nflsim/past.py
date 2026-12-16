@@ -28,7 +28,7 @@ from .run import CATS, anchor, attach_pick, market_of, simulate, summarize
 
 PAST_DIR = config.DATA_DIR / "past"
 OUT_JSON = config.ROOT.parent / "lol-site" / "public" / "nfl_past.json"
-FIRST_WEEK = 2          # every team's 2nd game on: week 1 has no current-season data
+FIRST_WEEK = 2
 ACT_CATS = ["pyd", "ptd", "cmp", "att", "int", "ryd", "car", "rec", "tgt", "reyd"]
 
 
@@ -88,7 +88,6 @@ def grade(s, r, weekly):
     mk = market_of(r)
     m = s.get("market")
     if m and m.get("spread") is not None:
-        # the sim's side against the spread, and on the total: whichever it gives the better chance
         home_p, away_p = m["home_cover"], m["away_cover"]
         side = "home" if home_p >= away_p else "away"
         b = next(x for x in m["bets"] if x["type"] == "spread" and x["side"] == side)
@@ -105,7 +104,7 @@ def grade(s, r, weekly):
             m["best"] = next(b for b in m["bets"] if b["label"] == m["best"]["label"])
     real = actual_lines(weekly, s["game_id"])
     for p in s["players"]:
-        p["act"] = real.get(p["pid"])          # None: simmed but didn't play
+        p["act"] = real.get(p["pid"])
     return s
 
 
@@ -257,7 +256,6 @@ def main():
     for asof in weeks:
         path = PAST_DIR / f"{asof[0]}_{asof[1]:02d}.json"
         cached = json.loads(path.read_text(encoding="utf-8")) if path.exists() and not args.rebuild else None
-        # a week cached after only Thursday's game was final must be rebuilt once the rest finish
         n_done = int(((sched.season == asof[0]) & (sched.week == asof[1]) & sched.result.notna()).sum())
         if cached and cached.get("key") == want and len(cached["games"]) >= n_done:
             games = cached["games"]
@@ -270,7 +268,7 @@ def main():
             gm["week"] = asof[1]
         all_weeks.append({"week": asof[1], "games": games})
     from . import parlay as PL
-    PL.grade(sched, weekly, set(zip(act.game_id, act.player_id)))   # logged prop parlays, now that games are final
+    PL.grade(sched, weekly, set(zip(act.game_id, act.player_id)))
     print("Margin model projections (walk-forward, 2019 on)...")
     D = MG.projections()
     proj = D.set_index("game_id")

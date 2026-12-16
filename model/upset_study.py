@@ -8,7 +8,7 @@ from train_model import (FEATURES, TEST_YEAR, build_features, fit_models,
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-EDGE_CSV = "draft_edge_2026.csv"
+EDGE_CSV = "data/draft_edge_2026.csv"
 
 
 DRAFT_IDX = [FEATURES.index(f) for f in

@@ -75,7 +75,6 @@ def shot_matchups(date, players, defense):
     league_pct = league.makes / league.n
     teams = games.groupby(["opp", "bucket"])[["n", "makes"]].sum()
     teams["base"] = teams.index.get_level_values("bucket").map(league_pct)
-    # Shrink the opponent's make percentage and the player's average shot mix.
     shift = (teams.makes - teams.n * teams.base) / (teams.n + 100)
     profile = profiles.groupby(["pid", "bucket"]).n.sum().unstack(fill_value=0)
     days_shots = profile.sum(axis=1)
@@ -99,7 +98,6 @@ def add_features(rows, p, shooters, shot_defense):
     feature_rows = []
     for date, daily in rows.groupby("date", sort=True):
         past = p[p.date < date]
-        # Split the five recent games from the preceding 20 so the comparison has no overlap.
         form = past[past.pid.isin(set(daily.pid))].groupby("pid").tail(25).copy()
         form["recent"] = form.groupby("pid").cumcount(ascending=False) < 5
         form = form.groupby(["pid", "recent"])[["MIN", "shots_used", "REB", "AST"]].agg(["sum", "size"])
