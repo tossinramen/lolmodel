@@ -5,7 +5,7 @@
 ```
 python nhl.py daily              # update data -> grade yesterday -> predict today
 python nhl.py update             # pull new games: NST stats, NHL boxscores (lineups/goalies), closing odds
-python nhl.py predict [DATE]     # winners + totals for DATE (YYYY-MM-DD, default: today ET)
+python nhl.py predict [DATE]     # winners + totals for DATE (YYYY-MM-DD, default: today ET); saved to predictions/predictions.csv
 python nhl.py grade [DATE]       # score saved predictions for DATE (default: yesterday) vs results and the market
 python nhl.py backtest           # walk-forward test vs the betting market, 2019-20 to now
 

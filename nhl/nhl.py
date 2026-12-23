@@ -13,7 +13,27 @@ import schedule
 
 ROOT = Path(__file__).parent
 PRED = ROOT / "predictions"
+ALL = PRED / "predictions.csv"   # every day's predictions, one row per game, keyed by `date`
 LOG = PRED / "graded.csv"
+
+
+def load_preds(date=None):
+    if not ALL.exists():
+        return pd.DataFrame()
+    df = pd.read_csv(ALL, low_memory=False)
+    df["date"] = df["date"].astype(str).str[:10]
+    return df if date is None else df[df["date"] == str(date)[:10]]
+
+
+def save_preds(date, day):
+    day = day.copy()
+    day["date"] = str(date)[:10]
+    old = load_preds()
+    if not old.empty:
+        old = old[old["date"] != day["date"].iloc[0]]
+    out = pd.concat([old, day], ignore_index=True) if not old.empty else day
+    PRED.mkdir(exist_ok=True)
+    out.sort_values("date", kind="stable").to_csv(ALL, index=False)
 EDGE_BET = 0.08
 EDGE_B2B = 0.03
 
@@ -128,19 +148,17 @@ def cmd_predict(args):
           f"Score/Total = model's expected goals. Over = model's chance the total goes over the line. "
           f"* = goalie confirmed.")
 
-    PRED.mkdir(exist_ok=True)
-    out = PRED / f"{date}.csv"
-    df.to_csv(out, index=False)
-    print(f"saved {out.relative_to(ROOT)}")
+    save_preds(date, df)
+    print(f"saved {len(df)} games for {date} to {ALL.relative_to(ROOT)}")
 
 
 def cmd_grade(args):
     date = args.date or (pd.Timestamp(schedule.today_et()) - timedelta(days=1)).strftime("%Y-%m-%d")
-    f = PRED / f"{date}.csv"
-    if not f.exists():
-        print(f"No saved predictions for {date} ({f.relative_to(ROOT)} missing).")
+    preds = load_preds(date)
+    if preds.empty:
+        print(f"No saved predictions for {date} in {ALL.relative_to(ROOT)}.")
         return
-    preds = pd.read_csv(f).drop(columns=["away_score", "home_score", "result_type", "state"], errors="ignore")
+    preds = preds.drop(columns=["away_score", "home_score", "result_type", "state"], errors="ignore")
     results = schedule.get_games(date)
     done = results[results["state"].isin(["OFF", "FINAL"])]
     g = preds.merge(done[["nhl_game_id", "away_score", "home_score", "result_type"]], on="nhl_game_id")

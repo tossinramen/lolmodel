@@ -1,9 +1,12 @@
 """Daily NBA update without anyone at the keyboard: run update.py, then commit and push ONLY the NBA site files.
 
-Run by Windows Task Scheduler (task "lolmodel NBA daily") every 15 minutes from 9 AM; it waits until about
-2.5 hours before the day's first tip-off (ESPN schedule), runs once, and is quiet the rest of the day. bet-tracker on the droplet then posts the Top 20 an hour before the first tip and watches injuries.
+Run by Windows Task Scheduler (task "lolmodel NBA daily") every 15 minutes from 2 AM to midnight. On game days it
+updates and pushes up to three times: 2 AM, noon, and 90 minutes before the first tip-off (ESPN schedule). The early
+runs are there in case the PC is off later: bet-tracker on the droplet posts whatever was pushed last, an hour before
+the first tip, so the last run has to be live before then. A run missed while the PC was off happens when it is back
+on; if several were missed, only the latest one runs.
 
-    python nba/auto_daily.py            # what the task runs (skips if today already succeeded)
+    python nba/auto_daily.py            # what the task runs (skips if no run is due)
     python nba/auto_daily.py --force    # run again today anyway
     python nba/auto_daily.py --no-push  # update + commit, no push
 
@@ -47,7 +50,35 @@ def git(*args, check=True):
     return r
 
 
-LEAD = timedelta(hours=2, minutes=30)
+LEAD = timedelta(minutes=90)          # bet-tracker posts at 60; the update takes ~5 min plus the Vercel deploy
+EARLY = (("2am", 2), ("noon", 12))    # extra runs (name, hour ET)
+EARLY_GAP = timedelta(hours=1)        # skip an early run this close to the pregame one
+PRICE_RETRY = timedelta(hours=1)      # how long an early run waits when the books have no lines yet
+KEEP_DAYS = 14
+
+
+def plan(first):
+    """The day's runs as [(name, time)], in order, for a first tip-off at `first`."""
+    last = first - LEAD
+    early = [(name, first.replace(hour=h, minute=0, second=0, microsecond=0)) for name, h in EARLY]
+    return [(name, at) for name, at in early if last - at >= EARLY_GAP] + [("pregame", last)]
+
+
+def due_run(runs, now, rec):
+    """The latest run whose time has come, or None if it is already pushed."""
+    due = [name for name, at in runs if at <= now]
+    return due[-1] if due and rec.get(due[-1]) != "pushed" else None
+
+
+def load_state():
+    return json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+
+
+def save_state(state, now):
+    """Keep the last KEEP_DAYS days. Each day is "manual", "no games", or {run name: "pushed", ...}."""
+    cutoff = (now - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
+    kept = {k: v for k, v in sorted(state.items()) if k[:1].isdigit() and k >= cutoff}
+    STATE.write_text(json.dumps(kept, indent=1), encoding="utf-8")
 
 
 def first_tip(day):
@@ -82,28 +113,41 @@ def main():
     args = ap.parse_args()
     now = datetime.now(ET)
     today = now.strftime("%Y-%m-%d")
-    state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
-    if state.get(today) in ("pushed", "manual", "no games") and not args.force:
-        if state[today] != "no games":
+    state = load_state()
+    rec = state.get(today, {})
+    if isinstance(rec, str):
+        if not args.force:
+            if rec != "no games":
+                capture_late_prices()
+            return 0
+        rec = {}
+    if rec.get("pregame") == "pushed" and not args.force:
+        capture_late_prices()
+        return 0
+    first = first_tip(today)
+    if first is None and not args.force:
+        log(f"{today}: no NBA games - nothing to do")
+        state[today] = "no games"
+        save_state(state, now)
+        return 0
+    runs = plan(first) if first else []
+    text = ", ".join(f"{name} {at:%I:%M %p}" for name, at in runs)
+    if first and rec.get("plan") != text:
+        log(f"{today}: first tip {first:%I:%M %p} ET - runs: {text}")
+        rec["plan"] = text
+        state[today] = rec
+        save_state(state, now)
+    run = due_run(runs, now, rec)
+    if args.force:
+        run = run or "forced"
+    elif run is None:
+        if "pushed" in rec.values():
             capture_late_prices()
         return 0
-    first = None
-    if not args.force:
-        first = first_tip(today)
-        if first is None:
-            log(f"{today}: no NBA games - nothing to do")
-            state[today] = "no games"
-            STATE.write_text(json.dumps(dict(sorted(state.items())[-30:]), indent=1), encoding="utf-8")
-            return 0
-        start_at = first - LEAD
-        if now < start_at:
-            if state.get(f"wait:{today}") != start_at.isoformat():
-                log(f"{today}: first tip {first:%I:%M %p} ET - update will run at {start_at:%I:%M %p} ET")
-                state[f"wait:{today}"] = start_at.isoformat()
-                STATE.write_text(json.dumps(dict(sorted(state.items())[-60:]), indent=1), encoding="utf-8")
-            return 0
+    elif run != "pregame" and rec.get("retry", "") > now.isoformat():
+        return 0
 
-    log(f"--- {today}: running nba/update.py")
+    log(f"--- {today}: running nba/update.py ({run})")
     t0 = time.time()
     out = DATA / f"update_{today}.log"
     exe = Path(sys.executable)
@@ -124,7 +168,10 @@ def main():
     board = json.loads((ROOT / PATHS[0]).read_text(encoding="utf-8"))
     if (first is not None or any(g["date"] == today for g in board["games"])) and not any(
             p["main"] and p["game"].startswith(today + "_") for p in board["props"]):
-        log("No main prices for today's games. The next scheduled run will retry.")
+        log("No main prices for today's games. Will retry " + ("on the next check." if run == "pregame" else "in an hour."))
+        rec["retry"] = (now + PRICE_RETRY).isoformat()
+        state[today] = rec
+        save_state(state, now)
         return 1
 
     git("fetch", "origin", "main")
@@ -140,15 +187,16 @@ def main():
         git("commit", "-m", f"NBA daily update {today} (auto)", "--", *PATHS)
         log("committed NBA files")
     if args.no_push:
-        state[today] = "committed"
+        rec[run] = "committed"
     else:
         p = git("push", "origin", "HEAD:main", check=False)
         if p.returncode:
             log(f"push failed: {(p.stderr or p.stdout).strip()[:300]}")
             return 1
         log("pushed - Vercel will redeploy; bet-tracker posts the Top 5 + tracker an hour before the first tip")
-        state[today] = "pushed"
-    STATE.write_text(json.dumps(dict(sorted(state.items())[-30:]), indent=1), encoding="utf-8")
+        rec[run] = "pushed"
+    state[today] = rec
+    save_state(state, now)
     return 0
 
 

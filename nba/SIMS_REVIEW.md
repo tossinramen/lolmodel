@@ -128,7 +128,7 @@ The goal is a daily list of 20 NBA player props ("Top Picks"; ranks 1–5 are po
 
 ## 1. Pipeline, end to end
 
-Daily at **first tip − 2.5 h** (`nba/auto_daily.py` → `nba/update.py`):
+Up to three times on game days, at **2 AM, noon and first tip − 90 min** (`nba/auto_daily.py` → `nba/update.py`):
 
 1. **Board** (`nba/nbaprops/`): today's slate, rosters, the injury report and Rotowire's *expected lineups* (starters, plus a play % for listed players).
    - Every FanDuel/DraftKings prop line is scraped: the main line plus alternate ladders.
@@ -325,7 +325,7 @@ Mostly.
    That missing variance makes the distribution too narrow, so extreme lines look like 75% when they're closer to 55%. The fitted blend (price 0.91, sims 0.28) is the symptom.
 2. **No player-level opponent effect.** Rebounds and assists depend on the opponent's rebounding and defensive style, but the engine only sees team pace and OREB%. The market prices this; we don't.
 3. **Minutes projection is backward-looking only.**
-   - It uses an 8-game decay, gives last season full weight, and runs once at first tip − 2.5 h.
+   - It uses an 8-game decay, gives last season full weight, and last runs at first tip − 90 min.
    - Late scratches, lineup confirmations and minutes restrictions for later games are missed.
    - The blowout model triggers only on the simulated score, not on the expected spread.
 4. **Selection amplifies the bias.** Ranking by "sims vs price disagreement" picks exactly the cases where the sims are most wrong. That's why the sim median overshoots the line on the picks.
@@ -361,7 +361,7 @@ Mostly.
 | Path | What |
 |---|---|
 | `nba/update.py` | Daily driver: board → sims → DFS → shots |
-| `nba/auto_daily.py` | Scheduled run at first tip − 2.5 h; commits only the NBA site files |
+| `nba/auto_daily.py` | Scheduled runs at 2 AM, noon and first tip − 90 min; commits only the NBA site files |
 | `nba/nbaprops/` | Board scraping: books, injuries, Rotowire lineups, logs; ESPN shots (`espn_shots.py`) |
 | `nba/nbasim/params.py` | Player and team inputs (decay, shrinkage, minutes) |
 | `nba/nbasim/engine.py` | Possession engine and its constants |
